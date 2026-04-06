@@ -26,8 +26,8 @@ if [ ! -f "${WORKDIR}/.env" ]; then
     cp "${WORKDIR}/.env.example" "${WORKDIR}/.env"
 fi
 
-# Generate app key if not set
-if ! grep -q "^APP_KEY=base64:" "${WORKDIR}/.env" 2>/dev/null; then
+# Generate app key if not set (skip if already provided via environment)
+if [ -z "${APP_KEY:-}" ] && ! grep -q "^APP_KEY=base64:" "${WORKDIR}/.env" 2>/dev/null; then
     echo "==> Generating application key..."
     php artisan key:generate --force
 fi

@@ -1,0 +1,143 @@
+<?php
+
+namespace App\Http\Controllers\Dashboard;
+
+use App\Http\Controllers\Controller;
+use App\Models\Qso;
+use App\Models\QsoLog;
+use App\Models\Event;
+use App\Models\EventUploader;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class DashboardController extends Controller
+{
+    public function index(Request $request): View|\Illuminate\Http\RedirectResponse
+    {
+        // Auto-redirect mobile/tablet users to the cockpit
+        $device = $request->attributes->get('device_type');
+        if (in_array($device, ['phone', 'tablet'], true)) {
+            return redirect()->route('dashboard.cockpit');
+        }
+
+        $user    = $request->user();
+        $profile = $user->profile;
+
+        // 1. Get IDs of events the user is authorized to upload to
+        $authorizedEventIds = $user->isAdmin() 
+            ? Event::pluck('id') 
+            : EventUploader::where('user_id', $user->id)->pluck('event_id');
+
+        // 2. Fetch events with their active session counts and the user's active session
+        //    Non-admin operators only see currently running events
+        $eventsQuery = Event::whereIn('id', $authorizedEventIds)
+            ->withCount(['operatorSessions as active_sessions_count' => function ($query) {
+                $query->whereNull('ended_at');
+            }]);
+
+        if (!$user->isAdmin()) {
+            $eventsQuery->where('start_date', '<=', now())
+                        ->where('end_date', '>=', now());
+        }
+
+        $events = $eventsQuery->orderByDesc('start_date')
+            ->get()
+            ->map(function (Event $event) use ($user) {
+                $now    = now();
+                $status = 'planned';
+                if ($now->between($event->start_date, $event->end_date)) {
+                    $status = 'running';
+                } elseif ($now->gt($event->end_date)) {
+                    $status = 'ended';
+                }
+
+                return [
+                    'id'           => $event->id,
+                    'slug'         => $event->slug,
+                    'callsign'     => $event->callsign,
+                    'name'         => $event->name,
+                    'status'       => $status,
+                    'isOnAir'      => $event->active_sessions_count > 0,
+                    'mySession'    => $user->activeSession()->where('event_id', $event->id)->first(),
+                    'allowedModes' => $event->allowed_bands_modes ?? [],
+                ];
+            });
+
+        $totalQsos      = 0;
+        $totalLogs      = 0;
+        $uniqueEntities = 0;
+        $modeData       = [];
+        $bandData       = [];
+        $agendaQsos     = [];
+        $recentLogs     = collect();
+
+        if ($profile) {
+            $base = fn($q) => $q->where('profile_id', $profile->id);
+
+            $totalQsos = Qso::whereHas('log', $base)->count();
+            $totalLogs = QsoLog::where('profile_id', $profile->id)->count();
+
+            $uniqueEntities = Qso::whereHas('log', $base)
+                ->whereNotNull('dxcc')
+                ->distinct('dxcc')
+                ->count('dxcc');
+
+            $rawModes = Qso::whereHas('log', $base)
+                ->selectRaw('mode, COUNT(*) as total')
+                ->groupBy('mode')
+                ->orderByDesc('total')
+                ->get();
+
+            $rawBands = Qso::whereHas('log', $base)
+                ->selectRaw('band, COUNT(*) as total')
+                ->groupBy('band')
+                ->orderByDesc('total')
+                ->get();
+
+            foreach ($rawModes as $r) {
+                $modeData[] = [
+                    'name'  => $r->mode ?? 'Unknown',
+                    'count' => (int) $r->total,
+                    'pct'   => $totalQsos > 0 ? (int) round($r->total / $totalQsos * 100) : 0,
+                ];
+            }
+
+            foreach ($rawBands as $r) {
+                $bandData[] = [
+                    'name'  => $r->band ?? 'Unknown',
+                    'count' => (int) $r->total,
+                    'pct'   => $totalQsos > 0 ? (int) round($r->total / $totalQsos * 100) : 0,
+                ];
+            }
+
+            $agendaQsos = Qso::whereHas('log', $base)
+                ->select('qso_date', 'band', 'mode')
+                ->orderBy('qso_date')
+                ->get()
+                ->map(fn($q) => [
+                    'qsoDate' => $q->qso_date->toIso8601String(),
+                    'band'    => $q->band,
+                    'mode'    => $q->mode,
+                ])
+                ->toArray();
+
+            $recentLogs = QsoLog::with('event:id,callsign')
+                ->withCount('qsos')
+                ->where('profile_id', $profile->id)
+                ->orderByDesc('uploaded_at')
+                ->limit(5)
+                ->get();
+        }
+
+        return view('dashboard.index', compact(
+            'events',
+            'totalQsos', 'totalLogs', 'uniqueEntities',
+            'modeData', 'bandData', 'agendaQsos',
+            'recentLogs'
+        ) + [
+            'allBands' => SessionController::BANDS,
+            'allModes' => SessionController::MODES,
+            'activeSession' => $user->activeSession()->with('event')->first(),
+        ]);
+    }
+}

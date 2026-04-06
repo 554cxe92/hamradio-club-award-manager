@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="{{ app()->getLocale() }}" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>@yield('title', 'Cockpit — ' . config('app.name', 'Award Logbook'))</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+    <style>[x-cloak] { display: none !important; }</style>
+    @stack('styles')
+</head>
+<body class="h-full bg-gray-50 overscroll-none overflow-hidden">
+
+    {{-- ── Minimal Cockpit Header ──────────────────────────────────────────── --}}
+    <header class="bg-white border-b border-gray-200 shadow-sm flex items-center justify-between px-3 h-14">
+        <div class="flex items-center gap-2">
+            <img src="{{ config('club.logo_url') }}" alt="{{ config('club.callsign') }}"
+                 class="h-8 w-auto object-contain flex-shrink-0">
+            <span class="font-mono font-bold text-sm text-gray-800">{{ auth()->user()->callsign() }}</span>
+        </div>
+        <div class="flex items-center gap-2">
+            {{-- Language switcher (dropdown) --}}
+            <div class="relative" x-data="{ open: false }">
+                <button @click="open = !open" @click.outside="open = false"
+                        class="flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-1 rounded hover:bg-gray-100 transition">
+                    {{ strtoupper(app()->getLocale()) }}
+                    <svg class="w-2.5 h-2.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                </button>
+                <div x-show="open" x-cloak x-transition
+                     class="absolute right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg py-1 z-50 min-w-[3rem]">
+                    @foreach (['en' => 'EN', 'de' => 'DE', 'fr' => 'FR', 'it' => 'IT'] as $code => $label)
+                        <a href="{{ route('locale.switch', $code) }}"
+                           class="block px-2.5 py-1 text-[10px] text-center transition
+                                  {{ app()->getLocale() === $code
+                                     ? 'bg-blue-50 text-blue-700 font-bold'
+                                     : 'text-gray-600 hover:bg-gray-50' }}">
+                            {{ $label }}
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+            <form method="POST" action="{{ route('auth.logout') }}">
+                @csrf
+                <button type="submit" class="text-xs text-gray-500 hover:text-red-600 transition font-medium">
+                    {{ __('app.header.logout') }}
+                </button>
+            </form>
+        </div>
+    </header>
+
+    {{-- ── Flash messages ──────────────────────────────────────────────────── --}}
+    @if(session('status') || session('success'))
+        <div class="bg-green-50 border-b border-green-200 text-green-800 text-xs px-4 py-2 text-center">
+            {{ session('status') ?? session('success') }}
+        </div>
+    @endif
+    @if(session('error'))
+        <div class="bg-red-50 border-b border-red-200 text-red-800 text-xs px-4 py-2 text-center">
+            {{ session('error') }}
+        </div>
+    @endif
+
+    {{-- ── Page content ────────────────────────────────────────────────────── --}}
+    <main class="h-[calc(100vh-3.5rem)] overflow-y-auto">
+        @yield('content')
+    </main>
+
+    @stack('scripts')
+</body>
+</html>

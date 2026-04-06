@@ -1,0 +1,360 @@
+<?php
+
+/**
+ * HB9VC Award Logbook
+ * Copyright (C) 2026 Christian Ioiart (HB9HWY)
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option)
+ * any later version. See the LICENSE file in the project root for details.
+ */
+
+namespace App\Services;
+
+use App\Models\Event;
+use App\Models\OperatorSession;
+use App\Models\Profile;
+use App\Models\Qso;
+use App\Models\QsoLog;
+use App\Models\RejectedQso;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use App\Services\DxccLookupService;
+
+/**
+ * Handles all ADIF upload processing.
+ * PHP port of src/app/api/adif/upload/route.ts
+ */
+class AdifUploadService
+{
+    public function __construct(
+        private AdifParser        $parser,
+        private DxccLookupService $dxccLookup,
+    ) {}
+
+    /**
+     * Process an ADIF upload.
+     *
+     * @throws \RuntimeException with a user-facing message on validation failure
+     * @return array Upload result with stats
+     */
+    public function process(
+        UploadedFile $file,
+        Event        $event,
+        Profile      $targetProfile,
+        int          $targetUserId,
+        bool         $forceSetOperator = false,
+    ): array {
+        // ── Parse ────────────────────────────────────────────────────────────
+        $content = file_get_contents($file->getRealPath());
+        ['records' => $records] = $this->parser->parse($content);
+
+        if (empty($records)) {
+            throw new \RuntimeException('No QSO records found in the file.');
+        }
+
+        // ── Filter: operator callsign ─────────────────────────────────────────
+        $targetCallsign      = strtoupper($targetProfile->callsign);
+        $filteredOutOperator = 0;
+
+        if (!$forceSetOperator) {
+            $before  = count($records);
+            $records = array_filter($records, function (array $r) use ($targetCallsign) {
+                $op = strtoupper($r['OPERATOR'] ?? $r['STATION_CALLSIGN'] ?? '');
+                return $op === '' || $op === $targetCallsign;
+            });
+            $filteredOutOperator = $before - count($records);
+
+            if (empty($records)) {
+                throw new \RuntimeException(
+                    "No QSOs found with operator callsign {$targetCallsign}. "
+                    . "All records have a different OPERATOR/STATION_CALLSIGN."
+                );
+            }
+        }
+
+        // ── Filter: station callsign (event callsign) ─────────────────────────
+        $eventCallsign       = strtoupper($event->callsign);
+        $before              = count($records);
+        $records             = array_filter($records, function (array $r) use ($eventCallsign) {
+            $sc = strtoupper($r['STATION_CALLSIGN'] ?? '');
+            return $sc === '' || $sc === $eventCallsign;
+        });
+        $filteredOutStation  = $before - count($records);
+
+        if (empty($records) && $before > 0) {
+            throw new \RuntimeException(
+                "No QSOs found with station callsign {$eventCallsign}. "
+                . "All records have a different STATION_CALLSIGN."
+            );
+        }
+
+        // ── Filter: allowed bands/modes ───────────────────────────────────────
+        $allowed              = $event->allowed_bands_modes ?? [];
+        $hasFilter            = !empty($allowed);
+        $filteredOutBandMode  = 0;
+
+        if ($hasFilter) {
+            $before  = count($records);
+            $records = array_filter($records, function (array $r) use ($allowed) {
+                $band       = strtolower($r['BAND'] ?? '');
+                ['mode' => $mode] = $this->parser->normalizeMode($r['MODE'] ?? null, $r['SUBMODE'] ?? null);
+                return isset($allowed[$band]) && in_array($mode, $allowed[$band], true);
+            });
+            $filteredOutBandMode = $before - count($records);
+        }
+
+        // ── Filter: event date range ──────────────────────────────────────────
+        $eventStart      = $event->start_date;
+        $eventEnd        = $event->end_date;
+        $before          = count($records);
+        $records         = array_filter($records, function (array $r) use ($eventStart, $eventEnd) {
+            if (empty($r['QSO_DATE'])) return false;
+            $dt = $this->parser->adifDateToDateTime($r['QSO_DATE'], $r['TIME_ON'] ?? '');
+            if (!$dt) return false;
+            return $dt >= $eventStart && $dt <= $eventEnd;
+        });
+        $filteredOutDate = $before - count($records);
+
+        // ── Filter: live session intervals (On Air → QRT) ─────────────────────
+        $sessions = OperatorSession::where('event_id', $event->id)
+            ->where('user_id', $targetUserId)
+            ->whereNotNull('ended_at')
+            ->get(['started_at', 'ended_at']);
+
+        $filteredOutSlot = 0;
+        $rejectedRecords = [];
+        $toReject = [];
+
+        if ($sessions->isNotEmpty()) {
+            $before   = count($records);
+            $accepted = [];
+            foreach ($records as $r) {
+                if (empty($r['QSO_DATE'])) continue;
+                $dt = $this->parser->adifDateToDateTime($r['QSO_DATE'], $r['TIME_ON'] ?? '');
+                if (!$dt) continue;
+
+                $inSession = false;
+                foreach ($sessions as $session) {
+                    if ($dt >= $session->started_at && $dt <= $session->ended_at) {
+                        $inSession = true;
+                        break;
+                    }
+                }
+
+                if ($inSession) {
+                    $accepted[] = $r;
+                } else {
+                    $toReject[] = $r;
+                }
+            }
+            $records = $accepted;
+            $filteredOutSlot = $before - count($records);
+        }
+
+        // Filter out QSOs that already exist in qsos or rejected_qsos tables
+        foreach ($toReject as $r) {
+            if (empty($r['QSO_DATE'])) continue;
+            $dt = $this->parser->adifDateToDateTime($r['QSO_DATE'], $r['TIME_ON'] ?? '');
+            if (!$dt) continue;
+
+            ['mode' => $mode, 'submode' => $submode] =
+                $this->parser->normalizeMode($r['MODE'] ?? null, $r['SUBMODE'] ?? null);
+
+            $call = strtoupper($r['CALL'] ?? '');
+            $band = !empty($r['BAND']) ? strtolower($r['BAND']) : null;
+
+            // Check if QSO already exists in qsos table (validated/reassigned)
+            $existsInQsos = Qso::whereHas('log', fn($q) => $q->where('event_id', $event->id))
+                ->where('call', $call)
+                ->where('qso_date', $dt->format('Y-m-d H:i:s'))
+                ->where('band', $band)
+                ->where('mode', $mode)
+                ->exists();
+
+            // Check if QSO already exists in rejected_qsos table
+            $existsInRejected = RejectedQso::where('event_id', $event->id)
+                ->where('call', $call)
+                ->where('qso_date', $dt->format('Y-m-d H:i:s'))
+                ->where('band', $band)
+                ->where('mode', $mode)
+                ->exists();
+
+            if (!$existsInQsos && !$existsInRejected) {
+                $rejectedRecords[] = $r;
+            }
+        }
+
+        // Persist rejected QSOs for admin review
+        if (!empty($rejectedRecords)) {
+            $rejectedRows = [];
+            foreach ($rejectedRecords as $r) {
+                ['mode' => $rMode, 'submode' => $rSubmode] =
+                    $this->parser->normalizeMode($r['MODE'] ?? null, $r['SUBMODE'] ?? null);
+                $rDt = $this->parser->adifDateToDateTime($r['QSO_DATE'], $r['TIME_ON'] ?? '');
+
+                $rejectedRows[] = [
+                    'event_id'   => $event->id,
+                    'user_id'    => $targetUserId,
+                    'call'       => strtoupper($r['CALL'] ?? ''),
+                    'band'       => !empty($r['BAND']) ? strtolower($r['BAND']) : null,
+                    'mode'       => $rMode,
+                    'submode'    => $rSubmode,
+                    'freq'       => !empty($r['FREQ']) ? (float) $r['FREQ'] : null,
+                    'qso_date'   => $rDt ? $rDt->format('Y-m-d H:i:s') : now()->format('Y-m-d H:i:s'),
+                    'rst_sent'   => $r['RST_SENT'] ?? null,
+                    'rst_rcvd'   => $r['RST_RCVD'] ?? null,
+                    'reason'     => 'outside_session',
+                    'raw_fields' => json_encode($r),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+            }
+            RejectedQso::insert($rejectedRows);
+        }
+
+        $filteredOut = $filteredOutOperator + $filteredOutStation + $filteredOutBandMode
+            + $filteredOutDate + $filteredOutSlot;
+
+        // ── Store ADIF file ───────────────────────────────────────────────────
+        $safeFilename = time() . '-' . $targetCallsign . '-'
+            . preg_replace('/[^a-zA-Z0-9._-]/', '_', $file->getClientOriginalName());
+
+        Storage::disk('uploads')->put($safeFilename, $content);
+
+        // ── Persist log + QSOs in a transaction ───────────────────────────────
+        // ── Pre-fetch DXCC for unique callsigns (cached, fast after first lookup) ──
+        $uniqueCalls = collect($records)
+            ->pluck('CALL')
+            ->filter()
+            ->map(fn($c) => strtoupper($c))
+            ->unique()
+            ->values();
+
+        $dxccCache = [];
+        foreach ($uniqueCalls as $call) {
+            $dxccCache[$call] = $this->dxccLookup->lookup($call);
+        }
+
+        $result = DB::transaction(function () use ($records, $event, $targetProfile, $file, $safeFilename, $dxccCache) {
+            $log = QsoLog::create([
+                'profile_id'   => $targetProfile->id,
+                'event_id'     => $event->id,
+                'filename'     => $file->getClientOriginalName(),
+                'storage_path' => $safeFilename,
+                'uploaded_at'  => now(),
+            ]);
+
+            $qsoRows      = [];
+            $duplicates   = 0;
+
+            foreach ($records as $r) {
+                if (empty($r['CALL']) || empty($r['QSO_DATE'])) continue;
+
+                ['mode' => $mode, 'submode' => $submode] =
+                    $this->parser->normalizeMode($r['MODE'] ?? null, $r['SUBMODE'] ?? null);
+
+                $dt = $this->parser->adifDateToDateTime($r['QSO_DATE'], $r['TIME_ON'] ?? '');
+                if (!$dt) continue;
+
+                $call = strtoupper($r['CALL']);
+                $band = !empty($r['BAND']) ? strtolower($r['BAND']) : null;
+
+                // Use DXCC from ADIF if present; fall back to lookup result
+                $looked  = $dxccCache[$call] ?? null;
+
+                // Dedup: same call + date + band + mode within this event
+                $exists = Qso::whereHas('log', fn($q) => $q->where('event_id', $event->id))
+                    ->where('call', $call)
+                    ->where('qso_date', $dt->format('Y-m-d H:i:s'))
+                    ->where('band', $band)
+                    ->where('mode', $mode)
+                    ->exists();
+
+                if ($exists) {
+                    $duplicates++;
+                    continue;
+                }
+
+                $qsoRows[] = [
+                    'log_id'       => $log->id,
+                    'call'         => $call,
+                    'band'         => $band,
+                    'mode'         => $mode,
+                    'submode'      => $submode,
+                    'freq'         => !empty($r['FREQ'])   ? (float) $r['FREQ']   : null,
+                    'qso_date'     => $dt->format('Y-m-d H:i:s'),
+                    'time_off'     => $r['TIME_OFF']       ?? null,
+                    'dxcc'         => !empty($r['DXCC'])   ? (int) $r['DXCC']     : ($looked['dxcc']    ?? null),
+                    'country'      => $r['COUNTRY']        ?? $looked['country']   ?? null,
+                    'name'         => $r['NAME']           ?? null,
+                    'qth'          => $r['QTH']            ?? null,
+                    'cont'         => $r['CONT']           ?? $looked['cont']      ?? null,
+                    'cqz'          => !empty($r['CQZ'])    ? (int) $r['CQZ']      : ($looked['cqz']     ?? null),
+                    'ituz'         => !empty($r['ITUZ'])   ? (int) $r['ITUZ']     : ($looked['ituz']    ?? null),
+                    'gridsquare'   => $r['GRIDSQUARE']     ?? null,
+                    'lat'          => $r['LAT']            ?? null,
+                    'lon'          => $r['LON']            ?? null,
+                    'state'        => $r['STATE']          ?? null,
+                    'qsl_sent'     => $r['QSL_SENT']       ?? null,
+                    'qsl_rcvd'     => $r['QSL_RCVD']       ?? null,
+                    'tx_pwr'       => !empty($r['TX_PWR']) ? (float) $r['TX_PWR'] : null,
+                    'comment'      => $r['COMMENT']        ?? null,
+                    'rst_sent'     => $r['RST_SENT']       ?? null,
+                    'rst_rcvd'     => $r['RST_RCVD']       ?? null,
+                    'my_gridsquare'=> $r['MY_GRIDSQUARE']  ?? null,
+                    'my_name'      => $r['MY_NAME']        ?? null,
+                    'my_city'      => $r['MY_CITY']        ?? null,
+                    'my_dxcc'      => !empty($r['MY_DXCC'])    ? (int) $r['MY_DXCC']  : null,
+                    'my_country'   => $r['MY_COUNTRY']     ?? null,
+                    'my_cqz'       => !empty($r['MY_CQ_ZONE']) ? (int) $r['MY_CQ_ZONE'] : null,
+                    'my_ituz'      => !empty($r['MY_ITU_ZONE']) ? (int) $r['MY_ITU_ZONE'] : null,
+                    'created_at'   => now(),
+                    'updated_at'   => now(),
+                ];
+            }
+
+            if (!empty($qsoRows)) {
+                Qso::insert($qsoRows);
+            }
+
+            return ['log' => $log, 'imported' => count($qsoRows), 'duplicates' => $duplicates];
+        });
+
+        // ── Stats for immediate display ────────────────────────────────────────
+        $logId = $result['log']->id;
+
+        $byMode = Qso::where('log_id', $logId)
+            ->selectRaw('mode, COUNT(*) as total')
+            ->groupBy('mode')
+            ->pluck('total', 'mode');
+
+        $byBand = Qso::where('log_id', $logId)
+            ->selectRaw('band, COUNT(*) as total')
+            ->groupBy('band')
+            ->pluck('total', 'band');
+
+        $uniqueEntities = Qso::where('log_id', $logId)
+            ->whereNotNull('dxcc')
+            ->distinct('dxcc')
+            ->count('dxcc');
+
+        return [
+            'log_id'               => $logId,
+            'imported'             => $result['imported'],
+            'duplicates'           => $result['duplicates'],
+            'filtered_out'         => $filteredOut,
+            'filtered_out_operator'=> $filteredOutOperator,
+            'filtered_out_station' => $filteredOutStation,
+            'filtered_out_slot'    => $filteredOutSlot,
+            'operator_callsign'    => $targetCallsign,
+            'stats' => [
+                'byMode'         => $byMode,
+                'byBand'         => $byBand,
+                'uniqueEntities' => $uniqueEntities,
+            ],
+        ];
+    }
+}

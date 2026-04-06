@@ -1,0 +1,132 @@
+# ── HB9VC Awards — GitHub Actions Release Pipeline ──────────────────────
+#
+# TRIGGER
+#   Push of a tag matching vX.Y.Z (e.g. v1.4.0).
+#
+# JOBS
+#   build_webapp  — builds the Laravel webapp Docker image, pushes to GHCR
+#   scan_image    — Trivy HIGH/CRITICAL scan on the pushed image
+#   scan_php      — `composer audit` on src/
+#
+# REGISTRY
+#   Images are pushed to GitHub Container Registry (ghcr.io) under the
+#   repository owner's namespace. GITHUB_TOKEN has packages:write
+#   permission via the `permissions` block below; no extra secrets needed.
+#
+# LOCAL WORKFLOW
+#   make tag BUMP=patch|minor|major  — merges develop→main, tags vX.Y.Z, pushes
+#   make deploy TAG=vX.Y.Z           — FTP-deploys to Plesk from local machine
+# ─────────────────────────────────────────────────────────────────────────
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build_webapp:
+    name: Build & push webapp image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Load PHP_VERSION from versions.env
+        run: grep -E '^[A-Z_]+=' versions.env >> "$GITHUB_ENV"
+
+      - name: Compute image name and version
+        id: meta
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          IMAGE="${REGISTRY}/${GITHUB_REPOSITORY,,}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build & push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/php/Dockerfile.prod
+          build-args: |
+            PHP_VERSION=${{ env.PHP_VERSION }}
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
+            ${{ steps.meta.outputs.image }}:latest
+
+  scan_image:
+    name: Trivy vulnerability scan
+    needs: build_webapp
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Trivy scan (table, stdout)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ needs.build_webapp.outputs.image }}:${{ needs.build_webapp.outputs.version }}
+          severity: 'HIGH,CRITICAL'
+          exit-code: '0'
+          format: 'table'
+          skip-files: '**/vendor/composer/installed.json'
+
+      - name: Trivy scan (json, artifact)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ needs.build_webapp.outputs.image }}:${{ needs.build_webapp.outputs.version }}
+          severity: 'HIGH,CRITICAL'
+          exit-code: '0'
+          format: 'json'
+          output: 'trivy-report.json'
+          skip-files: '**/vendor/composer/installed.json'
+
+      - name: Upload Trivy report
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-report
+          path: trivy-report.json
+          retention-days: 30
+
+  scan_php:
+    name: composer audit
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: composer audit
+        run: |
+          docker run --rm -v "$PWD/src:/app" -w /app php:8.2-cli sh -c '
+            curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+            composer audit --no-interaction --format=plain
+          '

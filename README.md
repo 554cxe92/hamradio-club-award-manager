@@ -1,0 +1,227 @@
+# HB9VC Award Logbook
+
+A Laravel 11 web application for managing HAM radio special-event activations. Operators upload ADIF log files, the system tracks QSOs, checks diploma eligibility, and generates award PDFs.
+
+Originally a Next.js app, rewritten as a full-stack Laravel/Docker project.
+
+## Features
+
+- ADIF log file upload and parsing
+- QSO deduplication, band/mode and date-range filtering
+- Diploma eligibility checker with configurable conditions per event
+- Award PDF generation overlaid on custom PDF templates (FPDI)
+- Admin panel: manage events, users, awards, logs, diploma templates
+- On-behalf-of ADIF upload by admins
+- Operator profile management (callsign, name, email)
+- Activity planner with time-slot reservation and QSO filtering
+- LoTW submission (direct PHP OpenSSL signing — no tqsl binary required)
+- QRZ.com integration
+- Multi-language UI (EN / DE / FR / IT)
+- Callsign search with HTMX live results
+- Password reset with email or admin-generated link
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Backend | PHP 8.2, Laravel 11 |
+| Database | MariaDB 10.6 |
+| Web server | Nginx 1.25 |
+| PDF generation | FPDI (free) + FPDF |
+| Frontend interactivity | HTMX 1.9, Alpine.js 3.x |
+| CSS | Tailwind CSS (CDN) |
+| Container runtime | Docker + Docker Compose |
+
+## Requirements
+
+- Docker and Docker Compose
+- Make
+
+No PHP, Composer, or npm installation needed on the host — everything runs inside Docker.
+
+## Quick Start
+
+```bash
+# 1. Copy environment file
+make init
+
+# 2. Build images and start all services
+make up
+```
+
+The app is now running at:
+- **App**: http://localhost:8090
+- **phpMyAdmin**: http://localhost:8091 (root / rootsecret)
+
+The first registered user automatically gets `role = admin`.
+
+## Make Targets
+
+Run `make help` at any time to see the full list with descriptions.
+
+All commands run from the project root (where `Makefile` lives).
+
+### Setup & Lifecycle
+
+```bash
+make init                # First-time: copy .env.example → .env
+make up                  # Build (if needed) + start all containers; tails app logs
+make down                # Stop all containers
+make restart             # Restart app container only
+make build               # Rebuild Docker images (incremental)
+make rebuild             # Force-rebuild all images (no cache)
+make fresh               # Destroy all containers + volumes and start fresh
+```
+
+### Shell Access
+
+```bash
+make shell               # bash in app container (as www-data)
+make shell-root          # bash in app container (as root)
+make db-shell            # MySQL CLI
+```
+
+### Logs
+
+```bash
+make logs                # Tail all container logs
+make logs-app            # Tail PHP-FPM logs only
+make logs-nginx          # Tail Nginx logs only
+```
+
+### Laravel
+
+```bash
+make artisan CMD="route:list"        # Any artisan command
+make migrate                         # Run pending migrations
+make migrate-fresh                   # Drop all tables + re-migrate
+make migrate-fresh-seed              # Fresh migrate + seed
+make seed                            # Run seeders only
+make tinker                          # Laravel Tinker REPL
+make cache-clear                     # Clear all caches (optimize:clear)
+make route-list                      # List registered routes
+```
+
+### Composer
+
+```bash
+make composer CMD="require pkg/name" # Any composer command
+make composer-install                # Install all Composer dependencies
+```
+
+### Testing
+
+```bash
+make test                # Run all PHPUnit tests
+make test-unit           # Unit tests only
+make test-full           # Unit tests + feature/integration tests
+make test-db             # Create hb9vc_logbook_test database (run once after make up)
+```
+
+### Fonts
+
+```bash
+make font NAME=path/to/font.ttf
+```
+
+Converts a TTF or OTF font to FPDF format (`.php` + `.z`), copies the result to `src/storage/app/uploads/fonts/`, and auto-commits both files to the current git branch. Font files are committed to git so they ship with the app and avoid `proc_open` issues on shared hosting.
+
+### Release & Deploy
+
+```bash
+make tag               # Bump PATCH of APP_VERSION, merge develop→main,
+                           # create vX.Y.Z tag, push (triggers CI build)
+make tag BUMP=minor    # Bump MINOR version (e.g. 1.0.2 → 1.1.0)
+make tag BUMP=major    # Bump MAJOR version (e.g. 1.0.2 → 2.0.0)
+
+make deploy                # FTP-deploy src/ to Plesk via ephemeral container
+make deploy TAG=v1.0.3     # Deploy and set APP_VERSION=v1.0.3 in server .env
+make deploy DEPLOY_ENV=staging.env  # Use alternate credentials file
+```
+
+`make deploy` requires a `deploy.env` file (copy from `deploy.env.example`) with FTP/SSH credentials. It runs `composer install --no-dev` inside an ephemeral `php:cli` container and uploads via `lftp`.
+
+## Architecture Overview
+
+```
+Browser → Nginx (port 8090) → PHP-FPM (port 9000) → Laravel
+  ├── Public routes      → no auth required
+  ├── /dashboard/*       → auth + password.changed middleware
+  └── /admin/*           → auth + password.changed + admin middleware
+```
+
+### On-Air Status Image (Live Badge)
+
+The application provides a dynamic, live-generated SVG image that indicates whether an event is currently "On Air" (has an active operator session). This image can be embedded in external websites or HAM radio profiles (like **QRZ.com**).
+
+- **URL Format**: `https://your-domain.com/event/{slug}/status-image`
+- **States**:
+    - **ON AIR**: Displays a **pulsating red indicator** (animated SVG).
+    - **OFF AIR**: Displays a static green indicator.
+- **Cache**: The response headers include `Cache-Control: no-cache` to ensure the status is always current when the page is refreshed.
+
+Operators can find the exact HTML snippet for their event on the event detail page.
+
+### Key Services
+
+| Service | Description |
+|---|---|
+| `AdifParser` | Parses raw ADIF text into PHP arrays; normalises modes |
+| `AdifUploadService` | Full upload pipeline: filter, deduplicate, persist |
+| `DiplomaService` | Eligibility checker and award mode classifier |
+| `DiplomaGeneratorService` | FPDI PDF overlay with field mapping; caches generated PDFs |
+| `LoTWService` | Signs ADIF directly in PHP via OpenSSL; uploads to lotw.arrl.org |
+| `QrzService` | Submits QSOs to QRZ.com Logbook via API |
+
+### Diploma PDF Templates
+
+Templates must be **PDF version 1.4 or lower** (uncompressed page streams). Export from Inkscape or LibreOffice Draw as PDF 1.4.
+
+Field mapping is configured per event as a JSON array of objects:
+
+```json
+[
+  {"field": "callsign", "x": 105, "y": 148, "align": "C", "size": 24},
+  {"field": "award_no", "x": 180, "y": 200, "align": "R", "size": 12},
+  {"field": "text", "x": 105, "y": 220, "align": "C", "size": 10, "content": "Static text here"}
+]
+```
+
+Supported field names: `callsign`, `award_no`, `mode`, `date`, `event_callsign`, `event_name`, `text`.
+
+### Storage
+
+A named Docker volume (`uploads`) is mounted at `/var/www/html/storage/app/uploads` and mapped to the `uploads` Laravel filesystem disk. Subdirectories:
+
+- `templates/` — blank diploma PDF templates
+- `diplomas/` — generated award PDFs
+- `fonts/` — FPDF font files (committed to git)
+
+## Configuration
+
+Key environment variables (set in `.env` or `docker-compose.yml`):
+
+| Variable | Default | Description |
+|---|---|---|
+| `CLUB_NAME` | `RACS Radioclub` | Club name shown in the UI |
+| `CLUB_CALLSIGN` | `HB9VC` | Club callsign |
+| `CLUB_GRIDSQUARE` | `JN46` | Maidenhead locator |
+| `MAIL_MAILER` | `log` | `log`, `smtp`, or `resend` |
+| `RESEND_API_KEY` | — | API key if using Resend for email |
+
+## Development Notes
+
+- **Route caching**: after adding new routes in dev run `make artisan CMD="route:clear"`.
+- **MySQL JSON columns** cannot have DEFAULT values — they are `nullable()` in migrations; model defaults are set via `$attributes`.
+- **Award numbering** is assigned atomically using `lockForUpdate()` inside a DB transaction.
+- The admin panel uses Alpine.js for tabbed UI and modals; mutations use `fetch()` with `X-CSRF-TOKEN`.
+- HTMX handles the callsign search and ADIF upload forms; responses are JSON intercepted client-side.
+- **LoTW signing** is done entirely in PHP via `openssl_pkcs12_read` and `openssl_sign` — no tqsl binary or proxy needed. Works on standard shared PHP hosting.
+
+## License
+
+Copyright (C) 2026 Christian Ioiart (HB9HWY).
+
+This project is licensed under the **GNU Affero General Public License v3.0 or later** (AGPLv3+). See the [LICENSE](LICENSE) file for the full text.
+
+In short: you are free to use, modify, and self-host this software, but if you run a modified version as a network service, you must make the modified source code available to your users (AGPLv3 §13). A "Source" link is provided in the app footer for this purpose — set `APP_SOURCE_URL` in your `.env` to point to your fork if you modify the code.

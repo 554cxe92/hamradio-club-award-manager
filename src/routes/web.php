@@ -1,0 +1,224 @@
+<?php
+
+use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\AwardAdminController;
+use App\Http\Controllers\Admin\BackupController;
+use App\Http\Controllers\Admin\DiplomaAdminController;
+use App\Http\Controllers\Admin\EventAdminController;
+use App\Http\Controllers\Admin\EventUploaderController;
+use App\Http\Controllers\Admin\LogAdminController;
+use App\Http\Controllers\Admin\LoTWController;
+use App\Http\Controllers\Admin\QrzController;
+use App\Http\Controllers\Admin\RejectedQsoController;
+use App\Http\Controllers\Admin\SessionAuditController;
+use App\Http\Controllers\Admin\UserAdminController;
+use App\Http\Controllers\AdifExportController;
+use App\Http\Controllers\Auth\ChangePasswordController;
+use App\Http\Controllers\DiplomaController;
+use App\Http\Controllers\EventController;
+use App\Http\Controllers\SearchController;
+use App\Http\Controllers\Auth\ForgotPasswordController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Controllers\Dashboard\AdifUploadController;
+use App\Http\Controllers\Dashboard\CockpitController;
+use App\Http\Controllers\Dashboard\DashboardController;
+use App\Http\Controllers\Dashboard\DxccEnrichController;
+use App\Http\Controllers\Dashboard\LogbookController;
+use App\Http\Controllers\Dashboard\QsoNotesController;
+use App\Http\Controllers\Dashboard\SessionController;
+use App\Http\Controllers\Dashboard\UploadsController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LocaleController;
+use App\Http\Controllers\StatusController;
+use Illuminate\Support\Facades\Route;
+
+// ── Public ────────────────────────────────────────────────────────────────────
+
+Route::get('/locale/{locale}', [LocaleController::class, 'switch'])->name('locale.switch');
+
+Route::get('/', HomeController::class)->name('home');
+Route::get('/event/{slug}', [EventController::class, 'show'])->name('event.show');
+Route::get('/event/{slug}/status-image', [StatusController::class, 'onAirImage'])->name('event.status-image');
+Route::get('/search', SearchController::class)->name('search');
+Route::get('/event/{slug}/diploma-pdf', [DiplomaController::class, 'download'])->name('event.diploma-pdf');
+
+// QSL PDF stub (Phase 8+)
+Route::get('/event/{slug}/qsl-pdf', fn() => abort(501))->name('event.qsl-pdf');
+
+// ── Auth (guests only) ────────────────────────────────────────────────────────
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login',    [LoginController::class, 'show'])->name('auth.login');
+    Route::post('/login',   [LoginController::class, 'store'])->name('auth.login.store')->middleware('detect.device');
+
+    Route::get('/register',  [RegisterController::class, 'show'])->name('auth.register');
+    Route::post('/register', [RegisterController::class, 'store'])->name('auth.register.store');
+
+    Route::get('/forgot-password',   [ForgotPasswordController::class, 'show'])->name('auth.forgot-password');
+    Route::post('/forgot-password',  [ForgotPasswordController::class, 'store'])->name('auth.forgot-password.store');
+
+    Route::get('/reset-password',    [ResetPasswordController::class, 'show'])->name('auth.reset-password');
+    Route::post('/reset-password',   [ResetPasswordController::class, 'store'])->name('auth.reset-password.store');
+});
+
+// ── Authenticated ─────────────────────────────────────────────────────────────
+
+Route::middleware(['auth', 'password.changed'])->group(function () {
+
+    Route::post('/logout', LogoutController::class)->name('auth.logout');
+
+    Route::get('/change-password',   [ChangePasswordController::class, 'show'])->name('auth.change-password');
+    Route::patch('/change-password', [ChangePasswordController::class, 'store'])->name('auth.change-password.update');
+
+    // ── Diploma + ADIF (operator, per-event) ──────────────────────────────────
+    Route::get('/event/{slug}/adif',        AdifExportController::class)->name('event.adif');
+
+    // ── Operator dashboard ────────────────────────────────────────────────────
+    Route::prefix('dashboard')->name('dashboard.')->group(function () {
+        Route::get('/',        [DashboardController::class, 'index'])->name('index')->middleware('detect.device');
+        Route::get('/cockpit', [CockpitController::class, 'index'])->name('cockpit')->middleware('detect.device');
+        Route::get('/upload',  [AdifUploadController::class, 'show'])->name('upload');
+        Route::post('/upload', [AdifUploadController::class, 'store'])->name('upload.store');
+        Route::get   ('/uploads',      [UploadsController::class, 'index'])->name('uploads');
+        Route::delete('/uploads/{log}', [UploadsController::class, 'destroy'])->name('uploads.destroy');
+        Route::get   ('/logbook',      [LogbookController::class, 'index'])->name('logbook');
+        Route::get   ('/enrich-dxcc',  [DxccEnrichController::class, 'show'])->name('enrich-dxcc.show');
+        Route::post  ('/enrich-dxcc',  [DxccEnrichController::class, 'store'])->name('enrich-dxcc.store');
+        Route::patch ('/qso/{qso}',     [LogbookController::class, 'update'])->name('qso.update');
+        Route::post  ('/qso/{qso}/swl', [LogbookController::class, 'storeSwl'])->name('qso.swl.store');
+        Route::patch ('/swl/{swl}',     [LogbookController::class, 'updateSwl'])->name('swl.update');
+        Route::delete('/swl/{swl}',     [LogbookController::class, 'destroySwl'])->name('swl.destroy');
+        Route::delete('/qso/{qso}',     [LogbookController::class, 'destroy'])->name('qso.destroy');
+
+        // On Air Sessions
+        Route::post ('/session/start',        [SessionController::class, 'startSession'])->name('session.start');
+        Route::post ('/session/end',          [SessionController::class, 'endSession'])->name('session.end');
+        Route::post ('/session/qso',          [SessionController::class, 'storeQso'])->name('session.qso.store');
+        Route::patch('/session/qso/{qso}',    [SessionController::class, 'updateQso'])->name('session.qso.update');
+        Route::post ('/session/validate-adif',[SessionController::class, 'validateAdif'])->name('session.validate-adif');
+        Route::get  ('/session/live/{event}', [SessionController::class, 'liveOperators'])->name('session.live');
+
+        Route::get   ('/profile', [App\Http\Controllers\Dashboard\ProfileController::class, 'show'])->name('profile');
+        Route::patch('/profile', [App\Http\Controllers\Dashboard\ProfileController::class, 'update'])->name('profile.update');
+        Route::post ('/profile/regenerate', [App\Http\Controllers\Dashboard\ProfileController::class, 'forceRegenerate'])->name('profile.regenerate');
+
+        // QSO Notes
+        Route::patch('/qso/{qso}/notes', [QsoNotesController::class, 'update'])->name('qso.notes.update');
+    });
+
+    // ── Admin panel ───────────────────────────────────────────────────────────
+    Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/', [AdminController::class, 'index'])->name('index');
+
+        // Events CRUD
+        Route::post  ('/events',         [EventAdminController::class, 'store'])->name('events.store');
+        Route::patch ('/events/{event}', [EventAdminController::class, 'update'])->name('events.update');
+        Route::delete('/events/{event}', [EventAdminController::class, 'destroy'])->name('events.destroy');
+
+        // Authorized uploaders per event
+        Route::get   ('/events/{event}/uploaders',        [EventUploaderController::class, 'index'])->name('events.uploaders.index');
+        Route::post  ('/events/{event}/uploaders',        [EventUploaderController::class, 'store'])->name('events.uploaders.store');
+        Route::delete('/uploaders/{uploader}',            [EventUploaderController::class, 'destroy'])->name('uploaders.destroy');
+
+        // Awards
+        Route::get   ('/events/{event}/awards',           [AwardAdminController::class, 'index'])->name('awards.index');
+        Route::delete('/awards/{award}',                  [AwardAdminController::class, 'destroy'])->name('awards.destroy');
+        Route::delete('/awards/{award}/pdf',              [AwardAdminController::class, 'destroyPdf'])->name('awards.destroy-pdf');
+
+        // Diploma template + field mapping + award PDF download
+        Route::post  ('/events/{event}/diploma-template', [DiplomaAdminController::class, 'uploadTemplate'])->name('events.diploma-template.upload');
+        Route::delete('/events/{event}/diploma-template', [DiplomaAdminController::class, 'deleteTemplate'])->name('events.diploma-template.delete');
+        Route::get   ('/events/{event}/diploma-fields',   [DiplomaAdminController::class, 'getFields'])->name('events.diploma-fields');
+        Route::get   ('/awards/{award}/diploma-pdf',      [DiplomaAdminController::class, 'downloadAwardPdf'])->name('awards.diploma-pdf');
+        Route::get   ('/events/{event}/adif',             [DiplomaAdminController::class, 'exportAdif'])->name('events.adif');
+
+        // Custom diploma fonts
+        Route::get   ('/fonts',         [DiplomaAdminController::class, 'listFonts'])->name('fonts.index');
+        Route::post  ('/fonts',         [DiplomaAdminController::class, 'uploadFont'])->name('fonts.upload');
+        Route::delete('/fonts/{slug}',  [DiplomaAdminController::class, 'deleteFont'])->name('fonts.delete');
+
+        // Upload logs
+        Route::get   ('/logs',           [LogAdminController::class, 'index'])->name('logs.index');
+        Route::get   ('/events/{event}/logs', [LogAdminController::class, 'stats'])->name('events.logs');
+        Route::delete('/logs/{log}',     [LogAdminController::class, 'destroy'])->name('logs.destroy');
+
+        // Statistics
+        Route::get('/stats/band-mode', [LogAdminController::class, 'bandModeStats'])->name('stats.band-mode');
+        Route::get('/stats/operators', [LogAdminController::class, 'operatorStats'])->name('stats.operators');
+        Route::get('/stats/activity',  [LogAdminController::class, 'activityStats'])->name('stats.activity');
+
+        // LoTW
+        Route::post('/events/{event}/lotw-cert',    [LoTWController::class, 'uploadCert'])->name('events.lotw-cert');
+        Route::delete('/events/{event}/lotw-cert', [LoTWController::class, 'deleteCert'])->name('events.lotw-cert-delete');
+        Route::post('/events/{event}/lotw-submit',  [LoTWController::class, 'submit'])->name('events.lotw-submit');
+
+        // QRZ.com
+        Route::post('/events/{event}/qrz-submit',  [QrzController::class, 'submit'])->name('events.qrz-submit');
+
+        // Session Audit Trail
+        Route::get   ('/sessions',                       [SessionAuditController::class, 'indexAll'])->name('sessions.index');
+        Route::get   ('/events/{event}/sessions',        [SessionAuditController::class, 'index'])->name('events.sessions.index');
+        Route::post  ('/sessions/{session}/force-end',   [SessionAuditController::class, 'forceEnd'])->name('sessions.force-end');
+
+        // Users
+        Route::get   ('/users/search',            [UserAdminController::class, 'search'])->name('users.search');
+        Route::post  ('/users',                   [UserAdminController::class, 'store'])->name('users.store');
+        Route::patch ('/users/{user}',            [UserAdminController::class, 'update'])->name('users.update');
+        Route::delete('/users/{user}',            [UserAdminController::class, 'destroy'])->name('users.destroy');
+        Route::post  ('/users/{user}/send-reset', [UserAdminController::class, 'sendReset'])->name('users.send-reset');
+
+        // Rejected QSOs
+        Route::get   ('/rejected-qsos',                   [RejectedQsoController::class, 'index'])->name('rejected-qsos.index');
+        Route::post  ('/rejected-qsos/validate',          [RejectedQsoController::class, 'validateQsos'])->name('rejected-qsos.validate');
+        Route::post  ('/rejected-qsos/reassign',          [RejectedQsoController::class, 'reassign'])->name('rejected-qsos.reassign');
+        Route::get   ('/rejected-qsos/eligible-operators', [RejectedQsoController::class, 'eligibleOperators'])->name('rejected-qsos.eligible-operators');
+        Route::delete('/rejected-qsos',                   [RejectedQsoController::class, 'destroy'])->name('rejected-qsos.destroy');
+
+        // Backup
+        Route::get   ('/backup',           [BackupController::class, 'index'])->name('backup.index');
+        Route::get   ('/backup/list',      [BackupController::class, 'list'])->name('backup.list');
+        Route::post  ('/backup/create',    [BackupController::class, 'create'])->name('backup.create');
+        Route::post  ('/backup/restore/{filename}', [BackupController::class, 'restore'])->name('backup.restore');
+        Route::post  ('/backup/upload-restore',     [BackupController::class, 'restoreFromUpload'])->name('backup.upload-restore');
+        Route::post  ('/backup/users/create',       [BackupController::class, 'createUsersBackup'])->name('backup.users.create');
+        Route::post  ('/backup/events/create',      [BackupController::class, 'createEventBackup'])->name('backup.events.create');
+        Route::get   ('/backup/events/list',        [BackupController::class, 'eventsList'])->name('backup.events.list');
+        Route::get   ('/backup/download/{filename}', [BackupController::class, 'download'])->name('backup.download');
+        Route::post  ('/backup/delete/{filename}', [BackupController::class, 'delete'])->name('backup.delete');
+    });
+});
+
+// ── Deploy hook — called by CI after each production FTP upload ───────────
+// Protected by DEPLOY_TOKEN in .env. Never remove this route.
+Route::get('/run-migrate', function () {
+    $token = env('DEPLOY_TOKEN');
+    if (! $token || request('token') !== $token) {
+        abort(403);
+    }
+    $output = '';
+    try {
+        Artisan::call('migrate', ['--force' => true]);
+        $output .= "=== migrate ===\n" . Artisan::output();
+    } catch (\Throwable $e) {
+        return response(
+            "=== migrate FAILED ===\n" . $e->getMessage() . "\n\n" . $e->getTraceAsString(),
+            200
+        )->header('Content-Type', 'text/plain');
+    }
+    try {
+        Artisan::call('optimize:clear');
+        $output .= "=== optimize:clear ===\n" . Artisan::output();
+        Artisan::call('optimize');
+        $output .= "=== optimize ===\n" . Artisan::output();
+    } catch (\Throwable $e) {
+        $output .= "=== optimize FAILED ===\n" . $e->getMessage() . "\n";
+    }
+    return response($output, 200)->header('Content-Type', 'text/plain');
+})->withoutMiddleware([
+    \Illuminate\Session\Middleware\StartSession::class,
+    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+]);

@@ -1,0 +1,775 @@
+@extends('layouts.app')
+@section('title', $event->callsign . ' — ' . env('CLUB_NAME', 'HB9VC'))
+
+@push('styles')
+<script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
+@endpush
+
+@section('content')
+<div class="max-w-5xl mx-auto px-4 py-10 space-y-6"
+     @if($status === 'running' && $canOperate && !$activeSession) x-data="onAirModal()" @keydown.escape.window="closeModal()" @endif>
+
+    {{-- ── Header ──────────────────────────────────────────────────────────── --}}
+    <div class="space-y-2">
+        <div class="flex items-center gap-3 flex-wrap">
+            @if($isOnAir)
+                <div class="relative flex h-4 w-4" title="{{ __('app.event.onAirTooltip') }}">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-4 w-4 bg-red-500 shadow-[0_0_10px_rgba(239,68,68,0.8)]"></span>
+                </div>
+            @elseif($status === 'running')
+                <div class="h-4 w-4 rounded-full bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.6)]" title="{{ __('app.event.idleTooltip') }}"></div>
+            @else
+                <div class="h-4 w-4 rounded-full bg-gray-300" title="{{ __('app.event.status' . ucfirst($status)) }}"></div>
+            @endif
+            <h1 class="text-4xl font-bold text-gray-900">{{ $event->callsign }}</h1>
+            @if($status === 'running')
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-medium bg-green-100 text-green-800">{{ __('app.event.statusRunning') }}</span>
+            @elseif($status === 'ended')
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-medium bg-gray-100 text-gray-600">{{ __('app.event.statusEnded') }}</span>
+            @else
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-medium border border-gray-200 text-gray-500">{{ __('app.event.statusPlanned') }}</span>
+            @endif
+
+            @if($status === 'running' && $canOperate)
+                @if($activeSession)
+                    {{-- Currently on air: pulsing badge + QRT --}}
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-semibold bg-green-100 text-green-800">
+                        <span class="relative flex h-2 w-2">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-500 opacity-75"></span>
+                            <span class="relative inline-flex h-2 w-2 rounded-full bg-green-600"></span>
+                        </span>
+                        {{ strtoupper($activeSession->band) }} {{ $activeSession->mode }}
+                    </span>
+                    <form method="POST" action="{{ route('dashboard.session.end') }}">
+                        @csrf
+                        <input type="hidden" name="event_id" value="{{ $event->id }}">
+                        <input type="hidden" name="session_id" value="{{ $activeSession->id }}">
+                        <button type="submit"
+                                class="inline-flex items-center px-3 py-1.5 rounded-lg text-sm font-semibold bg-red-600 text-white hover:bg-red-700 active:scale-95 transition shadow-sm"
+                                onclick="return confirm('{{ addslashes(__('app.session.qrtConfirm')) }}')">
+                            QRT
+                        </button>
+                    </form>
+                @else
+                    {{-- Go On Air button --}}
+                    <button @click="openModal()"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold bg-green-600 text-white hover:bg-green-700 active:scale-95 transition shadow-sm">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5.636 5.636a9 9 0 1 0 12.728 0M12 2v10"/>
+                        </svg>
+                        {{ __('app.session.goOnAir') }}
+                    </button>
+                @endif
+            @endif
+        </div>
+        @if($event->name)
+            <p class="text-xl text-gray-500">{{ $event->name }}</p>
+        @endif
+        <div class="flex items-center gap-1.5 text-sm text-gray-500">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+            </svg>
+            {{ $event->start_date->format('d F Y') }} – {{ $event->end_date->format('d F Y') }}
+        </div>
+    </div>
+
+    {{-- ── Story / About ────────────────────────────────────────────────────── --}}
+    @if($event->story)
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+            <div class="px-6 py-4 border-b border-gray-100">
+                <h2 class="text-base font-semibold text-gray-900">{{ __('app.event.about') }}</h2>
+            </div>
+            <div class="px-6 py-4 prose prose-sm prose-slate max-w-none text-gray-700">
+                @foreach(explode("\n\n", $event->story) as $para)
+                    <p>{{ $para }}</p>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    {{-- ── QRZ.com / External Status (Operator only) ──────────────────────── --}}
+    @if($canOperate)
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3">
+            <svg class="w-5 h-5 text-blue-500 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.826a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+            </svg>
+            <div class="space-y-1">
+                <h3 class="text-sm font-bold text-blue-900">QRZ.com On-Air Status</h3>
+                <p class="text-xs text-blue-700">Display the current status on your QRZ.com profile by adding this image link to your biography:</p>
+                <div class="mt-2 flex items-center gap-2">
+                    <code class="bg-white border border-blue-200 px-2 py-1 rounded text-[10px] font-mono text-blue-800 select-all">
+                        &lt;img src="{{ route('event.status-image', $event->slug) }}" /&gt;
+                    </code>
+                    <img src="{{ route('event.status-image', $event->slug) }}" alt="Status Preview" class="h-5">
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ── Operator view: Live Sessions list (replaces Gantt + search + diploma for operators) ── --}}
+    @if($canOperate)
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
+                <span class="relative flex h-3 w-3">
+                    @if($liveSessions->isNotEmpty())
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                        <span class="relative inline-flex h-3 w-3 rounded-full bg-red-500"></span>
+                    @else
+                        <span class="relative inline-flex h-3 w-3 rounded-full bg-gray-300"></span>
+                    @endif
+                </span>
+                <h2 class="text-base font-semibold text-gray-900">{{ __('app.session.liveOperators') }}</h2>
+            </div>
+            <div class="px-6 py-4">
+                @if($liveSessions->isEmpty())
+                    <p class="text-sm text-gray-400">{{ __('app.session.liveNone') }}</p>
+                @else
+                    <div class="divide-y divide-gray-100">
+                        @foreach($liveSessions as $ls)
+                            <div class="flex items-center justify-between py-3 first:pt-0 last:pb-0">
+                                <div class="flex items-center gap-3">
+                                    <span class="relative flex h-2 w-2 flex-shrink-0">
+                                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                                        <span class="relative inline-flex h-2 w-2 rounded-full bg-green-500"></span>
+                                    </span>
+                                    <span class="font-mono font-bold text-sm text-gray-900">{{ $ls['callsign'] }}</span>
+                                    <span class="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full font-semibold">
+                                        {{ strtoupper($ls['band']) }} &middot; {{ $ls['mode'] }}
+                                    </span>
+                                </div>
+                                <div class="text-xs text-gray-400 font-mono tabular-nums">
+                                    {{ __('app.session.onAirSince') }} {{ $ls['started_at']->format('H:i') }} UTC
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+    @endif
+
+    {{-- ── Band Activity (Gantt chart) — non-operator logged-in users only ── --}}
+    @auth
+    @if(!$canOperate && ($status === 'running' || $sessions->isNotEmpty()))
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm" x-data="bandGantt()">
+
+        <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h2 class="text-base font-semibold text-gray-900">{{ __('app.session.bandActivity') }}</h2>
+            <div class="flex items-center gap-2" x-show="days.length > 0">
+                <button @click="goBack()" :disabled="!canBack"
+                        class="w-8 h-8 flex items-center justify-center rounded border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed transition">
+                    &#8592;
+                </button>
+                <span class="text-sm font-medium min-w-[9rem] text-center tabular-nums" x-text="dateLabel"></span>
+                <button @click="goForward()" :disabled="!canForward"
+                        class="w-8 h-8 flex items-center justify-center rounded border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed transition">
+                    &#8594;
+                </button>
+            </div>
+        </div>
+
+        <div class="px-6 py-4">
+            <template x-if="days.length === 0">
+                <p class="text-sm text-gray-400">{{ __('app.session.noActivityYet') }}</p>
+            </template>
+            <template x-if="days.length > 0">
+                <div class="overflow-x-auto">
+                    <div style="min-width:640px">
+                        {{-- Hour labels --}}
+                        <div class="flex">
+                            <div class="w-14 shrink-0"></div>
+                            <div class="flex-1 flex">
+                                <template x-for="h in 24" :key="h">
+                                    <div class="flex-1 text-center text-[10px] text-gray-400 font-mono"
+                                         x-text="String(h-1).padStart(2,'0')"></div>
+                                </template>
+                            </div>
+                        </div>
+
+                        {{-- Band rows --}}
+                        <template x-for="band in bands" :key="band">
+                            <div class="flex border-t border-gray-100">
+                                <div class="w-14 shrink-0 text-xs font-mono font-semibold text-gray-600 flex items-center px-1"
+                                     x-text="band"></div>
+                                <div class="flex-1 relative bg-gray-50/40"
+                                     :style="`height:${getLaneCount(band) * 22 + 4}px`">
+                                    {{-- Hour grid lines --}}
+                                    <template x-for="h in 24" :key="'g'+h">
+                                        <div class="absolute top-0 bottom-0 border-l border-gray-100"
+                                             :style="`left:${(h-1)/24*100}%`"></div>
+                                    </template>
+                                    {{-- Now marker --}}
+                                    <template x-if="isToday">
+                                        <div class="absolute top-0 bottom-0 w-0.5 bg-red-400 z-20"
+                                             :style="`left:${nowPct}%`"></div>
+                                    </template>
+                                    {{-- Session bars (stacked in lanes when overlapping) --}}
+                                    <template x-for="bar in getBars(band)" :key="bar.key">
+                                        <div class="absolute rounded-sm text-white text-[10px] leading-tight px-1 truncate flex items-center cursor-default z-10"
+                                             :style="`left:${bar.left}%;width:${bar.width}%;top:${bar.lane * 22 + 2}px;height:20px;background:${bar.color}`"
+                                             :class="bar.active && 'ring-1 ring-white'"
+                                             :title="bar.tooltip">
+                                            <span x-text="bar.label" class="truncate"></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        {{-- Mode legend --}}
+        <div class="px-6 pb-4" x-show="usedModes.length > 0">
+            <div class="flex flex-wrap gap-3">
+                <template x-for="[mode, color] in usedModes" :key="mode">
+                    <span class="inline-flex items-center gap-1 text-[10px] text-gray-500">
+                        <span class="w-3 h-2 rounded-sm inline-block" :style="`background:${color}`"></span>
+                        <span x-text="mode"></span>
+                    </span>
+                </template>
+            </div>
+        </div>
+    </div>
+    @endif
+    @endauth
+
+    {{-- ── Callsign Search (guests + non-operator users only) ──────────────── --}}
+    @if(!$canOperate)
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+        <div class="px-6 py-4 border-b border-gray-100 flex items-center gap-2">
+            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            <h2 class="text-base font-semibold text-gray-900">{{ __('app.event.checkContacts') }}</h2>
+        </div>
+        <div class="px-6 py-4">
+            <p class="text-sm text-gray-500 mb-4">
+                {{ __('app.event.searchDescription', ['callsign' => $event->callsign]) }}
+            </p>
+
+            {{-- Search form — HTMX posts to /search and swaps in #search-results --}}
+            <form id="search-form"
+                  hx-get="{{ route('search') }}?event_id={{ $event->id }}"
+                  hx-include="#search-form"
+                  hx-target="#search-results"
+                  hx-swap="innerHTML"
+                  hx-trigger="submit"
+                  hx-indicator="#search-spinner"
+                  class="flex gap-2">
+                <input type="text" name="callsign" id="callsign-input"
+                       placeholder="{{ __('app.event.searchPlaceholder') }}"
+                       minlength="3" required
+                       class="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm uppercase tracking-widest
+                              focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                <button type="submit"
+                        class="relative inline-flex items-center justify-center px-4 py-2 bg-blue-700 text-white rounded-md text-sm font-medium hover:bg-blue-800 transition min-w-[90px]">
+                    <span id="search-spinner" class="htmx-indicator absolute">
+                        <svg class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+                        </svg>
+                    </span>
+                    <span>{{ __('app.event.search') }}</span>
+                </button>
+            </form>
+
+            {{-- Results injected here by HTMX --}}
+            <div id="search-results" class="mt-4"></div>
+        </div>
+    </div>
+
+    {{-- ── Diploma Conditions (guests + non-operator users only) ────────────── --}}
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+        <div class="px-6 py-4 border-b border-gray-100">
+            <h2 class="text-base font-semibold text-gray-900">{{ __('app.event.requirements') }}</h2>
+        </div>
+        <div class="px-6 py-4 space-y-4">
+            @php
+                $hasConditions =
+                    !empty($conditions['minQsos']) ||
+                    !empty($conditions['modes']) ||
+                    !empty($conditions['bands']);
+            @endphp
+
+            @if(!$hasConditions)
+                <p class="text-sm text-gray-400">{{ __('app.event.notConfigured') }}</p>
+            @else
+                @if(!empty($conditions['minQsos']))
+                    <div>
+                        <p class="font-medium text-gray-800">{{ __('app.event.minQsos') }}</p>
+                        <p class="text-sm text-gray-500">{{ __('app.event.minQsosDesc', ['count' => $conditions['minQsos']]) }}</p>
+                    </div>
+                @endif
+
+                @if(!empty($conditions['modes']))
+                    <div>
+                        <p class="font-medium text-gray-800 mb-2">{{ __('app.event.modeReq') }}</p>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach($conditions['modes'] as $mode => $count)
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs border border-gray-200 text-gray-600">
+                                    {{ $mode }}: {{ $count }} QSOs
+                                </span>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+
+                @if(!empty($conditions['bands']))
+                    <div>
+                        <p class="font-medium text-gray-800 mb-2">{{ __('app.event.bandReq') }}</p>
+                        @foreach($conditions['bands'] as $band => $modes)
+                            <div class="mb-2">
+                                <p class="text-sm font-medium text-gray-500">{{ $band }}</p>
+                                <div class="flex flex-wrap gap-1 mt-1">
+                                    @foreach($modes as $mode => $count)
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-600">
+                                            {{ $mode }}: {{ $count }}
+                                        </span>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if(!empty($conditions['countingRules']['maxPerBandMode']))
+                    <div>
+                        <p class="font-medium text-gray-800">{{ __('app.event.countingRule') }}</p>
+                        <p class="text-sm text-gray-500">
+                            {{ __('app.event.countingRuleDesc', ['count' => $conditions['countingRules']['maxPerBandMode']]) }}
+                        </p>
+                    </div>
+                @endif
+
+                <div class="pt-2 border-t border-gray-100">
+                    <p class="font-medium text-indigo-900">{{ __('app.event.awardAvailable') ?? 'Awards' }}</p>
+                    <p class="text-sm text-indigo-700/70 mt-0.5">
+                        {{ __('app.event.awardDesc') ?? 'A diploma PDF is available for download once you meet the requirements above. Search for your callsign to check your eligibility.' }}
+                    </p>
+                </div>
+            @endif
+        </div>
+    </div>
+    @endif
+
+    {{-- ── Admin shortcut ──────────────────────────────────────────────────────── --}}
+    @auth
+        @if(auth()->user()->isAdmin())
+            <div class="flex gap-3 text-sm">
+                <a href="{{ route('admin.index') }}"
+                   class="text-indigo-600 hover:underline">
+                    {{ __('app.event.adminPanel') }}
+                </a>
+                <a href="{{ route('admin.events.adif', $event->id) }}"
+                   class="text-indigo-600 hover:underline">
+                    {{ __('app.event.exportAdif') }}
+                </a>
+            </div>
+        @endif
+    @endauth
+
+    {{-- ── Back link ───────────────────────────────────────────────────────── --}}
+    <a href="{{ route('home') }}" class="text-sm text-gray-400 hover:text-gray-600 hover:underline">
+        ← {{ __('app.event.back') }}
+    </a>
+
+    {{-- ── Go On Air modal ─────────────────────────────────────────────────── --}}
+    @if($status === 'running' && $canOperate && !$activeSession)
+    <div x-show="show" x-cloak
+         class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+         @click.self="closeModal()">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-5"
+             x-transition:enter="transition ease-out duration-200"
+             x-transition:enter-start="opacity-0 scale-95"
+             x-transition:enter-end="opacity-100 scale-100">
+
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-gray-900">{{ __('app.session.goOnAir') }}</h2>
+                    <p class="text-xs text-gray-500 mt-0.5">{{ $event->callsign }}</p>
+                </div>
+                <button @click="closeModal()" class="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+            </div>
+
+            @if($errors->any())
+                <div class="p-3 bg-red-50 border border-red-200 rounded-lg">
+                    @foreach($errors->all() as $error)
+                        <p class="text-xs text-red-700 font-medium">{{ $error }}</p>
+                    @endforeach
+                </div>
+            @endif
+
+            <form method="POST" action="{{ route('dashboard.session.start') }}" class="space-y-4">
+                @csrf
+                <input type="hidden" name="event_id" value="{{ $event->id }}">
+
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.session.band') }}</label>
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <template x-for="b in availableBands" :key="b">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="band" :value="b" class="sr-only peer" required
+                                       @change="selectBand(b)">
+                                <span class="block text-center px-1 py-1.5 rounded-lg border border-gray-200 text-xs font-mono font-semibold text-gray-600
+                                             peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600
+                                             hover:border-blue-300 transition cursor-pointer"
+                                      x-text="b"
+                                      :class="selectedBand === b ? 'bg-blue-600 text-white border-blue-600' : ''">
+                                </span>
+                            </label>
+                        </template>
+                    </div>
+                </div>
+
+                {{-- Mode tiles --}}
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.session.mode') }}</label>
+                    <template x-if="!selectedBand">
+                        <p class="text-xs text-gray-400 italic">{{ __('app.session.selectBandFirst') }}</p>
+                    </template>
+                    <template x-if="selectedBand">
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <template x-for="m in availableModes" :key="m">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="mode" :value="m" class="sr-only peer" required>
+                                    <span class="block text-center px-1 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-600
+                                                 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600
+                                                 hover:border-blue-300 transition cursor-pointer"
+                                             x-text="m">
+                                    </span>
+                                </label>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+
+                <button type="submit"
+                        class="w-full flex items-center justify-center gap-2 py-3 bg-green-600 text-white rounded-xl text-sm font-bold hover:bg-green-700 active:scale-95 transition shadow-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="5 3 19 12 5 21 5 3"/>
+                    </svg>
+                    {{ __('app.session.startSession') }}
+                </button>
+            </form>
+        </div>
+    </div>
+    @endif
+
+</div>
+@endsection
+
+@push('scripts')
+<script>
+function bandGantt() {
+    const IARU = ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m'];
+    const MODE_COLORS = {
+        CW:'#3b82f6', SSB:'#22c55e', USB:'#4ade80', LSB:'#10b981',
+        FT8:'#9333ea', FT4:'#4f46e5', RTTY:'#f97316', PSK31:'#ec4899',
+        DIGI:'#f43f5e', FM:'#14b8a6', AM:'#eab308',
+    };
+    const sessions  = @json($sessions);
+    const allowedBM = @json($event->allowed_bands_modes ?? []);
+    const allowedKeys = Object.keys(allowedBM);
+
+    return {
+        days: [], dayIdx: 0, bands: [], nowPct: 0, _iv: null,
+
+        get selectedDay() { return this.days[this.dayIdx] || ''; },
+        get canBack()     { return this.dayIdx > 0; },
+        get canForward()  { return this.dayIdx < this.days.length - 1; },
+        get isToday()     { return this.selectedDay === new Date().toISOString().slice(0,10); },
+        get dateLabel() {
+            if (!this.selectedDay) return '';
+            const t = new Date().toISOString().slice(0,10);
+            return this.selectedDay === t ? this.selectedDay + ' (today)' : this.selectedDay;
+        },
+        get usedModes() {
+            const s = new Set(sessions.map(x => x.mode));
+            return [...s].sort().map(m => [m, MODE_COLORS[m] || '#9ca3af']);
+        },
+
+        init() {
+            const daySet = new Set();
+            for (const s of sessions) {
+                daySet.add(new Date(s.start).toISOString().slice(0,10));
+                daySet.add(new Date(s.end).toISOString().slice(0,10));
+            }
+            this.days = [...daySet].sort();
+            this.dayIdx = Math.max(0, this.days.length - 1);
+
+            const sessionBands = new Set(sessions.map(s => s.band));
+            if (allowedKeys.length > 0) {
+                this.bands = IARU.filter(b => allowedKeys.includes(b));
+                for (const b of sessionBands) { if (!this.bands.includes(b)) this.bands.push(b); }
+            } else {
+                this.bands = IARU.filter(b => sessionBands.has(b));
+            }
+
+            this.updateNow();
+            this._iv = setInterval(() => this.updateNow(), 60000);
+        },
+
+        destroy() { if (this._iv) clearInterval(this._iv); },
+
+        updateNow() {
+            const d = new Date();
+            this.nowPct = (d.getUTCHours() + d.getUTCMinutes() / 60) / 24 * 100;
+        },
+
+        goBack()    { if (this.canBack)    { this.dayIdx--; this._barsCache = {}; } },
+        goForward() { if (this.canForward) { this.dayIdx++; this._barsCache = {}; } },
+
+        _barsCache: {},
+
+        _computeBars(band) {
+            if (!this.selectedDay) return [];
+            const dayStart = new Date(this.selectedDay + 'T00:00:00Z').getTime();
+            const dayEnd   = dayStart + 86400000;
+            const now      = Date.now();
+
+            const bars = sessions
+                .filter(s => s.band === band && s.start < dayEnd && (s.active ? now : s.end) > dayStart)
+                .map((s, i) => {
+                    const sEnd = s.active ? now : s.end;
+                    const cs   = Math.max(s.start, dayStart);
+                    const ce   = Math.min(sEnd, dayEnd);
+                    const left  = (cs - dayStart) / 86400000 * 100;
+                    const width = Math.max((ce - cs) / 86400000 * 100, 0.4);
+                    const t0 = new Date(s.start).toISOString().slice(11,16);
+                    const t1 = s.active ? 'now' : new Date(s.end).toISOString().slice(11,16);
+
+                    return {
+                        key: band + '-' + i + '-' + s.start,
+                        left, width, _cs: cs, _ce: ce,
+                        color:   MODE_COLORS[s.mode] || '#9ca3af',
+                        label:   s.band + ' ' + s.mode + ' ' + s.callsign,
+                        tooltip: s.callsign + ' · ' + s.band + ' · ' + s.mode + ' • ' + t0 + '–' + t1 + ' UTC',
+                        active:  s.active,
+                        lane:    0,
+                    };
+                });
+
+            // Assign lanes — greedy: place each bar in the first lane without overlap
+            const lanes = []; // lanes[i] = end-ms of last bar in that lane
+            for (const bar of bars) {
+                let placed = false;
+                for (let l = 0; l < lanes.length; l++) {
+                    if (bar._cs >= lanes[l]) {
+                        bar.lane = l;
+                        lanes[l] = bar._ce;
+                        placed = true;
+                        break;
+                    }
+                }
+                if (!placed) {
+                    bar.lane = lanes.length;
+                    lanes.push(bar._ce);
+                }
+            }
+            return bars;
+        },
+
+        getBars(band) {
+            const key = this.selectedDay + ':' + band;
+            if (!this._barsCache[key]) this._barsCache[key] = this._computeBars(band);
+            return this._barsCache[key];
+        },
+
+        getLaneCount(band) {
+            const bars = this.getBars(band);
+            if (bars.length === 0) return 1;
+            return Math.max(...bars.map(b => b.lane)) + 1;
+        },
+    };
+}
+
+@if($status === 'running' && $canOperate && !$activeSession)
+function onAirModal() {
+    const ALL_BANDS  = @json($allBands);
+    const ALL_MODES  = @json($allModes);
+    const allowedMap = @json($event->allowed_bands_modes ?? []);
+    const keys       = Object.keys(allowedMap);
+
+    return {
+        show:           @json($errors->any()),
+        availableBands: keys.length > 0 ? ALL_BANDS.filter(b => keys.includes(b)) : ALL_BANDS,
+        availableModes: [],
+        selectedBand:   null,
+
+        openModal()  { this.show = true; },
+        closeModal() { this.show = false; },
+
+        selectBand(band) {
+            this.selectedBand = band;
+            const allowed = allowedMap[band];
+            this.availableModes = (allowed && allowed.length > 0)
+                ? ALL_MODES.filter(m => allowed.includes(m))
+                : ALL_MODES;
+        },
+
+    };
+}
+@endif
+
+const _t = {
+    noContacts:  '{{ __('app.event.noContacts') }}',
+    eligible:    '{{ __('app.event.eligible') }}',
+    notEligible: '{{ __('app.event.notEligible') }}',
+    band:        '{{ __('app.logbook.band') }}',
+    total:       '{{ __('app.event.total') }}',
+};
+
+// Allowed bands/modes for this event: {"20m":["SSB","FT8"], ...}
+// Empty object means no filter configured.
+const _allowed = @json($event->allowed_bands_modes ?? []);
+
+// HF + lower VHF bands (160m → 4m)
+const IARU_BAND_ORDER = [
+    '160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','4m'
+];
+
+// Override HTMX to handle JSON response manually
+document.body.addEventListener('htmx:beforeSwap', function (e) {
+    if (e.detail.target.id !== 'search-results') return;
+    try {
+        const data = JSON.parse(e.detail.xhr.responseText);
+        e.detail.shouldSwap = true;
+        e.detail.serverResponse = renderResults(data);
+    } catch (_) {}
+});
+
+function renderResults(data) {
+    if (data.error) return `<p class="text-sm text-red-600">${data.error}</p>`;
+    if (data.count === 0) return `<p class="text-sm text-gray-400">${_t.noContacts}</p>`;
+
+    let html = '';
+
+    // Diploma eligibility banner
+    if (data.diploma) {
+        const color = data.diploma.eligible
+            ? 'bg-green-50 border-green-200 text-green-800'
+            : 'bg-yellow-50 border-yellow-200 text-yellow-800';
+        const label = data.diploma.eligible ? _t.eligible : _t.notEligible;
+
+        let downloadBtn = '';
+        if (data.diploma.eligible) {
+            const callsign = data.callsign || document.getElementById('callsign-input').value.toUpperCase();
+            const url = `{{ route('event.diploma-pdf', $event->slug) }}?callsign=${encodeURIComponent(callsign)}`;
+            downloadBtn = `<div class="mt-2">
+                <a href="${url}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-green-600 text-white rounded-md text-sm font-bold hover:bg-green-700 transition shadow-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    {{ __('app.event.downloadDiploma') }}
+                </a>
+            </div>`;
+        }
+
+        html += `<div class="mb-4 rounded-md border px-4 py-3 text-sm ${color}">
+            <span class="font-semibold">${label}</span>
+            <span class="ml-2 opacity-75">${data.diploma.progress}</span>
+            ${downloadBtn}
+        </div>`;
+    }
+
+    const hasFilter = Object.keys(_allowed).length > 0;
+
+    // Modes (rows): union of all allowed modes in insertion order, or from data if no filter
+    const modeSet = new Set();
+    if (hasFilter) {
+        for (const b of Object.keys(_allowed)) for (const m of (_allowed[b] || [])) modeSet.add(m);
+    } else {
+        for (const b of Object.keys(data.matrix)) for (const m of Object.keys(data.matrix[b])) modeSet.add(m);
+    }
+    const modes = [...modeSet];
+
+    const isBandAllowed = b => !hasFilter || !!_allowed[b];
+    const isCellAllowed = (b, m) => !hasFilter || (!!_allowed[b] && _allowed[b].includes(m));
+
+    // ── Pre-compute all totals so percentages are available during render ───────
+    const bandTotals = {};
+    const rowTotals  = {};
+    let grandTotal   = 0;
+
+    for (const mode of modes) {
+        rowTotals[mode] = 0;
+        for (const band of IARU_BAND_ORDER) {
+            if (!isCellAllowed(band, mode)) continue;
+            const count = (data.matrix[band] || {})[mode] || 0;
+            rowTotals[mode]  += count;
+            bandTotals[band]  = (bandTotals[band] || 0) + count;
+            grandTotal        += count;
+        }
+    }
+
+    const pct = n => grandTotal > 0 ? Math.round(n / grandTotal * 100) : 0;
+
+    // Shared style tokens
+    const thBg    = 'background:#d1d1d1';  // ~25% grey for header/footer
+    const hatchBg = 'background:repeating-linear-gradient(45deg,#d4d4d4 0px,#d4d4d4 1px,white 1px,white 7px)';  // 15% grey 45° hatch
+
+    // ── Header ──────────────────────────────────────────────────────────────────
+    html += `<div class="overflow-auto rounded border border-gray-300 mt-1">
+        <table class="text-sm border-collapse w-full">
+            <thead>
+                <tr>
+                    <th class="px-4 py-2 text-left text-xs font-semibold tracking-wider uppercase text-gray-700 border-r border-gray-300 sticky left-0 z-10" style="${thBg}">Mode</th>`;
+
+    for (const band of IARU_BAND_ORDER) {
+        html += `<th class="px-2 py-2 text-center text-xs font-semibold tracking-wider uppercase text-gray-700 border-r border-gray-300 whitespace-nowrap" style="${thBg}">${band}</th>`;
+    }
+
+    html += `<th class="px-4 py-2 text-center text-xs font-semibold tracking-wider uppercase text-gray-700 whitespace-nowrap" style="${thBg}">${_t.total}</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-200">`;
+
+    // ── Mode rows ───────────────────────────────────────────────────────────────
+    for (const mode of modes) {
+        const rowTotal = rowTotals[mode];
+
+        html += `<tr class="bg-white">
+            <td class="px-4 py-2 font-mono font-medium text-gray-800 border-r border-gray-200 sticky left-0 bg-white">${mode}</td>`;
+
+        for (const band of IARU_BAND_ORDER) {
+            if (!isBandAllowed(band)) {
+                html += `<td class="border-r border-gray-200" style="${hatchBg}"></td>`;
+            } else if (!isCellAllowed(band, mode)) {
+                html += `<td class="px-2 py-2 text-center text-gray-300 border-r border-gray-200">·</td>`;
+            } else {
+                const count = (data.matrix[band] || {})[mode] || 0;
+                html += count > 0
+                    ? `<td class="px-2 py-2 text-center font-semibold text-gray-900 border-r border-gray-200">${count}</td>`
+                    : `<td class="px-2 py-2 text-center text-gray-300 border-r border-gray-200">—</td>`;
+            }
+        }
+
+        html += rowTotal > 0
+            ? `<td class="px-4 py-2 text-center whitespace-nowrap border-l border-gray-300 font-semibold text-gray-900">${rowTotal} <span class="font-normal text-gray-400 text-xs">(${pct(rowTotal)}%)</span></td>`
+            : `<td class="px-4 py-2 text-center border-l border-gray-300 text-gray-300">—</td>`;
+
+        html += `</tr>`;
+    }
+
+    // ── Totals row ──────────────────────────────────────────────────────────────
+    html += `<tr>
+        <td class="px-4 py-2 text-xs font-semibold tracking-wider uppercase text-gray-600 border-r border-gray-300 sticky left-0" style="${thBg}">${_t.total}</td>`;
+
+    for (const band of IARU_BAND_ORDER) {
+        const t = isBandAllowed(band) ? (bandTotals[band] || 0) : 0;
+        html += t > 0
+            ? `<td class="px-2 py-2 text-center font-semibold text-gray-700 border-r border-gray-300" style="${thBg}">${t}</td>`
+            : `<td class="px-2 py-2 text-center text-gray-400 border-r border-gray-300" style="${thBg}">0</td>`;
+    }
+
+    html += `<td class="px-4 py-2 text-center font-bold text-gray-900 border-l border-gray-300" style="${thBg}">${grandTotal}</td>
+    </tr>`;
+
+    html += `</tbody></table></div>`;
+    return html;
+}
+</script>
+@endpush

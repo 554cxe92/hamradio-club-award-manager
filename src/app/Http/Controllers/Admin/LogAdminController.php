@@ -1,0 +1,184 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Event;
+use App\Models\OperatorSession;
+use App\Models\Profile;
+use App\Models\Qso;
+use App\Models\QsoLog;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+class LogAdminController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $query = QsoLog::with(['profile', 'event:id,callsign,slug'])
+            ->orderByDesc('uploaded_at');
+
+        if ($request->filled('event_id')) {
+            $query->where('event_id', $request->integer('event_id'));
+        }
+
+        $logs = $query->paginate(50);
+
+        return response()->json($logs);
+    }
+
+    public function destroy(QsoLog $log): JsonResponse
+    {
+        // Delete associated ADIF file from storage
+        if ($log->storage_path && Storage::disk('uploads')->exists($log->storage_path)) {
+            Storage::disk('uploads')->delete($log->storage_path);
+        }
+
+        // QSOs deleted via cascade (foreign key)
+        $log->delete();
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function stats(Event $event): JsonResponse
+    {
+        $logs = QsoLog::where('event_id', $event->id)
+            ->with('profile')
+            ->withCount('qsos')
+            ->orderByDesc('uploaded_at')
+            ->get()
+            ->map(fn($l) => [
+                'id'          => $l->id,
+                'callsign'    => $l->profile?->callsign,
+                'filename'    => $l->filename,
+                'qso_count'   => $l->qsos_count,
+                'uploaded_at' => $l->uploaded_at?->toIso8601String(),
+            ]);
+
+        return response()->json($logs);
+    }
+
+    public function bandModeStats(Request $request): JsonResponse
+    {
+        $qsoTable = (new Qso())->getTable();
+        $logTable = (new QsoLog())->getTable();
+
+        $query = Qso::from($qsoTable);
+
+        if ($request->filled('event_id')) {
+            $query->join($logTable, "{$qsoTable}.log_id", '=', "{$logTable}.id")
+                ->where("{$logTable}.event_id", $request->integer('event_id'));
+        }
+
+        $qsos = $query->selectRaw("{$qsoTable}.band, {$qsoTable}.mode, count(*) as count")
+            ->groupBy("{$qsoTable}.band", "{$qsoTable}.mode")
+            ->orderBy("{$qsoTable}.band", 'asc')
+            ->orderBy("{$qsoTable}.mode", 'asc')
+            ->get();
+
+        $bands = [];
+        $modes = [];
+        $totalQsos = 0;
+
+        foreach ($qsos as $qso) {
+            $band = strtoupper($qso->band ?? '');
+            $mode = strtoupper($qso->mode ?? '');
+            $count = $qso->count;
+
+            $totalQsos += $count;
+
+            if ($band !== '') {
+                $bands[$band] = ($bands[$band] ?? 0) + $count;
+            }
+            if ($mode !== '') {
+                $modes[$mode] = ($modes[$mode] ?? 0) + $count;
+            }
+        }
+
+        // Return arrays of {label, count} for reliable Alpine.js x-for iteration
+        $bandsArr = collect($bands)->map(fn($count, $label) => ['label' => $label, 'count' => $count])->values();
+        $modesArr = collect($modes)->map(fn($count, $label) => ['label' => $label, 'count' => $count])->values();
+
+        return response()->json([
+            'bands' => $bandsArr,
+            'modes' => $modesArr,
+            'totalQsos' => $totalQsos,
+        ]);
+    }
+
+    public function operatorStats(Request $request): JsonResponse
+    {
+        $qsoTable = (new Qso())->getTable();
+        $logTable = (new QsoLog())->getTable();
+        $profileTable = (new Profile())->getTable();
+
+        $query = Qso::from($qsoTable)
+            ->join($logTable, "{$qsoTable}.log_id", '=', "{$logTable}.id")
+            ->join($profileTable, "{$logTable}.profile_id", '=', "{$profileTable}.id");
+
+        if ($request->filled('event_id')) {
+            $query->where("{$logTable}.event_id", $request->integer('event_id'));
+        }
+
+        $stats = $query->selectRaw("{$profileTable}.callsign, {$profileTable}.user_id, count(*) as count")
+            ->groupBy("{$profileTable}.callsign", "{$profileTable}.user_id")
+            ->orderByDesc('count')
+            ->get();
+
+        // Compute session hours per operator for QSOs/hour rate
+        $sessionQuery = OperatorSession::whereNotNull('ended_at');
+        if ($request->filled('event_id')) {
+            $sessionQuery->where('event_id', $request->integer('event_id'));
+        }
+        $sessionHours = $sessionQuery
+            ->selectRaw('user_id, SUM(TIMESTAMPDIFF(SECOND, started_at, ended_at)) as total_seconds')
+            ->groupBy('user_id')
+            ->pluck('total_seconds', 'user_id');
+
+        $result = $stats->map(function ($row) use ($sessionHours) {
+            $seconds = (int) ($sessionHours[$row->user_id] ?? 0);
+            $hours = $seconds / 3600;
+
+            return [
+                'callsign'      => $row->callsign,
+                'count'         => $row->count,
+                'session_hours' => round($hours, 1),
+                'qso_per_hour'  => $hours > 0 ? round($row->count / $hours, 1) : null,
+            ];
+        });
+
+        return response()->json($result);
+    }
+
+    public function activityStats(Request $request): JsonResponse
+    {
+        $qsoTable = (new Qso())->getTable();
+        $logTable = (new QsoLog())->getTable();
+
+        $query = Qso::from($qsoTable);
+
+        if ($request->filled('event_id')) {
+            $query->join($logTable, "{$qsoTable}.log_id", '=', "{$logTable}.id")
+                ->where("{$logTable}.event_id", $request->integer('event_id'));
+        }
+
+        // Hourly distribution (0-23 UTC)
+        $hourly = $query->selectRaw("HOUR({$qsoTable}.qso_date) as hour, count(*) as count")
+            ->groupByRaw("HOUR({$qsoTable}.qso_date)")
+            ->orderBy('hour', 'asc')
+            ->get();
+
+        // Fill in missing hours with 0
+        $byHour = $hourly->keyBy('hour');
+        $stats = [];
+        for ($h = 0; $h < 24; $h++) {
+            $stats[] = [
+                'hour'  => sprintf('%02d:00', $h),
+                'count' => (int) ($byHour[$h]->count ?? 0),
+            ];
+        }
+
+        return response()->json($stats);
+    }
+}

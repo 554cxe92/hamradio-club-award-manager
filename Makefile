@@ -1,0 +1,295 @@
+# ── HB9VC Award Logbook — Makefile ────────────────────────────────────────
+#
+# All commands run inside Docker. Never run PHP/Composer/npm on the host.
+#
+# SETUP
+#   make init              Copy .env.example to .env (first-time only)
+#   make up                Build + start all containers, tail app logs
+#   make down              Stop all containers
+#   make build             Rebuild Docker images
+#   make restart           Restart the app container only
+#   make fresh             Destroy containers + volumes, start from scratch
+#
+# SHELL ACCESS
+#   make shell             Bash in app container (www-data)
+#   make shell-root        Bash in app container (root)
+#   make db-shell          MySQL CLI
+#
+# LARAVEL
+#   make artisan CMD="…"   Run any artisan command
+#   make migrate           Run pending migrations
+#   make migrate-fresh     Drop all tables + re-migrate
+#   make migrate-fresh-seed  Fresh migrate + seed
+#   make seed              Run seeders only
+#   make tinker            Laravel REPL
+#   make cache-clear       Clear all caches (optimize:clear)
+#   make route-list        List registered routes
+#
+# COMPOSER / NPM
+#   make composer CMD="…"  Run any composer command
+#   make composer-install  Install all Composer dependencies
+#   make npm CMD="…"       Run any npm command
+#   make npm-install       Install npm dependencies
+#   make npm-dev           Start Vite dev server (hot reload)
+#   make npm-build         Build production assets
+#
+# LOGS
+#   make logs              Tail all container logs
+#   make logs-app          Tail PHP-FPM logs only
+#   make logs-nginx        Tail nginx logs only
+#
+# TESTING
+#   make test-db           Create hb9vc_logbook_test database (run once; also called automatically by test targets)
+#   make test              Run all PHPUnit tests (creates test DB if missing)
+#   make test-unit         Run unit tests only (creates test DB if missing)
+#   make test-full         Run unit tests, then feature/integration tests (creates test DB if missing)
+#
+# FONTS
+#   make font NAME=path/to/font.ttf
+#                          Convert a TTF or OTF font to FPDF format (.php + .z).
+#                          Runs inside the app container (no host tools needed),
+#                          copies the result to src/storage/app/uploads/fonts/,
+#                          and auto-commits both files to the current git branch.
+#                          Font files are committed to git so they ship with the
+#                          app and avoid proc_open issues on shared hosting.
+#
+# RELEASE & DEPLOY
+#   make tag           Bump the PATCH component of APP_VERSION (e.g. 1.0.2 → 1.0.3),
+#                          merge develop into main, commit versions.env, create a git
+#                          tag (e.g. v1.0.3), push main + tag to origin, then switch
+#                          back to develop and merge main into it.
+#                          Pushing the tag triggers the GitHub Actions pipeline
+#                          which builds the webapp Docker image and pushes it
+#                          to GHCR. No FTP deploy happens from CI.
+#
+#   make tag BUMP=minor  Same as above but bumps the MINOR component and resets
+#                            PATCH to 0 (e.g. 1.0.2 → 1.1.0).
+#
+#   make tag BUMP=major  Same as above but bumps the MAJOR component and resets
+#                            MINOR and PATCH to 0 (e.g. 1.0.2 → 2.0.0).
+#
+#
+#   make deploy            Deploy the current src/ directory to the Plesk server via
+#                          FTP. Runs composer install --no-dev inside an ephemeral
+#                          php:cli container (no Docker-in-Docker). Credentials are
+#                          read from deploy.env (copy from deploy.env.example).
+#                          APP_VERSION and APP_BUILD_DATE are injected into the
+#                          server .env so the footer shows the correct version.
+#
+#   make deploy TAG=v1.0.3 Same as above but also sets APP_VERSION=v1.0.3 in the
+#                          server .env, regardless of what versions.env contains.
+#                          Use this to deploy a specific release by its tag name.
+#
+#   make deploy DEPLOY_ENV=staging.env
+#                          Use an alternate credentials file instead of deploy.env.
+#                          Useful for deploying to different environments (staging,
+#                          production) with separate FTP credentials.
+#
+# ─────────────────────────────────────────────────────────────────────────
+
+.PHONY: init up down build logs shell artisan composer migrate migrate-fresh seed tinker test-db test test-unit test-full font tag deploy fresh
+
+# Load stack versions from versions.env
+include versions.env
+export
+
+COMPOSE = docker compose --env-file versions.env $(shell [ -f .env ] && echo "--env-file .env")
+
+# ── Setup ─────────────────────────────────────────────────────────────────────
+init: ## First-time setup: copy .env.example → .env
+	@if [ ! -f .env ]; then cp .env.example .env; echo "Created .env — review and adjust values."; \
+	else echo ".env already exists, skipping."; fi
+
+# ── Lifecycle ─────────────────────────────────────────────────────────────────
+build: ## Build all Docker images (incremental)
+	$(COMPOSE) build
+
+rebuild: ## Force-rebuild all Docker images (no cache)
+	$(COMPOSE) build --no-cache
+
+up: ## Build (if needed) + start all services
+	$(COMPOSE) up -d --build
+	@echo ""
+	@echo "  App:        http://localhost:8090"
+	@echo "  phpMyAdmin: http://localhost:8091"
+	@echo ""
+	@echo "Tailing logs (Ctrl+C to stop watching)..."
+	$(COMPOSE) logs -f app
+
+down: ## Stop all services
+	$(COMPOSE) down
+
+restart: ## Restart app container only
+	$(COMPOSE) restart app
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+logs: ## Tail all container logs
+	$(COMPOSE) logs -f
+
+logs-app: ## Tail app (PHP-FPM) logs only
+	$(COMPOSE) logs -f app
+
+logs-nginx: ## Tail nginx logs only
+	$(COMPOSE) logs -f nginx
+
+# ── Shell access ──────────────────────────────────────────────────────────────
+shell: ## Open shell in app container (as www-data)
+	$(COMPOSE) exec app bash
+
+shell-root: ## Open root shell in app container
+	$(COMPOSE) exec -u root app bash
+
+db-shell: ## Open MySQL shell
+	$(COMPOSE) exec db mysql -u laravel -psecret hb9vc_logbook
+
+# ── Laravel artisan ───────────────────────────────────────────────────────────
+artisan: ## Run artisan command: make artisan CMD="route:list"
+	$(COMPOSE) exec app php artisan $(CMD)
+
+migrate: ## Run pending migrations
+	$(COMPOSE) exec app php artisan migrate
+
+migrate-fresh: ## Drop all tables and re-run all migrations
+	$(COMPOSE) exec app php artisan migrate:fresh
+
+migrate-fresh-seed: ## Fresh migrations + seeders
+	$(COMPOSE) exec app php artisan migrate:fresh --seed
+
+seed: ## Run database seeders
+	$(COMPOSE) exec app php artisan db:seed
+
+tinker: ## Open Laravel Tinker REPL
+	$(COMPOSE) exec app php artisan tinker
+
+cache-clear: ## Clear all caches
+	$(COMPOSE) exec app php artisan optimize:clear
+
+route-list: ## List all registered routes
+	$(COMPOSE) exec app php artisan route:list
+
+# ── Composer ──────────────────────────────────────────────────────────────────
+composer: ## Run composer command: make composer CMD="require vendor/package"
+	$(COMPOSE) exec app composer $(CMD)
+
+composer-install: ## Install all Composer dependencies
+	$(COMPOSE) exec app composer install
+
+
+# ── Testing ───────────────────────────────────────────────────────────────────
+test-db: ## Create the hb9vc_logbook_test database (run once after make up)
+	$(COMPOSE) exec db mysql -uroot -prootsecret -e \
+		"CREATE DATABASE IF NOT EXISTS hb9vc_logbook_test; \
+		 GRANT ALL ON hb9vc_logbook_test.* TO 'laravel'@'%'; \
+		 FLUSH PRIVILEGES;"
+	@echo "Test database ready."
+
+test: test-db ## Run PHPUnit tests (ensures test DB exists first)
+	$(COMPOSE) exec app php artisan test
+
+test-unit: test-db ## Run unit tests only (ensures test DB exists first)
+	$(COMPOSE) exec app php artisan test --testsuite=Unit
+
+test-full: test-db ## Run unit tests, then feature/integration tests (ensures test DB exists first)
+	@echo "--- Running unit tests ---"
+	$(COMPOSE) exec app php artisan test --testsuite=Unit
+	@echo ""
+	@echo "--- Running feature/integration tests ---"
+	$(COMPOSE) exec app php artisan test --testsuite=Feature
+
+# ── Fonts ─────────────────────────────────────────────────────────────────────
+NAME ?=
+
+font: ## Convert a TTF/OTF to FPDF format. Usage: make font NAME=myfont.ttf
+	@if [ -z "$(NAME)" ]; then echo "Usage: make font NAME=myfont.ttf"; exit 1; fi
+	@if [ ! -f "$(NAME)" ]; then echo "Error: file '$(NAME)' not found."; exit 1; fi
+	@SLUG=$$(basename "$(NAME)" | sed 's/\.[^.]*$$//' | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9') && \
+	EXT=$$(echo "$(NAME)" | sed 's/.*\.//') && \
+	FONTS_DIR="$(PWD)/src/storage/app/uploads/fonts" && \
+	mkdir -p "$$FONTS_DIR" && \
+	echo "--- Converting $$SLUG.$$EXT to FPDF format ---" && \
+	$(COMPOSE) exec app bash -c " \
+		mkdir -p /tmp/fontconv && \
+		cp /var/www/html/storage/app/uploads/fonts/$$SLUG.$$EXT /tmp/fontconv/ 2>/dev/null || true && \
+		cp $(NAME) /tmp/fontconv/$$SLUG.$$EXT 2>/dev/null || true && \
+		cd /tmp/fontconv && \
+		php /var/www/html/vendor/setasign/fpdf/makefont/makefont.php $$SLUG.$$EXT \
+	" && \
+	docker compose cp app:/tmp/fontconv/$$SLUG.php "$$FONTS_DIR/$$SLUG.php" && \
+	docker compose cp app:/tmp/fontconv/$$SLUG.z "$$FONTS_DIR/$$SLUG.z" && \
+	echo "" && \
+	echo "--- Committing font files ---" && \
+	git add "$$FONTS_DIR/$$SLUG.php" "$$FONTS_DIR/$$SLUG.z" && \
+	git commit -m "font: add $$SLUG FPDF font files" && \
+	echo "" && \
+	echo "Done. Font committed to $$(git branch --show-current). It will ship with the next make tag."
+
+# ── Release & Deploy ─────────────────────────────────────────────────────────
+BUMP ?= patch
+
+tag: ## Bump APP_VERSION, merge develop->main, create vX.Y.Z tag, push (triggers CI). Use BUMP=minor|major.
+	@echo "--- Switching to main and pulling latest ---"
+	git checkout main
+	git pull origin main
+	@echo ""
+	@echo "--- Merging develop into main ---"
+	git merge develop
+	@echo ""
+	@echo "--- Bumping APP_VERSION ($(BUMP)) ---"
+	@NEW_VERSION=$$(bash scripts/bump-version.sh $(BUMP)) && \
+	echo "New version: $$NEW_VERSION" && \
+	git add versions.env && \
+	git commit -m "release: v$$NEW_VERSION" && \
+	git tag "v$$NEW_VERSION" && \
+	echo "" && \
+	echo "--- Pushing main + tag ---" && \
+	git push origin main && \
+	git push origin "v$$NEW_VERSION" && \
+	echo "" && \
+	echo "Tagged and pushed v$$NEW_VERSION -- GitHub Actions will build webapp image." && \
+	echo "" && \
+	echo "--- Switching back to develop ---" && \
+	git checkout develop && \
+	git merge main
+
+
+DEPLOY_ENV ?= deploy.env
+TAG ?= $(shell git describe --tags --exact-match 2>/dev/null || echo "")
+GIT_BRANCH ?= $(shell git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unknown")
+GIT_HASH ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "unknown")
+
+deploy: ## Deploy current src/ to Plesk via FTP. Use TAG=v1.0.3 to set version, DEPLOY_ENV=file to override credentials.
+	@if [ ! -f $(DEPLOY_ENV) ]; then \
+		echo "Error: $(DEPLOY_ENV) not found. Copy deploy.env.example and fill in values."; \
+		exit 1; \
+	fi
+	@echo "--- Deploying via ephemeral container ---"
+	@source versions.env && \
+	docker run --rm \
+		--env-file $(DEPLOY_ENV) \
+		-e DEPLOY_TAG=$(TAG) \
+		-e GIT_BRANCH=$(GIT_BRANCH) \
+		-e GIT_HASH=$(GIT_HASH) \
+		-v "$(PWD)/src:/deploy/src:ro" \
+		-v "$(PWD)/scripts:/deploy/scripts:ro" \
+		-v "$(PWD)/versions.env:/deploy/versions.env:ro" \
+		-w /deploy \
+		php:$${PHP_VERSION}-cli \
+		bash -c " \
+			apt-get update -qq && apt-get install -y -qq lftp curl > /dev/null 2>&1 && \
+			curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer > /dev/null 2>&1 && \
+			cp -a /deploy/src /tmp/src && \
+			cd /tmp/src && composer install --no-dev --optimize-autoloader --no-interaction --no-ansi --ignore-platform-reqs && \
+			SRC_DIR=/tmp/src SKIP_VENDOR_BUILD=1 bash /deploy/scripts/deploy.sh \
+		"
+	@echo "--- Deploy complete ---"
+
+# ── Nuke ──────────────────────────────────────────────────────────────────────
+fresh: ## Destroy all containers + volumes and start fresh
+	$(COMPOSE) down -v
+	$(COMPOSE) up -d
+
+help: ## Show this help
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' Makefile | \
+		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
+
+.DEFAULT_GOAL := help

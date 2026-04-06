@@ -1,0 +1,11 @@
+*
+!private/
+!public/
+!uploads/
+!.gitignore
+uploads/*
+!uploads/fonts/
+uploads/fonts/*
+!uploads/fonts/.gitignore
+!uploads/fonts/*.php
+!uploads/fonts/*.z

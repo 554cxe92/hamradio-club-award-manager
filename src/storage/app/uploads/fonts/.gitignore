@@ -1,0 +1,3 @@
+# Ignore raw font files — only commit FPDF-converted .php and .z files
+*.ttf
+*.otf

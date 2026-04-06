@@ -1,0 +1,17 @@
+# Dependencies (already in .gitignore but explicit for clarity)
+src/vendor/
+src/node_modules/
+
+# Storage runtime files
+src/storage/logs/
+src/storage/framework/cache/
+src/storage/framework/sessions/
+src/storage/framework/views/
+src/storage/app/uploads/
+
+# Compiled/generated assets
+src/public/build/
+src/bootstrap/cache/
+
+# Docker volumes and data
+mysql_data/

@@ -1,0 +1,3235 @@
+@extends('layouts.app')
+@section('title', __('app.admin.title'))
+
+@section('content')
+<div class="max-w-7xl mx-auto px-4 py-8" x-data="adminPanel()" x-init="init()">
+
+    {{-- Page header --}}
+    <div class="mb-6 flex items-start justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">{{ __('app.admin.title') }}</h1>
+            <p class="text-sm text-gray-500 mt-1">{{ __('app.admin.loggedInAs') }} <strong>{{ auth()->user()->callsign() }}</strong></p>
+        </div>
+        @if(!$isProd)
+        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700 border border-green-300">
+            🟢 {{ __('app.admin.testMode') }}
+        </span>
+        @endif
+    </div>
+
+    {{-- Tab bar --}}
+    <div class="border-b border-gray-200 mb-6">
+        <nav class="-mb-px flex space-x-6 overflow-x-auto">
+            <template x-for="tab in tabs" :key="tab.id">
+                <button
+                    @click="activeTab = tab.id"
+                    :class="activeTab === tab.id
+                        ? 'border-indigo-600 text-indigo-600'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                    class="whitespace-nowrap py-3 px-1 border-b-2 font-medium text-sm transition-colors"
+                    x-text="tab.label">
+                </button>
+            </template>
+        </nav>
+    </div>
+
+    {{-- ── Events tab ────────────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'events'" x-cloak>
+
+        {{-- New event form --}}
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ __('app.admin.createEvent') }}</h2>
+            <form @submit.prevent="createEvent" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.callsign') }} <span class="text-red-500">*</span></label>
+                    <input x-model="newEvent.callsign" type="text" placeholder="HB9VC"
+                           @input="newEvent.callsign = $event.target.value.toUpperCase()"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.slug') }} <span class="text-red-500">*</span></label>
+                    <input x-model="newEvent.slug" type="text" placeholder="hb9vc-2025"
+                           @input="newEventSlugTouched = true"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.nameTitle') }}</label>
+                    <input x-model="newEvent.name" type="text" placeholder="HB9VC Special Event 2025"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.startUtc') }} <span class="text-red-500">*</span></label>
+                    <input type="text"
+                           x-init="makeFlatpickr($el)"
+                           @change="newEvent.start_date = $event.target.value"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.endUtc') }} <span class="text-red-500">*</span></label>
+                    <input type="text"
+                           x-init="makeFlatpickr($el)"
+                           @change="newEvent.end_date = $event.target.value"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+                <div class="sm:col-span-2 flex items-center justify-between">
+                    <span x-show="eventError" x-text="eventError" class="text-sm text-red-600"></span>
+                    <button type="submit" :disabled="eventSaving"
+                            class="ml-auto bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
+                        <span x-text="eventSaving ? t.creating : t.createEventBtn"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        {{-- Events table --}}
+        <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.callsign') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.slug') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.dates') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.status') }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ __('app.admin.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @forelse ($events as $event)
+                    @php $eventLocked = $isProd && $event->start_date->lte(now()); @endphp
+                    <tr x-data="eventRow({{ $event->id }}, {{ json_encode(['slug'=>$event->slug,'callsign'=>$event->callsign,'name'=>$event->name,'start_date'=>$event->start_date->format('Y-m-d\TH:i'),'end_date'=>$event->end_date->format('Y-m-d\TH:i')]) }})">
+                        <td class="px-4 py-3 font-mono font-bold text-gray-900">
+                            <span x-show="!editing">{{ $event->callsign }}</span>
+                            <input x-show="editing" x-model="form.callsign" class="border rounded px-2 py-1 w-28 text-sm" x-cloak>
+                        </td>
+                        <td class="px-4 py-3 text-gray-600">
+                            <span x-show="!editing">{{ $event->slug }}</span>
+                            <input x-show="editing" x-model="form.slug" class="border rounded px-2 py-1 w-36 text-sm" x-cloak>
+                        </td>
+                        <td class="px-4 py-3 text-gray-600 whitespace-nowrap">
+                            <span x-show="!editing">{{ $event->start_date->format('d.m.Y H:i') }} → {{ $event->end_date->format('d.m.Y H:i') }}</span>
+                            <span x-show="editing" class="flex flex-wrap gap-1 items-center" x-cloak>
+                                <input type="text"
+                                       @if(!$eventLocked) x-init="makeFlatpickr($el, {defaultDate: form.start_date})" @change="form.start_date = $event.target.value" @else :value="form.start_date" disabled @endif
+                                       class="border rounded px-2 py-1 text-sm{{ $eventLocked ? ' bg-gray-100 text-gray-400 cursor-not-allowed' : '' }}">
+                                <span class="text-gray-400">→</span>
+                                <input type="text"
+                                       @if(!$eventLocked) x-init="makeFlatpickr($el, {defaultDate: form.end_date})" @change="form.end_date = $event.target.value" @else :value="form.end_date" disabled @endif
+                                       class="border rounded px-2 py-1 text-sm{{ $eventLocked ? ' bg-gray-100 text-gray-400 cursor-not-allowed' : '' }}">
+                                @if($eventLocked)
+                                <span class="text-xs text-amber-600 font-medium ml-1">🔒 {{ __('app.admin.locked') }}</span>
+                                @endif
+                            </span>
+                        </td>
+                        <td class="px-4 py-3">
+                            @if($event->isActive())
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">{{ __('app.admin.running') }}</span>
+                            @elseif($event->end_date->isPast())
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-100 text-gray-600">{{ __('app.admin.ended') }}</span>
+                            @else
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-700">{{ __('app.admin.planned') }}</span>
+                            @endif
+                        </td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">
+                                {{-- Edit / Save / Cancel --}}
+                                <button x-show="!editing" @click="editing = true"
+                                        title="{{ __('app.admin.editEvent') }}"
+                                        class="px-2 py-1 rounded text-sm text-gray-400 border border-gray-200 hover:text-gray-700 hover:border-gray-400">✏</button>
+                                <button x-show="editing" @click="save({{ $event->id }})" :disabled="saving"
+                                        class="px-2 py-1 rounded text-xs font-medium text-white bg-green-600 hover:bg-green-700 disabled:opacity-50" x-cloak>
+                                    <span x-text="saving ? '…' : t.save"></span>
+                                </button>
+                                <button x-show="editing" @click="editing = false; resetForm()"
+                                        class="px-2 py-1 rounded text-xs font-medium text-gray-600 border border-gray-300 hover:bg-gray-50" x-cloak>×</button>
+
+                                {{-- Uploaders --}}
+                                <button @click="openUploaders({{ $event->id }}, '{{ $event->callsign }}')"
+                                        title="{{ __('app.admin.uploaders') }}"
+                                        class="px-2 py-1 rounded text-sm text-gray-400 border border-gray-200 hover:text-gray-700 hover:border-gray-400">
+                                    👥
+                                </button>
+
+                                {{-- Diploma --}}
+                                @php $hasDiploma = !empty($event->diploma_pdf_path); @endphp
+                                <button @click="openDiploma({{ $event->id }}, '{{ $event->callsign }}', {{ $hasDiploma ? 'true' : 'false' }}, @js(['font'=>$event->diploma_font,'spacing'=>$event->diploma_font_spacing,'color'=>$event->diploma_font_color,'offsetX'=>$event->diploma_offset_x,'offsetY'=>$event->diploma_offset_y]))"
+                                        title="{{ __('app.admin.diplomaTemplate') }}{{ $hasDiploma ? ' ('.__('app.admin.diplomaConfigured').')' : '' }}"
+                                        class="px-2 py-1 rounded text-sm border {{ $hasDiploma ? 'text-gray-700 border-gray-400' : 'text-gray-400 border-gray-200' }} hover:text-gray-700 hover:border-gray-400">
+                                    🎓
+                                </button>
+
+                                {{-- Diploma criteria --}}
+                                @php $hasConditions = !empty($event->diploma_conditions); @endphp
+                                @if($eventLocked)
+                                <button disabled title="{{ __('app.admin.diplomaCriteriaLocked') }}"
+                                        class="px-2 py-1 rounded text-sm border {{ $hasConditions ? 'text-gray-400 border-gray-300' : 'text-gray-300 border-gray-200' }} cursor-not-allowed opacity-50">
+                                    🏆
+                                </button>
+                                @else
+                                <button @click="openConditions({{ $event->id }}, '{{ $event->callsign }}', {{ json_encode($event->diploma_conditions ?: []) }})"
+                                        title="{{ __('app.admin.diplomaCriteria') }}{{ $hasConditions ? ' ('.__('app.admin.diplomaConfigured').')' : '' }}"
+                                        class="px-2 py-1 rounded text-sm border {{ $hasConditions ? 'text-gray-700 border-gray-400' : 'text-gray-400 border-gray-200' }} hover:text-gray-700 hover:border-gray-400">
+                                    🏆
+                                </button>
+                                @endif
+
+                                {{-- Band/Mode matrix --}}
+                                @php $hasBandFilter = !empty($event->allowed_bands_modes); @endphp
+                                @if($eventLocked)
+                                <button disabled title="{{ __('app.admin.bandModeLocked') }}"
+                                        class="px-2 py-1 rounded text-sm border {{ $hasBandFilter ? 'text-gray-400 border-gray-300' : 'text-gray-300 border-gray-200' }} cursor-not-allowed opacity-50">
+                                    📻
+                                </button>
+                                @else
+                                <button @click="openBandMode({{ $event->id }}, '{{ $event->callsign }}', {{ json_encode($event->allowed_bands_modes ?: []) }})"
+                                        title="{{ __('app.admin.bandModeFilter') }}{{ $hasBandFilter ? ' ('.__('app.admin.filterActive').')' : '' }}"
+                                        class="px-2 py-1 rounded text-sm border {{ $hasBandFilter ? 'text-gray-700 border-gray-400' : 'text-gray-400 border-gray-200' }} hover:text-gray-700 hover:border-gray-400">
+                                    📻
+                                </button>
+                                @endif
+
+                                {{-- ADIF export --}}
+                                <a href="{{ route('admin.events.adif', $event->id) }}"
+                                   title="{{ __('app.admin.exportAdif') }}"
+                                   class="px-2 py-1 rounded text-sm text-gray-400 border border-gray-200 hover:text-gray-700 hover:border-gray-400">↓</a>
+
+                                {{-- Delete --}}
+                                <button @click="confirmDelete({{ $event->id }}, '{{ $event->callsign }}')"
+                                        title="{{ __('app.admin.deleteEvent') }}"
+                                        class="px-2 py-1 rounded text-sm text-red-300 border border-red-200 hover:text-red-600 hover:border-red-400">🗑</button>
+                            </div>
+                        </td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="5" class="px-4 py-8 text-center text-gray-400">{{ __('app.admin.noEvents') }}</td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {{-- ── Users tab ─────────────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'users'" x-cloak>
+
+        {{-- Create user form --}}
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ __('app.admin.createUser') }}</h2>
+            <form @submit.prevent="createUser" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.callsign') }} <span class="text-red-500">*</span></label>
+                    <input x-model="newUser.callsign" type="text" placeholder="HB9ABC"
+                           @input="newUser.callsign = $event.target.value.toUpperCase()"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.role') }} <span class="text-red-500">*</span></label>
+                    <select x-model="newUser.role" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="operator">operator</option>
+                        <option value="admin">admin</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.password') }} <span class="text-red-500">*</span></label>
+                    <input x-model="newUser.password" type="password" placeholder="{{ __('app.admin.minChars') }}"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.email') }} <span class="text-gray-400 font-normal">({{ __('app.admin.emailOptional') }})</span></label>
+                    <input x-model="newUser.email" type="email" placeholder="hb9abc@example.com"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+                <div class="sm:col-span-2 flex items-center justify-between">
+                    <span x-show="newUserError" x-text="newUserError" class="text-sm text-red-600"></span>
+                    <p class="text-xs text-gray-400">{{ __('app.admin.mustChangePwd') }}</p>
+                    <button type="submit" :disabled="newUserSaving"
+                            class="ml-auto bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
+                        <span x-text="newUserSaving ? t.creating : t.createUserBtn"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.callsign') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.name') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.email') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.role') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600"></th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ __('app.admin.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @forelse ($users as $user)
+                    <tr x-data="{
+                            editing: false,
+                            saving: false,
+                            role: '{{ $user->role }}',
+                            mustChange: {{ $user->must_change_password ? 'true' : 'false' }},
+                            form: { name: @js($user->name ?? ''), email: @js($user->email ?? '') },
+                            orig: { name: @js($user->name ?? ''), email: @js($user->email ?? '') },
+                            async save() {
+                                this.saving = true;
+                                try {
+                                    const res = await fetch('/admin/users/{{ $user->id }}', {
+                                        method: 'PATCH',
+                                        headers: {
+                                            'Content-Type': 'application/json',
+                                            'Accept': 'application/json',
+                                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
+                                        },
+                                        body: JSON.stringify({ name: this.form.name, email: this.form.email }),
+                                    });
+                                    if (!res.ok) throw new Error((await res.json()).message ?? 'Error');
+                                    this.orig = { ...this.form };
+                                    this.editing = false;
+                                } catch(e) { alert(e.message); }
+                                finally { this.saving = false; }
+                            },
+                            reset() { this.form = { ...this.orig }; this.editing = false; }
+                        }">
+                        <td class="px-4 py-3 font-mono font-bold text-gray-900">{{ $user->callsign() ?? '—' }}</td>
+                        <td class="px-4 py-3 text-gray-700">
+                            <span x-show="!editing" x-text="orig.name || '—'"></span>
+                            <input x-show="editing" x-model="form.name" type="text" :placeholder="t.fullName"
+                                   class="border border-gray-300 rounded px-2 py-1 text-sm w-36 focus:outline-none focus:ring-1 focus:ring-indigo-400" x-cloak>
+                        </td>
+                        <td class="px-4 py-3 text-gray-500">
+                            <span x-show="!editing" x-text="orig.email || '—'"></span>
+                            <input x-show="editing" x-model="form.email" type="email" placeholder="email@example.com"
+                                   class="border border-gray-300 rounded px-2 py-1 text-sm w-44 focus:outline-none focus:ring-1 focus:ring-indigo-400" x-cloak>
+                        </td>
+                        <td class="px-4 py-3">
+                            <select x-model="role" @change="patchUser({{ $user->id }}, { role })"
+                                    class="border border-gray-300 rounded px-2 py-1 text-xs">
+                                <option value="operator">operator</option>
+                                <option value="admin">admin</option>
+                            </select>
+                        </td>
+                        <td class="px-4 py-3">
+                            <label class="inline-flex items-center gap-1.5 text-xs text-gray-500 cursor-pointer">
+                                <input type="checkbox" x-model="mustChange"
+                                       @change="patchUser({{ $user->id }}, { must_change_password: mustChange })"
+                                       class="rounded border-gray-300 text-indigo-600">
+                                {{ __('app.admin.forcePwdChange') }}
+                            </label>
+                        </td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">
+                                <button x-show="!editing" @click="editing = true"
+                                        title="{{ __('app.admin.editUser') }}"
+                                        class="px-2 py-1 rounded text-sm text-gray-400 border border-gray-200 hover:text-gray-700 hover:border-gray-400">✏</button>
+                                <button x-show="editing" @click="save()" :disabled="saving"
+                                        class="px-2 py-1 rounded text-xs font-medium text-white bg-green-600 hover:bg-green-700 disabled:opacity-50" x-cloak>
+                                    <span x-text="saving ? '…' : t.save"></span>
+                                </button>
+                                <button x-show="editing" @click="reset()"
+                                        class="px-2 py-1 rounded text-xs font-medium text-gray-600 border border-gray-300 hover:bg-gray-50" x-cloak>×</button>
+                                <button x-show="!editing" @click="sendReset({{ $user->id }}, '{{ $user->callsign() }}')"
+                                        title="{{ __('app.admin.resetPasswordTitle') }}"
+                                        class="text-blue-600 hover:underline text-xs font-medium px-1">{{ __('app.admin.resetPassword') }}</button>
+                                <button @click="deleteUser({{ $user->id }}, '{{ $user->callsign() }}')"
+                                        title="{{ __('app.admin.deleteUser') }}"
+                                        class="px-2 py-1 rounded text-sm text-red-300 border border-red-200 hover:text-red-600 hover:border-red-400">🗑</button>
+                            </div>
+                        </td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="6" class="px-4 py-8 text-center text-gray-400">{{ __('app.admin.noUsers') }}</td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {{-- ── Awards tab ────────────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'awards'" x-cloak>
+        <div class="mb-4 flex items-center gap-3">
+            <label class="text-sm font-medium text-gray-700">{{ __('app.admin.event') }}</label>
+            <select x-model="awardsEventId" @change="loadAwards()" class="border border-gray-300 rounded px-3 py-1.5 text-sm">
+                <option value="">{{ __('app.admin.selectEvent') }}</option>
+                @foreach ($events as $event)
+                <option value="{{ $event->id }}">{{ $event->callsign }} ({{ $event->slug }})</option>
+                @endforeach
+            </select>
+        </div>
+
+        <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.awardNo') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.callsign') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.mode') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.issued') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.pdf') }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ __('app.admin.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-if="awards.length === 0">
+                        <tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">
+                            <span x-text="awardsEventId ? t.noAwards : t.selectEventAbove"></span>
+                        </td></tr>
+                    </template>
+                    <template x-for="a in awards" :key="a.id">
+                        <tr>
+                            <td class="px-4 py-3 font-mono text-gray-700" x-text="a.award_no"></td>
+                            <td class="px-4 py-3 font-bold text-gray-900" x-text="a.callsign"></td>
+                            <td class="px-4 py-3 text-gray-600" x-text="a.mode ?? '—'"></td>
+                            <td class="px-4 py-3 text-gray-500 text-xs" x-text="a.issued_at ? new Date(a.issued_at).toLocaleDateString() : '—'"></td>
+                            <td class="px-4 py-3">
+                                <span x-show="a.pdf_path" class="text-green-600 text-xs font-medium" x-text="'✓ ' + t.stored"></span>
+                                <span x-show="!a.pdf_path" class="text-gray-400 text-xs">—</span>
+                            </td>
+                            <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                                <button x-show="a.pdf_path" @click="deletePdf(a)"
+                                        class="text-orange-600 hover:underline text-xs font-medium" x-text="t.clearPdf"></button>
+                                <button @click="deleteAward(a)"
+                                        class="text-red-600 hover:underline text-xs font-medium" x-text="t.delete"></button>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {{-- ── Logs tab ──────────────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'logs'" x-cloak>
+        <div class="mb-4 flex items-center gap-3">
+            <label class="text-sm font-medium text-gray-700">{{ __('app.admin.filterByEvent') }}</label>
+            <select x-model="logsEventId" @change="loadLogs()" class="border border-gray-300 rounded px-3 py-1.5 text-sm">
+                <option value="">{{ __('app.admin.allEvents') }}</option>
+                @foreach ($events as $event)
+                <option value="{{ $event->id }}">{{ $event->callsign }}</option>
+                @endforeach
+            </select>
+            <button @click="loadLogs()" class="text-indigo-600 hover:underline text-sm mr-auto">{{ __('app.admin.refresh') }}</button>
+            <button @click="openUploadModal()" class="bg-indigo-600 text-white px-3 py-1.5 rounded text-sm font-medium hover:bg-indigo-700">
+                {{ __('app.admin.uploadAdif') }}
+            </button>
+        </div>
+
+        <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.callsign') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.event') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.file') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.qsos') }}</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.uploaded') }}</th>
+                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ __('app.admin.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-if="logs.data && logs.data.length === 0">
+                        <tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">{{ __('app.admin.noLogs') }}</td></tr>
+                    </template>
+                    <template x-for="log in (logs.data || [])" :key="log.id">
+                        <tr>
+                            <td class="px-4 py-3 font-bold font-mono text-gray-900" x-text="log.profile?.callsign ?? '—'"></td>
+                            <td class="px-4 py-3 text-gray-600" x-text="log.event?.callsign ?? '—'"></td>
+                            <td class="px-4 py-3 text-gray-500 text-xs truncate max-w-xs" x-text="log.filename"></td>
+                            <td class="px-4 py-3 text-gray-700" x-text="log.qsos_count ?? '—'"></td>
+                            <td class="px-4 py-3 text-gray-500 text-xs" x-text="log.uploaded_at ? new Date(log.uploaded_at).toLocaleString() : '—'"></td>
+                            <td class="px-4 py-3 text-right flex items-center justify-end gap-3">
+                                <a :href="`/dashboard/logbook?profile_id=${log.profile_id}`"
+                                   class="text-indigo-600 hover:underline text-xs font-medium" x-text="t.viewLogbook"></a>
+                                <button @click="deleteLog(log)"
+                                        class="text-red-600 hover:underline text-xs font-medium" x-text="t.delete"></button>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+            {{-- Pagination info --}}
+            <div x-show="logs.last_page > 1" class="px-4 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-sm text-gray-600">
+                <span>{{ __('app.admin.page') }} <span x-text="logs.current_page"></span> {{ __('app.admin.of') }} <span x-text="logs.last_page"></span></span>
+                <div class="flex gap-2">
+                    <button @click="logsPage--; loadLogs()" :disabled="logs.current_page <= 1"
+                            class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-40">{{ __('app.admin.prev') }}</button>
+                    <button @click="logsPage++; loadLogs()" :disabled="logs.current_page >= logs.last_page"
+                            class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-40">{{ __('app.admin.next') }}</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── LoTW tab ─────────────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'lotw'" x-cloak>
+        <div class="bg-white border border-gray-200 rounded-lg p-6 space-y-5">
+            <div>
+                <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ __('app.admin.lotwTitle') }}</h2>
+                <p class="text-sm text-gray-500">{{ __('app.admin.lotwDesc') }}</p>
+            </div>
+
+            <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.selectEventLabel') }}</label>
+                <select x-model="lotwEventId" @change="lotwLoadEvent()"
+                        class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                    <option value="">{{ __('app.admin.chooseEvent') }}</option>
+                    @foreach($events as $event)
+                    <option value="{{ $event->id }}">{{ $event->callsign }}{{ $event->name ? ' — ' . $event->name : '' }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <template x-if="lotwEventId">
+                <div class="space-y-4 pt-2 border-t border-gray-100">
+
+                    {{-- LoTW config fields --}}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.lotwCallsign') }}</label>
+                            <input x-model="lotwForm.lotw_callsign" type="text" placeholder="HB9VC"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 uppercase">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.lotwUsername') }}</label>
+                            <input x-model="lotwForm.lotw_username" type="text"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.lotwPassword') }}</label>
+                            <input x-model="lotwForm.lotw_password" type="password"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.certPassword') }}</label>
+                            <input x-model="lotwForm.lotw_cert_password" type="password"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <button @click="lotwSaveConfig()" :disabled="lotwSaving"
+                                class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
+                            <span x-text="lotwSaving ? t.saving : t.saveConfig"></span>
+                        </button>
+                        <span x-show="lotwSaveMsg" x-text="lotwSaveMsg" class="text-sm text-green-600"></span>
+                    </div>
+
+                    {{-- Certificate upload --}}
+                    <div class="pt-4 border-t border-gray-100">
+                        <p class="text-xs font-medium text-gray-700 mb-2">{{ __('app.admin.tqslCert') }}</p>
+                        <div x-show="lotwForm.lotw_cert_path" class="flex items-center gap-3 mb-2">
+                            <p class="text-xs text-green-700">✓ {{ __('app.admin.certUploaded') }} <span x-text="lotwForm.lotw_cert_path" class="font-mono"></span></p>
+                            <button @click="lotwDeleteCert()" type="button" title="{{ __('app.admin.deleteCert') }}"
+                                    class="text-red-600 hover:text-red-800">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+                                </svg>
+                            </button>
+                        </div>
+                        <p x-show="!lotwForm.lotw_cert_path" class="text-xs text-amber-600 mb-2">{{ __('app.admin.noCert') }}</p>
+                        <form @submit.prevent="lotwUploadCert()" class="flex gap-2">
+                            <input type="file" accept=".p12,.p12b" x-ref="lotwCertFile"
+                                   class="text-sm text-gray-600 file:mr-2 file:py-1 file:px-3 file:border file:border-gray-300 file:rounded file:text-xs file:bg-white file:text-gray-700 hover:file:bg-gray-50">
+                            <button type="submit" :disabled="lotwCertUploading"
+                                    class="bg-gray-700 text-white px-4 py-2 rounded text-sm font-medium hover:bg-gray-800 disabled:opacity-50">
+                                <span x-text="lotwCertUploading ? t.uploading : t.uploadCert"></span>
+                            </button>
+                        </form>
+                        <p x-show="lotwCertError" x-text="lotwCertError" class="mt-1 text-sm text-red-600"></p>
+                    </div>
+
+                    {{-- Submit --}}
+                    <div class="pt-4 border-t border-gray-100 flex items-center gap-4">
+                        <button @click="lotwSubmit()" :disabled="lotwSubmitting"
+                                class="bg-green-700 text-white px-5 py-2 rounded text-sm font-semibold hover:bg-green-800 disabled:opacity-50">
+                            <span x-text="lotwSubmitting ? t.submitting : t.submitLotw"></span>
+                        </button>
+                        <span x-show="lotwResult" x-text="lotwResult"
+                              :class="lotwResultNeutral ? 'text-gray-500' : (lotwResultOk ? 'text-green-700' : 'text-red-600')"
+                              class="text-sm font-medium"></span>
+                        <span x-show="lotwForm.lotw_last_sync_at" class="text-xs text-gray-400">
+                            {{ __('app.admin.lastSync') }} <span x-text="lotwForm.lotw_last_sync_at ? new Date(lotwForm.lotw_last_sync_at).toLocaleString() : ''"></span>
+                        </span>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    {{-- ── QRZ tab ──────────────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'qrz'" x-cloak>
+        <div class="bg-white border border-gray-200 rounded-lg p-6 space-y-5">
+            <div>
+                <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ __('app.admin.qrzTitle') }}</h2>
+                <p class="text-sm text-gray-500">{{ __('app.admin.qrzDesc') }}</p>
+            </div>
+
+            <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.selectEventLabel') }}</label>
+                <select x-model="qrzEventId" @change="qrzLoadEvent()"
+                        class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                    <option value="">{{ __('app.admin.chooseEvent') }}</option>
+                    @foreach($events as $event)
+                    <option value="{{ $event->id }}">{{ $event->callsign }}{{ $event->name ? ' — ' . $event->name : '' }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <template x-if="qrzEventId">
+                <div class="space-y-4 pt-2 border-t border-gray-100">
+                    <div class="max-w-sm">
+                        <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.qrzApiKey') }}</label>
+                        <input x-model="qrzForm.qrz_api_key" type="text" placeholder="Your QRZ logbook API key"
+                               class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <p class="text-xs text-gray-400 mt-1">{{ __('app.admin.qrzApiKeyHint') }}</p>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <button @click="qrzSaveConfig()" :disabled="qrzSaving"
+                                class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
+                            <span x-text="qrzSaving ? t.saving : t.saveConfig"></span>
+                        </button>
+                        <span x-show="qrzSaveMsg" x-text="qrzSaveMsg" class="text-sm text-green-600"></span>
+                    </div>
+
+                    <div class="pt-4 border-t border-gray-100 flex items-center gap-4">
+                        <button @click="qrzSubmit()" :disabled="qrzSubmitting"
+                                class="bg-red-700 text-white px-5 py-2 rounded text-sm font-semibold hover:bg-red-800 disabled:opacity-50">
+                            <span x-text="qrzSubmitting ? t.submitting : t.submitQrz"></span>
+                        </button>
+                        <span x-show="qrzResult" x-text="qrzResult"
+                              :class="qrzResultOk ? 'text-green-700' : 'text-red-600'"
+                              class="text-sm font-medium"></span>
+                        <span x-show="qrzForm.qrz_last_sync_at" class="text-xs text-gray-400">
+                            {{ __('app.admin.lastSync') }} <span x-text="qrzForm.qrz_last_sync_at ? new Date(qrzForm.qrz_last_sync_at).toLocaleString() : ''"></span>
+                        </span>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    {{-- ── Backup/Restore tab ──────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'backup'" x-cloak>
+
+        {{-- ═══ Region 1: Full backup/restore ═══════════════════════════════ --}}
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ __('app.admin.fullBackupTitle') }}</h2>
+            <p class="text-sm text-gray-500 mb-4">{{ __('app.admin.fullBackupDesc') }}</p>
+            <div class="flex items-center gap-3">
+                <button @click="createBackup()" :disabled="backupCreating"
+                        class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
+                    <span x-text="backupCreating ? '{{ __('app.admin.creating') }}' : '{{ __('app.admin.createBackupBtn') }}'"></span>
+                </button>
+                <span x-show="backupLast" x-text="backupLast" class="text-sm text-gray-500"></span>
+            </div>
+        </div>
+
+        {{-- Restore from uploaded file (works for any scope) --}}
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <h2 class="text-lg font-semibold text-gray-800 mb-4">{{ __('app.admin.restoreFromFile') }}</h2>
+            <div class="flex items-center gap-3 flex-wrap">
+                <input type="file" x-ref="uploadBackupFile" accept=".zip,application/zip,application/x-zip-compressed"
+                       class="text-sm text-gray-600 file:bg-gray-100 file:border-0 file:mr-3 file:px-3 file:py-1.5 file:rounded file:text-xs file:font-medium hover:file:bg-gray-200">
+                <button @click="uploadAndRestore()" :disabled="backupUploading"
+                        class="bg-amber-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-amber-700 disabled:opacity-50">
+                    <span x-text="backupUploading ? '{{ __('app.admin.uploading') }}' : '{{ __('app.admin.uploadRestoreBtn') }}'"></span>
+                </button>
+            </div>
+            <p class="mt-2 text-sm text-gray-500">{{ __('app.admin.uploadRestoreInfo') }}</p>
+        </div>
+
+        {{-- ═══ Region 2: Users backup/restore ══════════════════════════════ --}}
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ __('app.admin.usersBackupTitle') }}</h2>
+            <p class="text-sm text-gray-500 mb-4">{{ __('app.admin.usersBackupDesc') }}</p>
+            <div class="flex items-center gap-3">
+                <button @click="createUsersBackup()" :disabled="usersBackupCreating"
+                        class="bg-emerald-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-emerald-700 disabled:opacity-50">
+                    <span x-text="usersBackupCreating ? '{{ __('app.admin.creating') }}' : '{{ __('app.admin.usersBackupBtn') }}'"></span>
+                </button>
+                <span x-show="usersBackupLast" x-text="usersBackupLast" class="text-sm text-gray-500"></span>
+            </div>
+        </div>
+
+        {{-- ═══ Region 3: Event backup/restore ══════════════════════════════ --}}
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ __('app.admin.eventBackupTitle') }}</h2>
+            <p class="text-sm text-gray-500 mb-4">{{ __('app.admin.eventBackupDesc') }}</p>
+            <div class="flex items-center gap-3 flex-wrap">
+                <select x-model="eventBackupId"
+                        class="border border-gray-300 rounded px-3 py-2 text-sm min-w-[280px]">
+                    <option value="">{{ __('app.admin.selectEvent') }}</option>
+                    <template x-for="ev in eventsForBackup" :key="ev.id">
+                        <option :value="ev.id"
+                                x-text="ev.callsign + ' — ' + ev.name + ' (' + (ev.start_date ? ev.start_date.substring(0,10) : '') + ')'"></option>
+                    </template>
+                </select>
+                <button @click="createEventBackup()" :disabled="eventBackupCreating || !eventBackupId"
+                        class="bg-sky-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-sky-700 disabled:opacity-50">
+                    <span x-text="eventBackupCreating ? '{{ __('app.admin.creating') }}' : '{{ __('app.admin.eventBackupBtn') }}'"></span>
+                </button>
+                <span x-show="eventBackupLast" x-text="eventBackupLast" class="text-sm text-gray-500"></span>
+            </div>
+            <p class="mt-3 text-xs text-gray-500">{{ __('app.admin.eventRestoreNote') }}</p>
+        </div>
+
+        {{-- ═══ Backup list (all scopes) ═════════════════════════════════════ --}}
+        <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+                <h2 class="text-lg font-semibold text-gray-800">{{ __('app.admin.backupList') }}</h2>
+                <button @click="loadBackups()"
+                        class="text-xs text-indigo-600 hover:underline font-medium">
+                    {{ __('app.admin.refresh') }}
+                </button>
+            </div>
+
+            <div x-show="backups.length === 0" class="px-6 py-8 text-center text-gray-400">
+                {{ __('app.admin.noBackups') }}
+            </div>
+
+            <table x-show="backups.length > 0" x-cloak class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-2 text-left font-medium text-gray-600">{{ __('app.admin.backupScope') }}</th>
+                        <th class="px-4 py-2 text-left font-medium text-gray-600">{{ __('app.admin.backupFile') }}</th>
+                        <th class="px-4 py-2 text-left font-medium text-gray-600">{{ __('app.admin.backupSize') }}</th>
+                        <th class="px-4 py-2 text-left font-medium text-gray-600">{{ __('app.admin.backupCreated') }}</th>
+                        <th class="px-4 py-2 text-right font-medium text-gray-600">{{ __('app.admin.actions') }}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-for="b in backups" :key="b.filename">
+                        <tr>
+                            <td class="px-4 py-2">
+                                <span :class="{
+                                        'bg-indigo-100 text-indigo-800': b.scope === 'full',
+                                        'bg-emerald-100 text-emerald-800': b.scope === 'users',
+                                        'bg-sky-100 text-sky-800': b.scope === 'event',
+                                      }"
+                                      class="inline-block px-2 py-0.5 rounded text-xs font-semibold uppercase"
+                                      x-text="b.scope"></span>
+                            </td>
+                            <td class="px-4 py-2 font-mono text-xs" x-text="b.filename"></td>
+                            <td class="px-4 py-2 text-gray-600" x-text="formatBytes(b.size)"></td>
+                            <td class="px-4 py-2 text-gray-600" x-text="b.created_at_formatted"></td>
+                            <td class="px-4 py-2 text-right whitespace-nowrap">
+                                <a :href="'{{ url('admin/backup/download') }}/' + encodeURIComponent(b.filename)"
+                                   class="text-indigo-600 hover:underline text-xs font-medium mr-3">
+                                   {{ __('app.admin.download') }}
+                                </a>
+                                <button @click="restoreBackup(b.filename, b.scope)"
+                                        class="text-green-600 hover:underline text-xs font-medium mr-3">
+                                    {{ __('app.admin.restore') }}
+                                </button>
+                                <button @click="deleteBackup(b.filename)"
+                                        class="text-red-600 hover:underline text-xs font-medium">
+                                    {{ __('app.admin.delete') }}
+                                </button>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {{-- ── Sessions tab ──────────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'sessions'" x-cloak>
+        <div class="space-y-6">
+
+            {{-- Event filter (multi-select dropdown) --}}
+            <div class="bg-white border border-gray-200 rounded-lg p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-lg font-semibold text-gray-800">{{ __('app.session.auditTitle') }}</h2>
+                    <button @click="sessionsLoad()"
+                            class="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs font-medium hover:bg-indigo-700 transition">
+                        {{ __('app.admin.refresh') }}
+                    </button>
+                </div>
+                <div class="flex items-center gap-3 flex-wrap">
+                    <div class="relative min-w-[320px]" x-data="{ sessDropOpen: false }">
+                        <button @click="sessDropOpen = !sessDropOpen" @click.outside="sessDropOpen = false"
+                                class="w-full flex items-center justify-between border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white hover:border-indigo-400 transition">
+                            <span class="truncate" x-text="sessionsEventIds.length === 0
+                                ? '{{ __('app.admin.selectEvent') }}'
+                                : sessionsEventIds.length + ' event' + (sessionsEventIds.length > 1 ? 's' : '') + ' selected'">
+                            </span>
+                            <svg class="w-4 h-4 text-gray-400 flex-shrink-0 ml-2 transition-transform" :class="sessDropOpen && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </button>
+                        <div x-show="sessDropOpen" x-cloak x-transition
+                             class="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                            <div class="sticky top-0 bg-gray-50 border-b border-gray-200 px-3 py-2 flex gap-3">
+                                <button @click="sessionsSelectAll()" class="text-xs text-indigo-600 hover:underline font-medium">All</button>
+                                <button @click="sessionsSelectNone()" class="text-xs text-gray-400 hover:underline font-medium">None</button>
+                            </div>
+                            <template x-for="ev in _sessionsEventOptions" :key="ev.id">
+                                <label class="flex items-center gap-2.5 px-3 py-2 hover:bg-gray-50 cursor-pointer text-sm">
+                                    <input type="checkbox"
+                                           :value="ev.id"
+                                           :checked="sessionsEventIds.includes(ev.id)"
+                                           @change="sessionsToggleEvent(ev.id)"
+                                           class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                    <span class="font-mono font-semibold" x-text="ev.callsign"></span>
+                                    <span class="text-gray-400 truncate text-xs" x-text="ev.name || ''"></span>
+                                    <span class="ml-auto text-[10px] font-medium px-1.5 py-0.5 rounded-full flex-shrink-0"
+                                          :class="ev.status === 'running'
+                                              ? 'bg-green-100 text-green-700'
+                                              : 'bg-gray-100 text-gray-500'"
+                                          x-text="ev.status === 'running' ? 'Running' : 'Ended'"></span>
+                                </label>
+                            </template>
+                        </div>
+                    </div>
+
+                    {{-- Selected event tags --}}
+                    <div class="flex flex-wrap gap-1.5">
+                        <template x-for="id in sessionsEventIds" :key="id">
+                            <span class="inline-flex items-center gap-1 bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-mono font-semibold px-2 py-0.5 rounded-full">
+                                <span x-text="_sessionsEventOptions.find(e => e.id === id)?.callsign || id"></span>
+                                <button @click="sessionsToggleEvent(id)" class="text-indigo-400 hover:text-indigo-700 ml-0.5">&times;</button>
+                            </span>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Section 1: Currently On Air --}}
+            <div class="bg-white border border-gray-200 rounded-lg p-5">
+                <div class="flex items-center gap-2 mb-4">
+                    <span class="relative flex h-3 w-3">
+                        <template x-if="sessionsData.some(s => s.active)">
+                            <span>
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                                <span class="relative inline-flex h-3 w-3 rounded-full bg-red-500"></span>
+                            </span>
+                        </template>
+                        <template x-if="!sessionsData.some(s => s.active)">
+                            <span class="relative inline-flex h-3 w-3 rounded-full bg-gray-300"></span>
+                        </template>
+                    </span>
+                    <h3 class="text-base font-semibold text-gray-800">{{ __('app.session.liveOperators') }}</h3>
+                    <span class="text-xs text-gray-400 ml-1"
+                          x-text="'(' + sessionsData.filter(s => s.active).length + ')'"></span>
+                </div>
+
+                <template x-if="!sessionsData.some(s => s.active)">
+                    <p class="text-sm text-gray-400">{{ __('app.session.liveNone') }}</p>
+                </template>
+                <template x-if="sessionsData.some(s => s.active)">
+                    <div class="overflow-x-auto rounded border border-gray-200">
+                        <table class="w-full text-sm">
+                            <thead class="bg-gray-50 border-b border-gray-200">
+                                <tr>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnCallsign') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.admin.callsign') }} (Event)</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.planner.band') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.planner.mode') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnStarted') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnDuration') }}</th>
+                                    <th class="w-20"></th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                <template x-for="s in sessionsData.filter(s => s.active)" :key="s.id">
+                                    <tr class="bg-green-50/50">
+                                        <td class="px-4 py-2 font-mono font-semibold text-gray-800" x-text="s.callsign"></td>
+                                        <td class="px-4 py-2 font-mono text-indigo-700 text-xs" x-text="s.event_callsign || '—'"></td>
+                                        <td class="px-4 py-2">
+                                            <span class="px-1.5 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-700" x-text="s.band"></span>
+                                        </td>
+                                        <td class="px-4 py-2">
+                                            <span class="px-1.5 py-0.5 rounded text-xs font-semibold text-white"
+                                                  :class="modeClass(s.mode)" x-text="s.mode"></span>
+                                        </td>
+                                        <td class="px-4 py-2 text-gray-600 whitespace-nowrap tabular-nums" x-text="fmtUtc(s.started_at)"></td>
+                                        <td class="px-4 py-2 text-gray-500 tabular-nums" x-text="sessionsLiveDuration(s.started_at)"></td>
+                                        <td class="px-4 py-2 text-right">
+                                            <button @click="sessionsForceEnd(s)" class="text-xs text-red-600 hover:underline">{{ __('app.session.forceEnd') }}</button>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </template>
+            </div>
+
+            {{-- Section 2: Session History Gantt --}}
+            <div class="bg-white border border-gray-200 rounded-lg p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-base font-semibold text-gray-800">{{ __('app.session.bandActivity') }}</h3>
+                    <div class="flex items-center gap-2" x-show="sessionsGanttDays.length > 0">
+                        <button @click="sessionsGanttBack()" :disabled="sessionsGanttDayIdx <= 0"
+                                class="w-8 h-8 flex items-center justify-center rounded border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-30 transition">&#8592;</button>
+                        <span class="text-sm font-medium min-w-[9rem] text-center tabular-nums" x-text="sessionsGanttDateLabel"></span>
+                        <button @click="sessionsGanttForward()" :disabled="sessionsGanttDayIdx >= sessionsGanttDays.length - 1"
+                                class="w-8 h-8 flex items-center justify-center rounded border border-gray-200 text-gray-500 hover:bg-gray-50 disabled:opacity-30 transition">&#8594;</button>
+                    </div>
+                </div>
+
+                <template x-if="sessionsGanttDays.length === 0">
+                    <p class="text-sm text-gray-400">{{ __('app.session.noActivityYet') }}</p>
+                </template>
+                <template x-if="sessionsGanttDays.length > 0">
+                    <div class="overflow-x-auto">
+                        <div style="min-width:700px">
+                            {{-- Hour labels --}}
+                            <div class="flex">
+                                <div class="w-14 shrink-0"></div>
+                                <div class="flex-1 flex">
+                                    <template x-for="h in 24" :key="h">
+                                        <div class="flex-1 text-center text-[10px] text-gray-400 font-mono"
+                                             x-text="String(h-1).padStart(2,'0')"></div>
+                                    </template>
+                                </div>
+                            </div>
+                            {{-- Band rows --}}
+                            <template x-for="band in sessionsGanttBands" :key="band">
+                                <div class="flex border-t border-gray-100">
+                                    <div class="w-14 shrink-0 text-xs font-mono font-semibold text-gray-600 flex items-center px-1"
+                                         x-text="band"></div>
+                                    <div class="flex-1 relative bg-gray-50/40"
+                                         :style="`height:${sessionsGanttLaneCount(band) * 22 + 4}px`">
+                                        <template x-for="h in 24" :key="'g'+h">
+                                            <div class="absolute top-0 bottom-0 border-l border-gray-100"
+                                                 :style="`left:${(h-1)/24*100}%`"></div>
+                                        </template>
+                                        {{-- Now marker --}}
+                                        <template x-if="sessionsGanttIsToday">
+                                            <div class="absolute top-0 bottom-0 w-0.5 bg-red-400 z-20"
+                                                 :style="`left:${sessionsGanttNowPct}%`"></div>
+                                        </template>
+                                        {{-- Session bars --}}
+                                        <template x-for="bar in sessionsGanttBars(band)" :key="bar.key">
+                                            <div class="absolute rounded-sm text-white text-[10px] leading-tight px-1 truncate flex items-center cursor-default z-10"
+                                                 :style="`left:${bar.left}%;width:${bar.width}%;top:${bar.lane * 22 + 2}px;height:20px;background:${bar.color}`"
+                                                 :class="bar.active && 'ring-1 ring-white'"
+                                                 :title="bar.tooltip">
+                                                <span x-text="bar.label" class="truncate"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+
+                {{-- Mode legend --}}
+                <div class="mt-3 flex flex-wrap gap-3" x-show="sessionsGanttUsedModes.length > 0">
+                    <template x-for="[mode, color] in sessionsGanttUsedModes" :key="mode">
+                        <span class="inline-flex items-center gap-1 text-[10px] text-gray-500">
+                            <span class="w-3 h-2 rounded-sm inline-block" :style="`background:${color}`"></span>
+                            <span x-text="mode"></span>
+                        </span>
+                    </template>
+                </div>
+            </div>
+
+            {{-- Section 3: Audit Table --}}
+            <div class="bg-white border border-gray-200 rounded-lg p-5">
+                <h3 class="text-base font-semibold text-gray-800 mb-3">
+                    {{ __('app.session.auditTitle') }}
+                    <span class="font-normal text-gray-400 ml-1" x-text="`(${sessionsData.length})`"></span>
+                </h3>
+                <template x-if="sessionsData.length === 0">
+                    <p class="text-sm text-gray-400">{{ __('app.session.auditNone') }}</p>
+                </template>
+                <template x-if="sessionsData.length > 0">
+                    <div class="overflow-x-auto rounded border border-gray-200">
+                        <table class="w-full text-sm">
+                            <thead class="bg-gray-50 border-b border-gray-200">
+                                <tr>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnCallsign') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">Event</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.planner.band') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.planner.mode') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnStarted') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnEnded') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnDuration') }}</th>
+                                    <th class="w-20"></th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                <template x-for="s in sessionsData" :key="s.id">
+                                    <tr :class="s.active ? 'bg-green-50' : 'hover:bg-gray-50'">
+                                        <td class="px-4 py-2 font-mono font-semibold text-gray-800" x-text="s.callsign"></td>
+                                        <td class="px-4 py-2 font-mono text-indigo-700 text-xs" x-text="s.event_callsign || '—'"></td>
+                                        <td class="px-4 py-2">
+                                            <span class="px-1.5 py-0.5 rounded text-xs font-semibold bg-gray-100 text-gray-700" x-text="s.band"></span>
+                                        </td>
+                                        <td class="px-4 py-2">
+                                            <span class="px-1.5 py-0.5 rounded text-xs font-semibold text-white"
+                                                  :class="modeClass(s.mode)" x-text="s.mode"></span>
+                                        </td>
+                                        <td class="px-4 py-2 text-gray-600 whitespace-nowrap tabular-nums" x-text="fmtUtc(s.started_at)"></td>
+                                        <td class="px-4 py-2 whitespace-nowrap tabular-nums">
+                                            <template x-if="s.active">
+                                                <span class="inline-flex items-center gap-1 text-green-700 font-medium text-xs">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>
+                                                    {{ __('app.session.active') }}
+                                                </span>
+                                            </template>
+                                            <template x-if="!s.active">
+                                                <span class="text-gray-600" x-text="fmtUtc(s.ended_at)"></span>
+                                            </template>
+                                        </td>
+                                        <td class="px-4 py-2 text-gray-500 tabular-nums"
+                                            x-text="s.duration_s ? fmtDuration(s.duration_s) : '—'"></td>
+                                        <td class="px-4 py-2 text-right">
+                                            <button x-show="s.active" @click="sessionsForceEnd(s)"
+                                                    class="text-xs text-red-600 hover:underline">{{ __('app.session.forceEnd') }}</button>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </template>
+            </div>
+
+        </div>
+    </div>
+
+    {{-- ── Diploma template modal ───────────────────────────────────────────── --}}
+    <div x-show="diplomaModal.open" x-cloak
+         class="fixed inset-0 bg-black/50 flex items-start justify-center z-50 p-4 overflow-y-auto"
+         @click.self="diplomaModal.open = false">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-5xl my-8 p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">
+                    {{ __('app.admin.diplomaTemplateTitle') }} — <span x-text="diplomaModal.callsign"></span>
+                </h3>
+                <button @click="diplomaModal.open = false" class="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+            </div>
+
+            {{-- Template upload section --}}
+            <div class="mb-4 text-sm text-gray-600 space-y-1">
+                <p x-show="diplomaModal.hasTemplate" class="text-green-700 font-medium">&#10003; {{ __('app.admin.templateUploaded') }}</p>
+                <p x-show="!diplomaModal.hasTemplate" class="text-amber-600">{{ __('app.admin.noTemplate') }}</p>
+                <p class="text-gray-400 text-xs">{{ __('app.admin.templateHint') }}</p>
+            </div>
+
+            <form @submit.prevent="uploadTemplate" class="flex gap-2 mb-3">
+                <input type="file" accept=".pdf" x-ref="templateFile"
+                       class="flex-1 text-sm text-gray-600 file:mr-2 file:py-1 file:px-3 file:border file:border-gray-300 file:rounded file:text-xs file:bg-white file:text-gray-700 hover:file:bg-gray-50">
+                <button type="submit" :disabled="diplomaModal.saving"
+                        class="bg-purple-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-purple-700 disabled:opacity-50">
+                    <span x-text="diplomaModal.saving ? t.uploading : t.upload"></span>
+                </button>
+            </form>
+
+            <div x-show="diplomaModal.hasTemplate" class="mb-2" x-cloak>
+                <button @click="deleteTemplate()"
+                        class="text-red-600 border border-red-200 px-3 py-1.5 rounded text-xs hover:bg-red-50">
+                    {{ __('app.admin.removeTemplate') }}
+                </button>
+            </div>
+
+            <p x-show="diplomaModal.error" x-text="diplomaModal.error" class="mb-3 text-sm text-red-600"></p>
+
+            {{-- Custom fonts section --}}
+            <div class="mt-5 pt-5 border-t border-gray-100">
+                <h4 class="text-sm font-semibold text-gray-800 mb-1">{{ __('app.admin.customFonts') }}</h4>
+                <p class="text-xs text-gray-400 mb-3">{{ __('app.admin.customFontsDesc') }}</p>
+
+                <form @submit.prevent="uploadFont" class="flex gap-2 mb-3">
+                    <input type="file" accept=".ttf,.otf" x-ref="fontFile"
+                           class="flex-1 text-sm text-gray-600 file:mr-2 file:py-1 file:px-3 file:border file:border-gray-300 file:rounded file:text-xs file:bg-white file:text-gray-700 hover:file:bg-gray-50">
+                    <button type="submit" :disabled="diplomaModal.fontUploading"
+                            class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 shrink-0">
+                        <span x-text="diplomaModal.fontUploading ? t.converting : t.uploadFont"></span>
+                    </button>
+                </form>
+
+                <p x-show="diplomaModal.fontError" x-text="diplomaModal.fontError" class="text-sm text-red-600 mb-2"></p>
+
+                <div x-show="diplomaModal.fonts.length > 0" class="flex flex-wrap gap-2">
+                    <template x-for="f in diplomaModal.fonts" :key="f.slug">
+                        <div class="flex items-center gap-1.5 bg-gray-100 rounded px-2 py-1 text-xs text-gray-700">
+                            <span x-text="f.slug" class="font-mono"></span>
+                            <button @click="deleteFont(f.slug)" class="text-red-400 hover:text-red-600 ml-1 leading-none"
+                                    :title="t.removeFont">×</button>
+                        </div>
+                    </template>
+                </div>
+                <p x-show="diplomaModal.fonts.length === 0" class="text-xs text-gray-400">{{ __('app.admin.noFonts') }}</p>
+            </div>
+
+            {{-- Typography section (event-level) --}}
+            <div class="mt-5 pt-5 border-t border-gray-100">
+                <h4 class="text-sm font-semibold text-gray-800 mb-3">{{ __('app.admin.typography') }}</h4>
+                <p class="text-xs text-gray-400 mb-3">{{ __('app.admin.typographyDesc') }}</p>
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">{{ __('app.admin.fontFamily') }}</label>
+                        <select x-model="diplomaModal.font"
+                                class="w-full border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-purple-400">
+                            <option value="">{{ __('app.admin.helveticaDefault') }}</option>
+                            <option value="helvetica">Helvetica</option>
+                            <option value="times">Times</option>
+                            <option value="courier">Courier</option>
+                            <template x-for="f in diplomaModal.fonts" :key="f.slug">
+                                <option :value="f.slug" x-text="f.slug"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">{{ __('app.admin.letterSpacing') }}</label>
+                        <input type="number" x-model="diplomaModal.spacing"
+                               placeholder="0" min="0" max="50" step="0.5"
+                               class="w-full border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-purple-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">{{ __('app.admin.textColor') }}</label>
+                        <div class="flex items-center gap-2">
+                            <input type="color"
+                                   :value="diplomaModal.color || '#000000'"
+                                   @input="diplomaModal.color = $event.target.value"
+                                   class="w-8 h-8 rounded border border-gray-300 cursor-pointer p-0.5">
+                            <span class="text-xs text-gray-400 font-mono" x-text="diplomaModal.color || '#000000'"></span>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Global position offset --}}
+                <div class="mt-3">
+                    <p class="text-xs text-gray-400 mb-2">{{ __('app.admin.globalOffset') }}</p>
+                    <div class="flex items-center gap-3">
+                        <div class="flex items-center gap-1.5">
+                            <label class="text-xs text-gray-500 whitespace-nowrap">{{ __('app.admin.offsetX') }}</label>
+                            <input type="number" x-model="diplomaModal.offsetX"
+                                   placeholder="0" step="0.5"
+                                   class="border border-gray-300 rounded px-2 py-1 text-xs w-20 focus:outline-none focus:ring-1 focus:ring-purple-400">
+                            <span class="text-xs text-gray-400">mm</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <label class="text-xs text-gray-500 whitespace-nowrap">{{ __('app.admin.offsetY') }}</label>
+                            <input type="number" x-model="diplomaModal.offsetY"
+                                   placeholder="0" step="0.5"
+                                   class="border border-gray-300 rounded px-2 py-1 text-xs w-20 focus:outline-none focus:ring-1 focus:ring-purple-400">
+                            <span class="text-xs text-gray-400">mm</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Field mapping section --}}
+            <div x-show="diplomaModal.hasTemplate" x-cloak class="mt-5 pt-5 border-t border-gray-100">
+                <h4 class="text-sm font-semibold text-gray-800 mb-3">{{ __('app.admin.fieldMapping') }}</h4>
+                <p class="text-xs text-gray-400 mb-4">{{ __('app.admin.fieldMappingDesc') }}</p>
+
+                <div x-show="diplomaModal.fieldsLoading" class="text-xs text-gray-400 py-2">{{ __('app.admin.loadingFields') }}</div>
+                <p x-show="diplomaModal.fieldsError" x-text="diplomaModal.fieldsError" class="text-sm text-red-600 mb-2"></p>
+
+                <div x-show="!diplomaModal.fieldsLoading && diplomaModal.fields.length === 0 && !diplomaModal.fieldsError"
+                     class="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-3 py-2 mb-3">
+                    {{ __('app.admin.noAcroForm') }}
+                </div>
+
+                <div x-show="diplomaModal.fields.length > 0" x-cloak>
+                    <div class="overflow-x-auto">
+                    <table class="w-full text-xs mb-4 border-collapse">
+                        <thead>
+                            <tr class="text-left font-semibold text-gray-500 bg-gray-50 border-b border-gray-200">
+                                <th class="px-3 py-2 whitespace-nowrap">{{ __('app.admin.pdfField') }}</th>
+                                <th class="px-3 py-2 whitespace-nowrap">{{ __('app.admin.fillWith') }}</th>
+                                <th class="px-3 py-2 whitespace-nowrap">{{ __('app.admin.options') }}</th>
+                                <th class="px-3 py-2 whitespace-nowrap">{{ __('app.admin.align') }}</th>
+                                <th class="px-3 py-2 whitespace-nowrap">{{ __('app.admin.sizePt') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-100">
+                            <template x-for="(row, i) in diplomaModal.mapping" :key="i">
+                                <tr class="hover:bg-gray-50">
+                                    <td class="px-3 py-2 font-mono text-gray-700 whitespace-nowrap" x-text="row.pdf_field"></td>
+
+                                    {{-- Value selector --}}
+                                    <td class="px-3 py-2">
+                                        <select x-model="row.system_value"
+                                                class="border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-purple-400 w-full min-w-[130px]">
+                                            <option value="">{{ __('app.admin.skip') }}</option>
+                                            <option value="callsign">{{ __('app.admin.callsignField') }}</option>
+                                            <option value="award_no">{{ __('app.admin.awardNumber') }}</option>
+                                            <option value="mode">{{ __('app.admin.modeField') }}</option>
+                                            <option value="date">{{ __('app.admin.dateField') }}</option>
+                                            <option value="event_callsign">{{ __('app.admin.eventCallsign') }}</option>
+                                            <option value="event_name">{{ __('app.admin.eventName') }}</option>
+                                            <option value="text">{{ __('app.admin.customText') }}</option>
+                                        </select>
+                                    </td>
+
+                                    {{-- Date format / custom text --}}
+                                    <td class="px-3 py-2">
+                                        <select x-show="row.system_value === 'date'" x-model="row.format"
+                                                class="border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-purple-400" x-cloak>
+                                            <option value="d.m.Y">24.03.2026</option>
+                                            <option value="d/m/Y">24/03/2026</option>
+                                            <option value="m/d/Y">03/24/2026</option>
+                                            <option value="Y-m-d">2026-03-24</option>
+                                            <option value="F j, Y">March 24, 2026</option>
+                                            <option value="F j Y">March 24 2026</option>
+                                            <option value="M j, Y">Mar 24, 2026</option>
+                                            <option value="M j Y">Mar 24 2026</option>
+                                            <option value="j F Y">24 March 2026</option>
+                                            <option value="j M Y">24 Mar 2026</option>
+                                        </select>
+                                        <input x-show="row.system_value === 'text'" x-model="row.content"
+                                               :placeholder="t.staticText" type="text"
+                                               class="border border-gray-300 rounded px-2 py-1 text-xs w-36 focus:outline-none focus:ring-1 focus:ring-purple-400" x-cloak>
+                                        <span x-show="row.system_value !== 'date' && row.system_value !== 'text'" class="text-gray-300">—</span>
+                                    </td>
+
+                                    {{-- Alignment toggle --}}
+                                    <td class="px-3 py-2">
+                                        <div class="inline-flex rounded border border-gray-200 overflow-hidden text-[11px] font-mono font-bold">
+                                            <button type="button" @click="row.align = 'L'"
+                                                    :class="(!row.align || row.align === 'L') ? 'bg-purple-600 text-white' : 'bg-white text-gray-400 hover:bg-gray-50'"
+                                                    class="w-6 h-6 flex items-center justify-center transition-colors" title="Left">L</button>
+                                            <button type="button" @click="row.align = 'C'"
+                                                    :class="row.align === 'C' ? 'bg-purple-600 text-white' : 'bg-white text-gray-400 hover:bg-gray-50'"
+                                                    class="w-6 h-6 flex items-center justify-center border-x border-gray-200 transition-colors" title="Center">C</button>
+                                            <button type="button" @click="row.align = 'R'"
+                                                    :class="row.align === 'R' ? 'bg-purple-600 text-white' : 'bg-white text-gray-400 hover:bg-gray-50'"
+                                                    class="w-6 h-6 flex items-center justify-center transition-colors" title="Right">R</button>
+                                        </div>
+                                    </td>
+
+                                    {{-- Per-field font size --}}
+                                    <td class="px-3 py-2">
+                                        <input type="number" x-model="row.size"
+                                               placeholder="14" min="6" max="120" step="0.5"
+                                               class="border border-gray-300 rounded px-2 py-1 text-xs w-20 focus:outline-none focus:ring-1 focus:ring-purple-400">
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <p class="text-xs text-gray-400">{{ __('app.admin.sizeHint') }}</p>
+                        <button type="button" @click="saveDiplomaMapping()" :disabled="diplomaModal.mappingSaving"
+                                class="px-4 py-2 text-sm bg-purple-600 text-white rounded hover:bg-purple-700 disabled:opacity-50 ml-4 shrink-0">
+                            <span x-text="diplomaModal.mappingSaving ? t.saving : t.saveMapping"></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-5 flex justify-end border-t border-gray-100 pt-4">
+                <button @click="diplomaModal.open = false"
+                        class="px-4 py-2 rounded text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50">
+                    {{ __('app.admin.close') }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── Diploma criteria modal ─────────────────────────────────────────── --}}
+    <div x-show="conditionsModal.open" x-cloak
+         class="fixed inset-0 bg-black/50 flex items-start justify-center z-50 p-4 overflow-y-auto"
+         @click.self="conditionsModal.open = false">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl my-8 p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">
+                    {{ __('app.admin.diplomaCriteriaTitle') }} — <span x-text="conditionsModal.callsign"></span>
+                </h3>
+                <button @click="conditionsModal.open = false" class="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+            </div>
+
+            <p class="text-xs text-gray-400 mb-5">
+                {{ __('app.admin.criteriaHint') }}
+            </p>
+
+            {{-- Min total QSOs --}}
+            <div class="mb-5">
+                <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('app.admin.minTotalQsos') }}</label>
+                <input type="number" min="0" x-model.number="conditionsModal.minQsos"
+                       class="w-28 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                       placeholder="0">
+                <p class="text-xs text-gray-400 mt-1">{{ __('app.admin.noMinimum') }}</p>
+            </div>
+
+            {{-- Per-mode minimums --}}
+            <div class="mb-5">
+                <div class="flex items-center justify-between mb-2">
+                    <label class="text-sm font-medium text-gray-700">{{ __('app.admin.perModeMin') }}</label>
+                    <button type="button" @click="conditionsModal.modes.push({ mode: 'CW', min: 1 })"
+                            class="text-xs text-indigo-600 hover:underline">{{ __('app.admin.addMode') }}</button>
+                </div>
+                <div class="space-y-2">
+                    <template x-for="(row, i) in conditionsModal.modes" :key="i">
+                        <div class="flex items-center gap-2">
+                            <select x-model="row.mode"
+                                    class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                <template x-for="m in ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM']" :key="m">
+                                    <option :value="m" :selected="row.mode === m" x-text="m"></option>
+                                </template>
+                            </select>
+                            <span class="text-xs text-gray-500">≥</span>
+                            <input type="number" min="1" x-model.number="row.min"
+                                   class="w-20 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                            <span class="text-xs text-gray-500">{{ __('app.admin.qsosLabel') }}</span>
+                            <button type="button" @click="conditionsModal.modes.splice(i, 1)"
+                                    class="text-red-400 hover:text-red-600 text-sm">✕</button>
+                        </div>
+                    </template>
+                    <p x-show="conditionsModal.modes.length === 0" class="text-xs text-gray-400">{{ __('app.admin.noPerMode') }}</p>
+                </div>
+            </div>
+
+            {{-- Per-band/mode minimums --}}
+            <div class="mb-5">
+                <div class="flex items-center justify-between mb-2">
+                    <label class="text-sm font-medium text-gray-700">{{ __('app.admin.perBandModeMin') }}</label>
+                    <button type="button" @click="conditionsModal.bands.push({ band: '20m', mode: 'SSB', min: 1 })"
+                            class="text-xs text-indigo-600 hover:underline">{{ __('app.admin.addBandMode') }}</button>
+                </div>
+                <div class="space-y-2">
+                    <template x-for="(row, i) in conditionsModal.bands" :key="i">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <select x-model="row.band"
+                                    class="border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm']" :key="b">
+                                    <option :value="b" :selected="row.band === b" x-text="b"></option>
+                                </template>
+                            </select>
+                            <select x-model="row.mode"
+                                    class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                <template x-for="m in ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM']" :key="m">
+                                    <option :value="m" :selected="row.mode === m" x-text="m"></option>
+                                </template>
+                            </select>
+                            <span class="text-xs text-gray-500">≥</span>
+                            <input type="number" min="1" x-model.number="row.min"
+                                   class="w-20 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                            <span class="text-xs text-gray-500">{{ __('app.admin.qsosLabel') }}</span>
+                            <button type="button" @click="conditionsModal.bands.splice(i, 1)"
+                                    class="text-red-400 hover:text-red-600 text-sm">✕</button>
+                        </div>
+                    </template>
+                    <p x-show="conditionsModal.bands.length === 0" class="text-xs text-gray-400">{{ __('app.admin.noPerBandMode') }}</p>
+                </div>
+            </div>
+
+            {{-- Counting rules --}}
+            <div class="mb-5">
+                <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('app.admin.maxPerBandMode') }}</label>
+                <input type="number" min="0" x-model.number="conditionsModal.maxPerBandMode"
+                       class="w-28 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                       placeholder="0">
+                <p class="text-xs text-gray-400 mt-1">{{ __('app.admin.unlimited') }}</p>
+            </div>
+
+            <p x-show="conditionsModal.error" x-text="conditionsModal.error" class="mb-3 text-sm text-red-600"></p>
+
+            <div class="flex items-center justify-end gap-2 mt-4 pt-4 border-t border-gray-100">
+                <button type="button" @click="conditionsModal.open = false"
+                        class="px-4 py-2 text-sm border border-gray-300 rounded hover:bg-gray-50">{{ __('app.admin.cancel') }}</button>
+                <button type="button" @click="saveConditions()" :disabled="conditionsModal.saving"
+                        class="px-4 py-2 text-sm bg-indigo-600 text-white rounded hover:bg-indigo-700 disabled:opacity-50">
+                    <span x-text="conditionsModal.saving ? t.saving : t.save"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── Band/Mode restriction modal ──────────────────────────────────────── --}}
+    <div x-show="bandModeModal.open" x-cloak
+         class="fixed inset-0 bg-black/50 flex items-start justify-center z-50 p-4 overflow-y-auto"
+         @click.self="bandModeModal.open = false">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-3xl my-8 p-6">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-lg font-semibold text-gray-900">
+                    {{ __('app.admin.bandModeTitle') }} — <span x-text="bandModeModal.callsign"></span>
+                </h3>
+                <button @click="bandModeModal.open = false" class="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+            </div>
+            <p class="text-xs text-gray-400 mb-4">
+                {!! __('app.admin.bandModeHint') !!}
+            </p>
+
+            {{-- Convenience buttons --}}
+            <div class="flex gap-2 mb-4">
+                <button type="button" @click="bandModeModal.bands.forEach(b => bandModeModal.modes.forEach(m => bandModeModal.matrix[b][m] = true))"
+                        class="text-xs border border-gray-300 rounded px-2 py-1 hover:bg-gray-50">{{ __('app.admin.checkAll') }}</button>
+                <button type="button" @click="bandModeModal.bands.forEach(b => bandModeModal.modes.forEach(m => bandModeModal.matrix[b][m] = false))"
+                        class="text-xs border border-gray-300 rounded px-2 py-1 hover:bg-gray-50">{{ __('app.admin.clearAll') }}</button>
+            </div>
+
+            {{-- Matrix --}}
+            <div class="overflow-x-auto rounded border border-gray-200 mb-5">
+                <table class="text-xs w-full">
+                    <thead class="bg-gray-50 border-b border-gray-200">
+                        <tr>
+                            <th class="px-3 py-2 text-left font-semibold text-gray-500 w-16">{{ __('app.admin.band') }}</th>
+                            <template x-for="mode in bandModeModal.modes" :key="mode">
+                                <th class="px-2 py-2 text-center font-semibold text-gray-500 w-14" x-text="mode"></th>
+                            </template>
+                            <th class="px-3 py-2 text-left font-semibold text-gray-500">{{ __('app.admin.quickSelect') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <template x-for="band in bandModeModal.bands" :key="band">
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-3 py-2 font-mono font-semibold text-gray-700 uppercase" x-text="band"></td>
+                                <template x-for="mode in bandModeModal.modes" :key="mode">
+                                    <td class="px-2 py-2 text-center">
+                                        <input type="checkbox"
+                                               :checked="bandModeModal.matrix[band] && bandModeModal.matrix[band][mode]"
+                                               @change="bandModeModal.matrix[band][mode] = $event.target.checked"
+                                               class="rounded border-gray-300 text-teal-600 cursor-pointer">
+                                    </td>
+                                </template>
+                                <td class="px-3 py-2 space-x-2 whitespace-nowrap">
+                                    <button type="button"
+                                            @click="bandModeModal.modes.forEach(m => bandModeModal.matrix[band][m] = true)"
+                                            class="text-teal-600 hover:underline">{{ __('app.admin.all') }}</button>
+                                    <span class="text-gray-300">|</span>
+                                    <button type="button"
+                                            @click="bandModeModal.modes.forEach(m => bandModeModal.matrix[band][m] = false)"
+                                            class="text-gray-400 hover:underline">{{ __('app.admin.none') }}</button>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="flex items-center justify-between">
+                <p x-show="bandModeModal.error" x-text="bandModeModal.error" class="text-sm text-red-600"></p>
+                <div class="flex gap-2 ml-auto">
+                    <button type="button" @click="bandModeModal.open = false"
+                            class="px-4 py-2 text-sm border border-gray-300 rounded hover:bg-gray-50">{{ __('app.admin.cancel') }}</button>
+                    <button type="button" @click="saveBandMode()" :disabled="bandModeModal.saving"
+                            class="px-4 py-2 text-sm bg-teal-600 text-white rounded hover:bg-teal-700 disabled:opacity-50">
+                        <span x-text="bandModeModal.saving ? t.saving : t.save"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── Uploaders modal ───────────────────────────────────────────────────── --}}
+    <div x-show="uploadersModal.open" x-cloak
+         class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+         @click.self="uploadersModal.open = false">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-lg p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">
+                    {{ __('app.admin.uploadersTitle') }} — <span x-text="uploadersModal.callsign"></span>
+                </h3>
+                <button @click="uploadersModal.open = false" class="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+            </div>
+
+            <ul class="divide-y divide-gray-100 mb-4 max-h-64 overflow-y-auto">
+                <template x-if="uploadersModal.list.length === 0">
+                    <li class="py-3 text-sm text-gray-400 text-center">{{ __('app.admin.noUploaders') }}</li>
+                </template>
+                <template x-for="u in uploadersModal.list" :key="u.id">
+                    <li class="py-2 flex items-center justify-between text-sm">
+                        <span class="font-mono font-bold text-gray-800" x-text="u.callsign"></span>
+                        <button @click="removeUploader(u)"
+                                class="text-red-600 hover:underline text-xs">{{ __('app.admin.remove') }}</button>
+                    </li>
+                </template>
+            </ul>
+
+            <form @submit.prevent="addUploader" class="flex gap-2">
+                <div class="relative flex-1" @click.outside="uploadersModal.suggestions = []">
+                    <input x-model="uploadersModal.newCallsign"
+                           @input="uploadersModal.newCallsign = $event.target.value.toUpperCase()"
+                           @input.debounce.300ms="searchUploaderCallsigns()"
+                           @keydown.escape="uploadersModal.suggestions = []"
+                           @keydown.arrow-down.prevent="$refs.suggestions?.children[0]?.focus()"
+                           type="text" placeholder="{{ __('app.admin.callsign') }}"
+                           autocomplete="off"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                    <ul x-ref="suggestions"
+                        x-show="uploadersModal.suggestions.length > 0"
+                        class="absolute z-20 left-0 right-0 mt-1 bg-white border border-gray-200 rounded shadow-lg max-h-48 overflow-y-auto">
+                        <template x-for="s in uploadersModal.suggestions" :key="s">
+                            <li @click="selectUploader(s)"
+                                @keydown.enter.prevent="selectUploader(s)"
+                                @keydown.arrow-down.prevent="$el.nextElementSibling?.focus()"
+                                @keydown.arrow-up.prevent="$el.previousElementSibling?.focus() ?? $refs.suggestions.previousElementSibling?.focus()"
+                                tabindex="0"
+                                class="px-3 py-2 text-sm font-mono cursor-pointer hover:bg-indigo-50 focus:bg-indigo-50 focus:outline-none"
+                                x-text="s">
+                            </li>
+                        </template>
+                    </ul>
+                </div>
+                <button type="submit" :disabled="uploadersModal.saving"
+                        class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
+                    <span x-text="uploadersModal.saving ? t.adding : t.add"></span>
+                </button>
+            </form>
+            <p x-show="uploadersModal.error" x-text="uploadersModal.error" class="mt-2 text-sm text-red-600"></p>
+        </div>
+    </div>
+
+    {{-- ── Rejected QSOs tab ─────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'rejected'" x-cloak x-init="$watch('activeTab', v => { if (v === 'rejected') loadRejected(); })">
+        <div class="space-y-4">
+
+            {{-- Filters --}}
+            <div class="flex flex-wrap gap-3 items-end">
+                <div>
+                    <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Event</label>
+                    <select x-model="rejectedFilter.event_id" @change="loadRejected()"
+                            class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                        <option value="">All events</option>
+                        @foreach($events as $ev)
+                        <option value="{{ $ev->id }}">{{ $ev->callsign }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Operator</label>
+                    <select x-model="rejectedFilter.user_id" @change="loadRejected()"
+                            class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                        <option value="">All operators</option>
+                        @foreach($users as $u)
+                            @if($u->callsign())
+                            <option value="{{ $u->id }}">{{ $u->callsign() }}</option>
+                            @endif
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Date from</label>
+                    <input type="date" x-model="rejectedFilter.date_from" @change="loadRejected()"
+                           class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Date to</label>
+                    <input type="date" x-model="rejectedFilter.date_to" @change="loadRejected()"
+                           class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                </div>
+            </div>
+
+            {{-- Bulk action bar --}}
+            <div x-show="rejectedSelected.length > 0" x-cloak
+                 class="flex items-center gap-3 bg-indigo-50 border border-indigo-200 rounded-lg px-4 py-2">
+                <span class="text-sm font-semibold text-indigo-700" x-text="rejectedSelected.length + ' selected'"></span>
+                <button @click="rejectedValidate()"
+                        class="px-3 py-1 bg-green-600 text-white text-xs font-bold rounded hover:bg-green-700">
+                    Validate
+                </button>
+                <button @click="openReassignModal()"
+                        class="px-3 py-1 bg-blue-600 text-white text-xs font-bold rounded hover:bg-blue-700">
+                    Reassign
+                </button>
+                <button @click="rejectedDelete()"
+                        class="px-3 py-1 bg-red-600 text-white text-xs font-bold rounded hover:bg-red-700">
+                    Delete
+                </button>
+            </div>
+
+            {{-- Table --}}
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                <div x-show="rejectedLoading" class="p-8 text-center text-gray-400">Loading...</div>
+                <div x-show="!rejectedLoading && rejectedData.data.length === 0" class="p-8 text-center text-gray-400">
+                    No rejected QSOs found.
+                </div>
+                <table x-show="!rejectedLoading && rejectedData.data.length > 0" class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-gray-50 border-b border-gray-200 text-[10px] uppercase tracking-wider font-bold text-gray-500">
+                            <th class="px-3 py-2 w-8">
+                                <input type="checkbox" :checked="rejectedAllChecked" @change="toggleAllRejected()"
+                                       class="rounded border-gray-300 text-indigo-600">
+                            </th>
+                            <th class="px-3 py-2">Call</th>
+                            <th class="px-3 py-2">Band</th>
+                            <th class="px-3 py-2">Mode</th>
+                            <th class="px-3 py-2">Date / Time</th>
+                            <th class="px-3 py-2">Event</th>
+                            <th class="px-3 py-2">Operator</th>
+                            <th class="px-3 py-2">Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <template x-for="rq in rejectedData.data" :key="rq.id">
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-3 py-2">
+                                    <input type="checkbox" :value="rq.id"
+                                           x-model.number="rejectedSelected"
+                                           class="rounded border-gray-300 text-indigo-600">
+                                </td>
+                                <td class="px-3 py-2 font-mono font-bold" x-text="rq.call"></td>
+                                <td class="px-3 py-2 font-mono" x-text="rq.band ? rq.band.toUpperCase() : '-'"></td>
+                                <td class="px-3 py-2" x-text="rq.mode || '-'"></td>
+                                <td class="px-3 py-2 font-mono text-xs" x-text="rq.qso_date ? rq.qso_date.replace('T', ' ').substring(0, 16) : '-'"></td>
+                                <td class="px-3 py-2 font-mono text-xs" x-text="rq.event?.callsign || '-'"></td>
+                                <td class="px-3 py-2 font-mono text-xs" x-text="rq.user?.profile?.callsign || '-'"></td>
+                                <td class="px-3 py-2">
+                                    <span class="px-2 py-0.5 bg-yellow-100 text-yellow-700 text-[10px] font-bold uppercase rounded-full"
+                                          x-text="rq.reason.replace('_', ' ')"></span>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+
+            {{-- Pagination info --}}
+            <div x-show="rejectedData.total > 0" class="text-xs text-gray-400">
+                Showing <span x-text="rejectedData.data.length"></span> of <span x-text="rejectedData.total"></span> rejected QSOs
+            </div>
+        </div>
+    </div>
+
+    {{-- ── Reassign modal ────────────────────────────────────────────────────── --}}
+    <div x-show="rejectedReassignModal.open" x-cloak
+         class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+         @click.self="rejectedReassignModal.open = false">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-sm p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold text-gray-900">Reassign QSOs</h3>
+                <button @click="rejectedReassignModal.open = false" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+            </div>
+
+            <p class="text-sm text-gray-500">
+                Select an operator who was on air at that time with matching band/mode:
+            </p>
+
+            <div x-show="rejectedReassignModal.operators.length === 0" class="text-sm text-gray-400 italic">
+                No eligible operators found for this time/band/mode.
+            </div>
+
+            <div class="space-y-1">
+                <template x-for="op in rejectedReassignModal.operators" :key="op.user_id">
+                    <label class="flex items-center gap-2 px-3 py-2 border rounded-lg cursor-pointer hover:bg-gray-50"
+                           :class="rejectedReassignModal.targetUserId == op.user_id ? 'border-blue-500 bg-blue-50' : 'border-gray-200'">
+                        <input type="radio" name="reassign_target" :value="op.user_id"
+                               x-model="rejectedReassignModal.targetUserId"
+                               class="text-blue-600">
+                        <span class="font-mono font-bold text-sm" x-text="op.callsign"></span>
+                        <span class="text-[10px] text-gray-400" x-text="op.band.toUpperCase() + ' / ' + op.mode"></span>
+                    </label>
+                </template>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-2">
+                <button @click="rejectedReassignModal.open = false"
+                        class="px-4 py-2 rounded text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50">
+                    Cancel
+                </button>
+                <button @click="submitReassign()"
+                        :disabled="!rejectedReassignModal.targetUserId || rejectedReassignModal.saving"
+                        class="bg-blue-600 text-white px-5 py-2 rounded text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">
+                    <span x-text="rejectedReassignModal.saving ? 'Saving...' : 'Reassign'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── Admin upload modal ────────────────────────────────────────────────── --}}
+    <div x-show="uploadModal.open" x-cloak
+         class="fixed inset-0 bg-black/50 flex items-start justify-center z-50 p-4 overflow-y-auto"
+         @click.self="uploadModal.open = false">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-lg my-8 p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold text-gray-900">{{ __('app.admin.uploadOnBehalf') }}</h3>
+                <button @click="uploadModal.open = false" class="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+            </div>
+
+            <div class="space-y-4">
+                {{-- Event selector --}}
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.selectEventLabel') }} <span class="text-red-500">*</span></label>
+                    <select x-model="uploadModal.eventId"
+                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="">{{ __('app.admin.chooseEvent') }}</option>
+                        @foreach($events as $event)
+                        <option value="{{ $event->id }}">{{ $event->callsign }} ({{ $event->name }})</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                {{-- Operator selector --}}
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.selectOperator') }} <span class="text-red-500">*</span></label>
+                    <select x-model="uploadModal.userId"
+                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="">{{ __('app.admin.chooseOperator') }}</option>
+                        @foreach($users as $u)
+                            @if($u->callsign())
+                            <option value="{{ $u->id }}">{{ $u->callsign() }} ({{ $u->name }})</option>
+                            @endif
+                        @endforeach
+                    </select>
+                </div>
+
+                {{-- File picker --}}
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.adifFile') }} <span class="text-red-500">*</span></label>
+                    <input type="file" accept=".adi,.adif" x-ref="adminUploadFile"
+                           class="w-full text-sm text-gray-600 file:mr-2 file:py-1 file:px-3 file:border file:border-gray-300 file:rounded file:text-xs file:bg-white file:text-gray-700 hover:file:bg-gray-50">
+                    <p class="mt-1 text-xs text-gray-400">{{ __('app.admin.maxSize') }}</p>
+                </div>
+
+                {{-- Force operator checkbox --}}
+                <label class="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
+                    <input type="checkbox" x-model="uploadModal.forceOperator" class="rounded border-gray-300 text-indigo-600">
+                    {{ __('app.admin.forceOperator') }}
+                </label>
+
+                {{-- Error message --}}
+                <p x-show="uploadModal.error" x-text="uploadModal.error" class="text-sm text-red-600" x-cloak></p>
+
+                {{-- Success message --}}
+                <template x-if="uploadModal.result">
+                    <div class="bg-green-50 border border-green-200 rounded p-4 text-sm text-green-800">
+                        <p class="font-bold mb-1">✓ {{ __('app.admin.success') }}</p>
+                        <p x-text="`${uploadModal.result.imported} ${t.qsosImported} ${uploadModal.result.operator_callsign}.`"></p>
+                        <p x-show="uploadModal.result.filtered_out > 0" x-text="`${uploadModal.result.filtered_out} ${t.qsosFiltered}`"></p>
+                        <p x-show="uploadModal.result.duplicates > 0" x-text="`${uploadModal.result.duplicates} ${t.duplicatesSkipped}`"></p>
+                    </div>
+                </template>
+
+                {{-- Submit button --}}
+                <div class="pt-4 flex justify-end gap-3">
+                    <button @click="uploadModal.open = false"
+                            class="px-4 py-2 rounded text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50">
+                        Close
+                    </button>
+                    <button @click="submitAdminUpload()" :disabled="uploadModal.saving"
+                            class="bg-indigo-600 text-white px-5 py-2 rounded text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50">
+                        <span x-text="uploadModal.saving ? t.uploading : t.uploadLog"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    {{-- ── Statistics tab ─────────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'stats'" x-cloak>
+        <div class="space-y-6">
+            <div class="flex items-center gap-3 flex-wrap">
+                <h2 class="text-lg font-semibold text-gray-800">{{ __('app.admin.bandModeStats') }}</h2>
+                <div class="flex items-center gap-2">
+                    <label class="text-sm font-medium text-gray-700">{{ __('app.admin.event') }}</label>
+                    <select x-model="statsEventId" @change="loadStats()" class="border border-gray-300 rounded px-3 py-1.5 text-sm">
+                        <option value="">{{ __('app.admin.allEvents') }}</option>
+                        @foreach ($events as $event)
+                        <option value="{{ $event->id }}">{{ $event->callsign }} ({{ $event->slug }})</option>
+                        @endforeach
+                    </select>
+                </div>
+            <p class="text-sm text-gray-500">{{ __('app.admin.totalQsos') }}: <strong x-text="statsTotalQsos"></strong></p>
+            </div>
+
+            <template x-if="statsError">
+                <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded text-sm" x-text="statsError"></div>
+            </template>
+
+            <div class="grid grid-cols-2 gap-6">
+                {{-- Band distribution --}}
+                <div class="bg-white border border-gray-200 rounded-lg p-6">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-4">{{ __('app.admin.bandDistribution') }}</h3>
+                    <div class="space-y-2">
+                        <template x-if="statsLoading">
+                            <div class="text-center text-gray-400 py-8">Loading...</div>
+                        </template>
+                        <template x-if="!statsLoading && stats.bands.length === 0">
+                            <div class="text-center text-gray-400 py-8">No QSOs yet</div>
+                        </template>
+                        <template x-for="entry in stats.bands" :key="entry.label">
+                            <div class="flex items-center justify-between py-2 border-b border-gray-100">
+                                <span class="font-mono text-sm text-gray-700" x-text="entry.label"></span>
+                                <div class="flex items-center gap-3">
+                                    <span class="font-bold text-gray-900" x-text="entry.count"></span>
+                                    <div class="w-32 bg-gray-100 rounded-full h-2">
+                                        <div class="bg-blue-600 h-2 rounded-full" :style="`width: ${(entry.count / statsTotalQsos * 100)}%`"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                {{-- Mode distribution --}}
+                <div class="bg-white border border-gray-200 rounded-lg p-6">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-4">{{ __('app.admin.modeDistribution') }}</h3>
+                    <div class="space-y-2">
+                        <template x-if="statsLoading">
+                            <div class="text-center text-gray-400 py-8">Loading...</div>
+                        </template>
+                        <template x-if="!statsLoading && stats.modes.length === 0">
+                            <div class="text-center text-gray-400 py-8">No QSOs yet</div>
+                        </template>
+                        <template x-for="entry in stats.modes" :key="entry.label">
+                            <div class="flex items-center justify-between py-2 border-b border-gray-100">
+                                <span class="font-bold text-gray-700" x-text="entry.label"></span>
+                                <div class="flex items-center gap-3">
+                                    <span class="font-bold text-gray-900" x-text="entry.count"></span>
+                                    <div class="w-32 bg-gray-100 rounded-full h-2">
+                                        <div class="bg-green-600 h-2 rounded-full" :style="`width: ${(entry.count / statsTotalQsos * 100)}%`"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                {{-- Operator performance --}}
+                <div class="bg-white border border-gray-200 rounded-lg p-6">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-4">{{ __('app.admin.operatorStats') }}</h3>
+                    <div>
+                        <template x-if="statsLoading">
+                            <div class="text-center text-gray-400 py-8">Loading...</div>
+                        </template>
+                        <template x-if="!statsLoading && statsOperators.length === 0">
+                            <div class="text-center text-gray-400 py-8">No data available</div>
+                        </template>
+                        <template x-if="!statsLoading && statsOperators.length > 0">
+                            <div>
+                                <div class="flex items-center py-1 border-b border-gray-200 text-[10px] uppercase tracking-wide text-gray-400">
+                                    <span class="w-24">{{ __('app.admin.callsign') }}</span>
+                                    <span class="w-12 text-right">QSOs</span>
+                                    <span class="w-32 ml-3"></span>
+                                    <span class="w-16 text-right">{{ __('app.admin.onAirHours') }}</span>
+                                    <span class="w-20 text-right">{{ __('app.admin.qsoPerHour') }}</span>
+                                </div>
+                                <template x-for="op in statsOperators" :key="op.callsign">
+                                    <div class="flex items-center py-2 border-b border-gray-100">
+                                        <span class="font-bold text-gray-700 w-24" x-text="op.callsign"></span>
+                                        <span class="font-bold text-gray-900 w-12 text-right" x-text="op.count"></span>
+                                        <div class="w-32 bg-gray-100 rounded-full h-2 ml-3">
+                                            <div class="bg-purple-600 h-2 rounded-full" :style="`width: ${(op.count / statsTotalQsos * 100)}%`"></div>
+                                        </div>
+                                        <span class="text-xs text-gray-500 w-16 text-right" x-text="op.session_hours > 0 ? op.session_hours + 'h' : '—'"></span>
+                                        <span class="text-xs font-semibold w-20 text-right"
+                                              :class="op.qso_per_hour ? 'text-indigo-600' : 'text-gray-400'"
+                                              x-text="op.qso_per_hour ? op.qso_per_hour : '—'"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                {{-- Hourly distribution (UTC) — vertical bar chart --}}
+                <div class="bg-white border border-gray-200 rounded-lg p-6">
+                    <h3 class="text-sm font-semibold text-gray-700 mb-4">{{ __('app.admin.hourlyDistribution') }}</h3>
+                    <template x-if="statsLoading">
+                        <div class="text-center text-gray-400 py-8">Loading...</div>
+                    </template>
+                    <template x-if="!statsLoading && statsActivity.length === 0">
+                        <div class="text-center text-gray-400 py-8">No activity yet</div>
+                    </template>
+                    <template x-if="!statsLoading && statsActivity.length > 0">
+                        <div>
+                            <div class="flex items-end gap-px" style="height: 140px;">
+                                <template x-for="slot in statsActivity" :key="slot.hour">
+                                    <div class="flex-1 flex flex-col items-center justify-end h-full group relative">
+                                        <div class="absolute -top-5 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-xs px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none"
+                                             x-text="slot.hour + ' UTC — ' + slot.count + ' QSOs'"></div>
+                                        <div class="w-full bg-orange-500 rounded-t transition-all hover:bg-orange-600"
+                                             :style="`height: ${(slot.count / Math.max(...statsActivity.map(s => s.count), 1) * 100)}%`"></div>
+                                    </div>
+                                </template>
+                            </div>
+                            <div class="flex gap-px mt-1">
+                                <template x-for="slot in statsActivity" :key="'lbl-'+slot.hour">
+                                    <div class="flex-1 text-center">
+                                        <span class="text-[9px] font-mono text-gray-400" x-text="slot.hour.replace(':00','')"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between">
+                <p class="text-sm text-gray-500">{{ __('app.admin.totalQsos') }}: <strong x-text="statsTotalQsos"></strong></p>
+                <button @click="loadStats()" :disabled="statsLoading"
+                        class="px-4 py-2 border border-gray-300 rounded text-sm font-medium hover:bg-gray-50 disabled:opacity-50">
+                    <span x-show="!statsLoading">{{ __('app.admin.refresh') }}</span>
+                    <span x-show="statsLoading" class="animate-spin inline-block w-4 h-4 border-2 border-gray-500 border-t-transparent rounded-full"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+@endsection
+
+@push('scripts')
+@php
+    $now = now();
+    $sessionsEventOptions = $events->map(function($ev) use ($now) {
+        $status = $ev->start_date->lte($now) && !$ev->end_date->lt($now) ? 'running' : ($ev->end_date->lt($now) ? 'ended' : 'planned');
+        return ['id' => $ev->id, 'callsign' => $ev->callsign, 'name' => $ev->name, 'status' => $status];
+    })->filter(fn($ev) => $ev['status'] !== 'planned')->values();
+    $sessionsDefaultIds = $events->filter(function($ev) use ($now) {
+        return $ev->start_date->lte($now) && !$ev->end_date->lt($now);
+    })->pluck('id')->values();
+@endphp
+<script>
+function adminPanel() {
+    const t = @json(__('app.admin'));
+    return {
+        t,
+        activeTab: 'events',
+        tabs: [
+            { id: 'events', label: t.tabEvents },
+            { id: 'users',  label: t.tabUsers },
+            { id: 'awards', label: t.tabAwards },
+            { id: 'logs',   label: t.tabLogs },
+            { id: 'lotw',    label: t.tabLotw },
+            { id: 'qrz',     label: t.tabQrz },
+            { id: 'sessions', label: t.tabSessions },
+            { id: 'rejected', label: t.tabRejected },
+            { id: 'stats',    label: t.tabStats },
+            { id: 'backup',   label: t.tabBackup },
+        ],
+
+        // ── New event form
+        newEvent: { slug: '', callsign: '', name: '', start_date: '', end_date: '' },
+        newEventSlugTouched: false,
+        eventSaving: false,
+        eventError: '',
+
+        // ── New user form
+        newUser: { callsign: '', password: '', role: 'operator', email: '' },
+        newUserSaving: false,
+        newUserError: '',
+
+        // ── Awards
+        awardsEventId: '',
+        awards: [],
+
+        // ── Logs
+        logsEventId: '',
+        logsPage: 1,
+        logs: {},
+
+        // ── LoTW
+        lotwEventId: '',
+        lotwEvCache: null,
+        lotwForm: {},
+        lotwSaving: false,
+        lotwSaveMsg: '',
+        lotwCertUploading: false,
+        lotwCertError: '',
+        lotwSubmitting: false,
+        lotwResult: '',
+        lotwResultOk: false,
+        lotwResultNeutral: false,
+
+        // ── QRZ
+        qrzEventId: '',
+        qrzForm: {},
+        qrzSaving: false,
+        qrzSaveMsg: '',
+        qrzSubmitting: false,
+        qrzResult: '',
+        qrzResultOk: false,
+
+        // ── Sessions
+        _sessionsEventOptions: @json($sessionsEventOptions),
+        sessionsEventIds: @json($sessionsDefaultIds),
+        sessionsData: [],
+        sessionsGanttDays: [],
+        sessionsGanttDayIdx: 0,
+        sessionsGanttBands: [],
+        sessionsGanttNowPct: 0,
+        _sessionsGanttIv: null,
+        _sessionsGanttBarsCache: {},
+
+        // ── Rejected QSOs
+        rejectedFilter: { event_id: '', user_id: '', date_from: '', date_to: '' },
+         rejectedData: { data: [], total: 0 },
+         rejectedSelected: [],
+         rejectedLoading: false,
+         rejectedReassignModal: { open: false, operators: [], targetUserId: '', saving: false },
+
+        // ── Statistics
+        statsEventId: '',
+        statsLoading: false,
+        statsError: '',
+        stats: { bands: [], modes: [], totalQsos: 0 },
+        statsOperators: [],
+        statsActivity: [],
+
+        // ── Backup
+        backupCreating: false,
+        backupUploading: false,
+        backupLast: null,
+        backups: [],
+        usersBackupCreating: false,
+        usersBackupLast: null,
+        eventBackupCreating: false,
+        eventBackupLast: null,
+        eventBackupId: '',
+        eventsForBackup: [],
+
+        // ── Admin upload modal
+        uploadModal: {
+            open: false,
+            eventId: '',
+            userId: '',
+            forceOperator: false,
+            saving: false,
+            error: '',
+            result: null,
+        },
+
+        // ── Uploaders modal
+        uploadersModal: {
+            open: false, eventId: null, callsign: '', list: [],
+            newCallsign: '', saving: false, error: '', suggestions: [],
+        },
+
+        // ── Diploma template modal
+        diplomaModal: {
+            open: false, eventId: null, callsign: '', hasTemplate: false,
+            saving: false, error: '',
+            fields: [],        // PDF AcroForm field names
+            mapping: [],       // [{pdf_field, system_value, format?, content?}]
+            fieldsLoading: false, fieldsError: '',
+            mappingSaving: false,
+            fonts: [],         // custom uploaded fonts [{slug, label}]
+            fontUploading: false, fontError: '',
+        },
+
+        // ── Diploma criteria modal
+        conditionsModal: {
+            open: false, eventId: null, callsign: '',
+            saving: false, error: '',
+            minQsos: 0, maxPerBandMode: 0,
+            modes: [],   // [{ mode, min }]
+            bands: [],   // [{ band, mode, min }]
+        },
+
+        // ── Band/Mode restriction modal
+        bandModeModal: {
+            open: false, eventId: null, callsign: '',
+            bands: ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm'],
+            modes: ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM'],
+            matrix: {},
+            saving: false, error: '',
+        },
+
+        _sessionsInitLoaded: false,
+
+        init() {
+            this.loadLogs();
+            this.$watch('newEvent.callsign', value => {
+                if (this.newEventSlugTouched) return;
+                this.newEvent.slug = value.toLowerCase()
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-+|-+$/g, '');
+            });
+            // Auto-load sessions when tab is first opened
+            this.$watch('activeTab', (tab) => {
+                if (tab === 'sessions' && !this._sessionsInitLoaded) {
+                    this._sessionsInitLoaded = true;
+                    if (this.sessionsEventIds.length > 0) this.sessionsLoad();
+                }
+                if (tab === 'stats') {
+                    this.loadStats();
+                }
+                if (tab === 'backup') {
+                    this.loadBackups();
+                    this.loadEventsForBackup();
+                }
+            });
+        },
+
+        // ── Backup
+        formatBytes(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            if (bytes < 1024 * 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+            return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+        },
+        async loadBackups() {
+            try {
+                const data = await this.apiFetch('{{ route('admin.backup.list') }}');
+                this.backups = data.backups || [];
+            } catch (e) {
+                console.error('Failed to load backups:', e);
+            }
+        },
+        async createBackup() {
+            this.backupCreating = true;
+            this.backupLast = null;
+            try {
+                const data = await this.apiFetch('{{ route('admin.backup.create') }}', { method: 'POST' });
+                if (data.success) {
+                    this.backupLast = data.filename;
+                    await this.loadBackups();
+                } else {
+                    alert('Error: ' + (data.message || 'Backup failed'));
+                }
+            } catch (e) {
+                alert('Error creating backup: ' + e.message);
+                console.error('Backup creation error:', e);
+            } finally {
+                this.backupCreating = false;
+            }
+        },
+        async deleteBackup(filename) {
+            if (!confirm(@json(__('app.admin.confirmDeleteBackup')).replace(':file', filename))) return;
+            try {
+                await this.apiFetch('{{ url('admin/backup/delete') }}/' + encodeURIComponent(filename), { method: 'POST' });
+                await this.loadBackups();
+            } catch (e) {
+                alert('Error deleting backup: ' + e.message);
+            }
+        },
+        async restoreBackup(filename, scope) {
+            scope = scope || 'full';
+            // Scope-specific confirmation text
+            let confirmMsg;
+            if (scope === 'users') {
+                confirmMsg = @json(__('app.admin.confirmRestoreUsers')).replace(':file', filename);
+            } else if (scope === 'event') {
+                confirmMsg = @json(__('app.admin.confirmRestoreEvent')).replace(':file', filename);
+            } else {
+                confirmMsg = @json(__('app.admin.confirmRestoreBackup')).replace(':file', filename);
+            }
+            if (!confirm(confirmMsg)) return;
+
+            await this._doRestore(filename, false);
+        },
+        async _doRestore(filename, force) {
+            try {
+                const url = '{{ url('admin/backup/restore') }}/' + encodeURIComponent(filename)
+                          + (force ? '?force=1' : '');
+                const data = await this.apiFetch(url, { method: 'POST' });
+                let msg = data.message || 'Backup restored';
+                if (data.summary) msg += '\n\n' + JSON.stringify(data.summary, null, 2);
+                alert(msg);
+                location.reload();
+            } catch (e) {
+                // Event backup conflict: offer to retry with force=1
+                if (!force && /already exists/i.test(e.message)) {
+                    if (confirm(@json(__('app.admin.confirmEventOverwrite')) + '\n\n' + e.message)) {
+                        await this._doRestore(filename, true);
+                        return;
+                    }
+                }
+                alert('Error restoring backup: ' + e.message);
+            }
+        },
+
+        async loadEventsForBackup() {
+            try {
+                const data = await this.apiFetch('{{ route('admin.backup.events.list') }}');
+                this.eventsForBackup = data.events || [];
+            } catch (e) {
+                console.error('Failed to load events:', e);
+            }
+        },
+        async createUsersBackup() {
+            this.usersBackupCreating = true;
+            this.usersBackupLast = null;
+            try {
+                const data = await this.apiFetch('{{ route('admin.backup.users.create') }}', { method: 'POST' });
+                if (data.success) {
+                    this.usersBackupLast = data.filename;
+                    await this.loadBackups();
+                } else {
+                    alert('Error: ' + (data.message || 'Users backup failed'));
+                }
+            } catch (e) {
+                alert('Error creating users backup: ' + e.message);
+            } finally {
+                this.usersBackupCreating = false;
+            }
+        },
+        async createEventBackup() {
+            if (!this.eventBackupId) return;
+            this.eventBackupCreating = true;
+            this.eventBackupLast = null;
+            try {
+                const data = await this.apiFetch('{{ route('admin.backup.events.create') }}', {
+                    method: 'POST',
+                    body: JSON.stringify({ event_id: Number(this.eventBackupId) }),
+                });
+                if (data.success) {
+                    this.eventBackupLast = data.filename;
+                    await this.loadBackups();
+                } else {
+                    alert('Error: ' + (data.message || 'Event backup failed'));
+                }
+            } catch (e) {
+                alert('Error creating event backup: ' + e.message);
+            } finally {
+                this.eventBackupCreating = false;
+            }
+        },
+        async uploadAndRestore() {
+            const input = this.$refs.uploadBackupFile;
+            if (!input || !input.files || input.files.length === 0) {
+                alert(@json(__('app.admin.selectBackupFile')));
+                return;
+            }
+            const file = input.files[0];
+            if (!confirm(@json(__('app.admin.confirmUploadRestore')).replace(':file', file.name))) return;
+
+            this.backupUploading = true;
+            try {
+                const formData = new FormData();
+                formData.append('backup', file);
+
+                const res = await fetch('{{ route('admin.backup.upload-restore') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
+                    },
+                    body: formData,
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    throw new Error(data.message || ('HTTP ' + res.status));
+                }
+                alert(data.message || 'Backup restored');
+                input.value = '';
+                location.reload();
+            } catch (e) {
+                alert('Error restoring backup: ' + e.message);
+            } finally {
+                this.backupUploading = false;
+            }
+        },
+
+        // ─── helpers ────────────────────────────────────────────────────────────
+
+        async apiFetch(url, options = {}) {
+            const headers = {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
+                ...(options.headers ?? {}),
+            };
+            const res = await fetch(url, { ...options, headers });
+            if (!res.ok) {
+                const body = await res.json().catch(() => ({}));
+                throw new Error(body.message ?? `HTTP ${res.status}`);
+            }
+            return res.json();
+        },
+
+        // ─── Events ─────────────────────────────────────────────────────────────
+
+        async createEvent() {
+            this.eventError = '';
+            this.eventSaving = true;
+            try {
+                await this.apiFetch('{{ route('admin.events.store') }}', {
+                    method: 'POST',
+                    body: JSON.stringify(this.newEvent),
+                });
+                this.newEventSlugTouched = false;
+                window.location.reload();
+            } catch (e) {
+                this.eventError = e.message;
+            } finally {
+                this.eventSaving = false;
+            }
+        },
+
+        // ─── Users ──────────────────────────────────────────────────────────────
+
+        async createUser() {
+            this.newUserError = '';
+            this.newUserSaving = true;
+            try {
+                await this.apiFetch('{{ route('admin.users.store') }}', {
+                    method: 'POST',
+                    body: JSON.stringify(this.newUser),
+                });
+                window.location.reload();
+            } catch (e) {
+                this.newUserError = e.message;
+            } finally {
+                this.newUserSaving = false;
+            }
+        },
+
+        async patchUser(id, data) {
+            try {
+                await this.apiFetch(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) });
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        async sendReset(id, callsign) {
+            if (!confirm(t.confirmSendReset.replace(':callsign', callsign))) return;
+            try {
+                const data = await this.apiFetch(`/admin/users/${id}/send-reset`, { method: 'POST' });
+                if (data.reset_url) {
+                    prompt(t.resetUrlPrompt.replace(':callsign', callsign), data.reset_url);
+                } else {
+                    alert(t.resetEmailSent);
+                }
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        async deleteUser(id, callsign) {
+            if (!confirm(t.confirmDeleteUser.replace(':callsign', callsign))) return;
+            try {
+                await this.apiFetch(`/admin/users/${id}`, { method: 'DELETE' });
+                window.location.reload();
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        // ─── Awards ─────────────────────────────────────────────────────────────
+
+        async loadAwards() {
+            if (!this.awardsEventId) { this.awards = []; return; }
+            try {
+                this.awards = await this.apiFetch(`/admin/events/${this.awardsEventId}/awards`);
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        async deleteAward(award) {
+            if (!confirm(t.confirmDeleteAward.replace(':no', award.award_no).replace(':callsign', award.callsign))) return;
+            try {
+                await this.apiFetch(`/admin/awards/${award.id}`, { method: 'DELETE' });
+                this.awards = this.awards.filter(a => a.id !== award.id);
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        async deletePdf(award) {
+            if (!confirm(t.confirmClearPdf.replace(':no', award.award_no))) return;
+            try {
+                await this.apiFetch(`/admin/awards/${award.id}/pdf`, { method: 'DELETE' });
+                award.pdf_path = null;
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        // ─── Logs ────────────────────────────────────────────────────────────────
+
+        async loadLogs() {
+            const params = new URLSearchParams({ page: this.logsPage });
+            if (this.logsEventId) params.set('event_id', this.logsEventId);
+            try {
+                this.logs = await this.apiFetch(`/admin/logs?${params}`);
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        async deleteLog(log) {
+            if (!confirm(t.confirmDeleteLog.replace(':file', log.filename))) return;
+            try {
+                await this.apiFetch(`/admin/logs/${log.id}`, { method: 'DELETE' });
+                this.logs.data = this.logs.data.filter(l => l.id !== log.id);
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        // ─── Diploma template modal ─────────────────────────────────────────────
+
+        openDiploma(eventId, callsign, hasTemplate, typography = {}) {
+            this.diplomaModal = {
+                open: true, eventId, callsign, hasTemplate,
+                saving: false, error: '',
+                fields: [], mapping: [],
+                fieldsLoading: false, fieldsError: '', mappingSaving: false,
+                fonts: [], fontUploading: false, fontError: '',
+                // Event-level typography
+                font:    typography.font    ?? '',
+                spacing: typography.spacing ?? '',
+                color:   typography.color   ?? '',
+                offsetX: typography.offsetX ?? '',
+                offsetY: typography.offsetY ?? '',
+            };
+            this.loadFonts();
+            if (hasTemplate) this.loadDiplomaFields();
+        },
+
+        async loadFonts() {
+            try {
+                const data = await this.apiFetch('/admin/fonts');
+                const saved = this.diplomaModal.font;
+                this.diplomaModal.fonts = data.fonts ?? [];
+                // Re-apply the saved font after options are added to the DOM
+                // so the browser's select element picks up the correct option.
+                if (saved) {
+                    this.diplomaModal.font = '';
+                    this.$nextTick(() => { this.diplomaModal.font = saved; });
+                }
+            } catch (_) {}
+        },
+
+        async uploadFont() {
+            const file = this.$refs.fontFile?.files?.[0];
+            if (!file) return;
+            this.diplomaModal.fontUploading = true;
+            this.diplomaModal.fontError = '';
+            const fd = new FormData();
+            fd.append('font', file);
+            fd.append('_token', document.querySelector('meta[name="csrf-token"]').content);
+            try {
+                const res = await fetch('/admin/fonts', { method: 'POST', body: fd });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error ?? 'Upload failed');
+                this.diplomaModal.fonts.push(data);
+                this.$refs.fontFile.value = '';
+            } catch (e) {
+                this.diplomaModal.fontError = e.message;
+            } finally {
+                this.diplomaModal.fontUploading = false;
+            }
+        },
+
+        async deleteFont(slug) {
+            if (!confirm(t.confirmRemoveFont.replace(':slug', slug))) return;
+            try {
+                await this.apiFetch(`/admin/fonts/${slug}`, { method: 'DELETE' });
+                this.diplomaModal.fonts = this.diplomaModal.fonts.filter(f => f.slug !== slug);
+            } catch (e) {
+                this.diplomaModal.fontError = e.message;
+            }
+        },
+
+        async loadDiplomaFields() {
+            this.diplomaModal.fieldsLoading = true;
+            this.diplomaModal.fieldsError   = '';
+            try {
+                const data = await this.apiFetch(`/admin/events/${this.diplomaModal.eventId}/diploma-fields`);
+                this.diplomaModal.fields  = (data.fields ?? []).map(f => typeof f === 'string' ? {name: f, x: 0, y: 0, w: 0, h: 0} : f);
+                const existing = Array.isArray(data.mapping) && data.mapping.length && data.mapping[0].pdf_field
+                    ? data.mapping
+                    : [];
+
+                if (this.diplomaModal.fields.length > 0) {
+                    // Merge fresh field positions with saved mapping values
+                    this.diplomaModal.mapping = this.diplomaModal.fields.map(fieldInfo => {
+                        const name  = fieldInfo.name;
+                        const found = existing.find(m => m.pdf_field === name);
+                        const base  = { pdf_field: name, system_value: '', format: 'd.m.Y', content: '', font: '', size: '', align: 'L', spacing: '', color: '',
+                                        x: fieldInfo.x, y: fieldInfo.y, w: fieldInfo.w, h: fieldInfo.h };
+                        if (found) return { ...base, ...found, x: fieldInfo.x, y: fieldInfo.y, w: fieldInfo.w, h: fieldInfo.h };
+                        return base;
+                    });
+                } else if (existing.length > 0) {
+                    // Field extraction failed (pdftk unavailable etc.) — show saved mapping so values can still be edited
+                    this.diplomaModal.mapping = existing.map(entry => ({
+                        pdf_field: entry.pdf_field ?? '',
+                        system_value: entry.system_value ?? '',
+                        format: entry.format ?? 'd.m.Y',
+                        content: entry.content ?? '',
+                        font: entry.font ?? '',
+                        size: entry.size ?? '',
+                        align: entry.align ?? 'L',
+                        spacing: entry.spacing ?? '',
+                        color: entry.color ?? '',
+                        x: entry.x ?? 0, y: entry.y ?? 0,
+                        w: entry.w ?? 0, h: entry.h ?? 0,
+                    }));
+                    // Populate fields list from the mapping so the table renders
+                    this.diplomaModal.fields = this.diplomaModal.mapping.map(m => ({
+                        name: m.pdf_field, x: m.x, y: m.y, w: m.w, h: m.h,
+                    }));
+                }
+            } catch (e) {
+                this.diplomaModal.fieldsError = e.message;
+            } finally {
+                this.diplomaModal.fieldsLoading = false;
+            }
+        },
+
+        async uploadTemplate() {
+            const file = this.$refs.templateFile?.files?.[0];
+            if (!file) { this.diplomaModal.error = 'Please select a PDF file.'; return; }
+            this.diplomaModal.error = '';
+            this.diplomaModal.saving = true;
+            try {
+                const form = new FormData();
+                form.append('template', file);
+                form.append('_token', document.querySelector('meta[name=csrf-token]')?.content ?? '');
+                const res = await fetch(`/admin/events/${this.diplomaModal.eventId}/diploma-template`, {
+                    method: 'POST',
+                    body: form,
+                });
+                if (!res.ok) throw new Error((await res.json()).message ?? 'Upload failed');
+                this.diplomaModal.hasTemplate = true;
+                this.diplomaModal.error = '';
+                await this.loadDiplomaFields();
+            } catch (e) {
+                this.diplomaModal.error = e.message;
+            } finally {
+                this.diplomaModal.saving = false;
+            }
+        },
+
+        async deleteTemplate() {
+            if (!confirm(t.removeTemplate + '?')) return;
+            try {
+                await this.apiFetch(`/admin/events/${this.diplomaModal.eventId}/diploma-template`, { method: 'DELETE' });
+                this.diplomaModal.hasTemplate = false;
+                this.diplomaModal.fields      = [];
+                this.diplomaModal.mapping     = [];
+            } catch (e) {
+                this.diplomaModal.error = e.message;
+            }
+        },
+
+        async saveDiplomaMapping() {
+            this.diplomaModal.mappingSaving = true;
+            this.diplomaModal.fieldsError   = '';
+            try {
+                const mapping = this.diplomaModal.mapping
+                    .filter(r => r.system_value !== '')
+                    .map(r => {
+                        const entry = { pdf_field: r.pdf_field, system_value: r.system_value };
+                        if (r.system_value === 'date') entry.format  = r.format  || 'd.m.Y';
+                        if (r.system_value === 'text') entry.content = r.content || '';
+                        if (r.align && r.align !== 'L') entry.align = r.align;
+                        if (r.size !== '' && r.size != null) entry.size = parseFloat(r.size);
+                        if (r.x != null) entry.x = r.x;
+                        if (r.y != null) entry.y = r.y;
+                        if (r.w != null) entry.w = r.w;
+                        if (r.h != null) entry.h = r.h;
+                        return entry;
+                    });
+                const typo = {};
+                if (this.diplomaModal.font)    typo.diploma_font         = this.diplomaModal.font;
+                if (this.diplomaModal.spacing != null && this.diplomaModal.spacing !== '')
+                                               typo.diploma_font_spacing = parseFloat(this.diplomaModal.spacing);
+                if (this.diplomaModal.color)   typo.diploma_font_color   = this.diplomaModal.color;
+                typo.diploma_offset_x = this.diplomaModal.offsetX !== '' ? parseFloat(this.diplomaModal.offsetX) : 0;
+                typo.diploma_offset_y = this.diplomaModal.offsetY !== '' ? parseFloat(this.diplomaModal.offsetY) : 0;
+
+                await this.apiFetch(`/admin/events/${this.diplomaModal.eventId}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ diploma_pdf_mapping: mapping, ...typo }),
+                });
+                this.diplomaModal.fieldsError = '';
+            } catch (e) {
+                this.diplomaModal.fieldsError = e.message;
+            } finally {
+                this.diplomaModal.mappingSaving = false;
+            }
+        },
+
+        // ─── Band/Mode restriction modal ────────────────────────────────────────
+
+        // ─── Diploma criteria modal ─────────────────────────────────────────────
+
+        openConditions(eventId, callsign, conditions) {
+            const modes = [];
+            if (conditions.modes) {
+                for (const [mode, min] of Object.entries(conditions.modes)) {
+                    modes.push({ mode, min });
+                }
+            }
+            const bands = [];
+            if (conditions.bands) {
+                for (const [band, modeMap] of Object.entries(conditions.bands)) {
+                    for (const [mode, min] of Object.entries(modeMap)) {
+                        bands.push({ band, mode, min });
+                    }
+                }
+            }
+            this.conditionsModal = {
+                open: true, eventId, callsign,
+                saving: false, error: '',
+                minQsos: conditions.minQsos ?? 0,
+                maxPerBandMode: conditions.countingRules?.maxPerBandMode ?? 0,
+                modes, bands,
+            };
+        },
+
+        async saveConditions() {
+            this.conditionsModal.saving = true;
+            this.conditionsModal.error = '';
+            try {
+                const c = this.conditionsModal;
+                const result = {};
+                if (c.minQsos > 0) result.minQsos = c.minQsos;
+                if (c.modes.length) {
+                    result.modes = {};
+                    for (const r of c.modes) result.modes[r.mode] = r.min;
+                }
+                if (c.bands.length) {
+                    result.bands = {};
+                    for (const r of c.bands) {
+                        if (!result.bands[r.band]) result.bands[r.band] = {};
+                        result.bands[r.band][r.mode] = r.min;
+                    }
+                }
+                if (c.maxPerBandMode > 0) result.countingRules = { maxPerBandMode: c.maxPerBandMode };
+
+                await this.apiFetch(`/admin/events/${c.eventId}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ diploma_conditions: Object.keys(result).length ? result : null }),
+                });
+                window.location.reload();
+            } catch (e) {
+                this.conditionsModal.error = e.message;
+            } finally {
+                this.conditionsModal.saving = false;
+            }
+        },
+
+        openBandMode(eventId, callsign, current) {
+            const bands = this.bandModeModal.bands;
+            const modes = this.bandModeModal.modes;
+            const matrix = {};
+            bands.forEach(b => {
+                matrix[b] = {};
+                modes.forEach(m => {
+                    matrix[b][m] = !!(current && current[b] && current[b].includes(m));
+                });
+            });
+            this.bandModeModal = { ...this.bandModeModal, open: true, eventId, callsign, matrix, saving: false, error: '' };
+        },
+
+        async saveBandMode() {
+            const bands = this.bandModeModal.bands;
+            const modes = this.bandModeModal.modes;
+            const result = {};
+            bands.forEach(b => {
+                const allowed = modes.filter(m => this.bandModeModal.matrix[b][m]);
+                if (allowed.length) result[b] = allowed;
+            });
+            this.bandModeModal.saving = true;
+            this.bandModeModal.error = '';
+            try {
+                await this.apiFetch(`/admin/events/${this.bandModeModal.eventId}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ allowed_bands_modes: Object.keys(result).length ? result : null }),
+                });
+                window.location.reload();
+            } catch (e) {
+                this.bandModeModal.error = e.message;
+            } finally {
+                this.bandModeModal.saving = false;
+            }
+        },
+
+        // ─── Uploaders modal ────────────────────────────────────────────────────
+
+        async openUploaders(eventId, callsign) {
+            this.uploadersModal = {
+                open: true, eventId, callsign, list: [],
+                newCallsign: '', saving: false, error: '', suggestions: [],
+            };
+            try {
+                this.uploadersModal.list = await this.apiFetch(`/admin/events/${eventId}/uploaders`);
+            } catch (e) {
+                this.uploadersModal.error = e.message;
+            }
+        },
+
+        async addUploader() {
+            this.uploadersModal.error = '';
+            this.uploadersModal.saving = true;
+            try {
+                const added = await this.apiFetch(
+                    `/admin/events/${this.uploadersModal.eventId}/uploaders`,
+                    { method: 'POST', body: JSON.stringify({ callsign: this.uploadersModal.newCallsign }) }
+                );
+                this.uploadersModal.list.push(added);
+                this.uploadersModal.newCallsign = '';
+                this.uploadersModal.suggestions = [];
+            } catch (e) {
+                this.uploadersModal.error = e.message;
+            } finally {
+                this.uploadersModal.saving = false;
+            }
+        },
+
+        async searchUploaderCallsigns() {
+            const q = this.uploadersModal.newCallsign.trim();
+            if (q.length < 1) { this.uploadersModal.suggestions = []; return; }
+            try {
+                const all = await this.apiFetch(`/admin/users/search?q=${encodeURIComponent(q)}`);
+                const existing = this.uploadersModal.list.map(u => u.callsign);
+                this.uploadersModal.suggestions = all.filter(s => !existing.includes(s));
+            } catch {
+                this.uploadersModal.suggestions = [];
+            }
+        },
+
+        selectUploader(callsign) {
+            this.uploadersModal.newCallsign = callsign;
+            this.uploadersModal.suggestions = [];
+            this.addUploader();
+        },
+
+        async removeUploader(u) {
+            if (!confirm(`${t.remove} ${u.callsign}?`)) return;
+            try {
+                await this.apiFetch(`/admin/uploaders/${u.id}`, { method: 'DELETE' });
+                this.uploadersModal.list = this.uploadersModal.list.filter(x => x.id !== u.id);
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        // ─── Inline event row (called via eventRow() below) ──────────────────────
+
+        confirmDelete(id, callsign) {
+            if (!confirm(t.confirmDeleteEvent.replace(':callsign', callsign))) return;
+            this.apiFetch(`/admin/events/${id}`, { method: 'DELETE' })
+                .then(() => window.location.reload())
+                .catch(e => alert(e.message));
+        },
+
+        // ─── LoTW ────────────────────────────────────────────────────────────────
+
+        lotwLoadEvent() {
+            if (!this.lotwEvCache) {
+                this.lotwEvCache = @json($events->keyBy('id'));
+            }
+            this.lotwForm = this.lotwEvCache[this.lotwEventId] ? { ...this.lotwEvCache[this.lotwEventId] } : {};
+            this.lotwResult = '';
+            this.lotwResultOk = false;
+            this.lotwResultNeutral = false;
+            this.lotwSaveMsg = '';
+            this.lotwCertError = '';
+        },
+
+        async lotwSaveConfig() {
+            this.lotwSaving = true;
+            this.lotwSaveMsg = '';
+            try {
+                await this.apiFetch(`/admin/events/${this.lotwEventId}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({
+                        lotw_callsign:      this.lotwForm.lotw_callsign,
+                        lotw_username:      this.lotwForm.lotw_username,
+                        lotw_password:      this.lotwForm.lotw_password,
+                        lotw_cert_password: this.lotwForm.lotw_cert_password,
+                    }),
+                });
+                this.lotwSaveMsg = 'Saved.';
+            } catch (e) {
+                alert(e.message);
+            } finally {
+                this.lotwSaving = false;
+            }
+        },
+
+        async lotwUploadCert() {
+            const file = this.$refs.lotwCertFile?.files?.[0];
+            if (!file) { this.lotwCertError = 'Please select a .p12 file.'; return; }
+            this.lotwCertError = '';
+            this.lotwCertUploading = true;
+            try {
+                const form = new FormData();
+                form.append('cert', file);
+                form.append('_token', document.querySelector('meta[name=csrf-token]')?.content ?? '');
+                const res = await fetch(`/admin/events/${this.lotwEventId}/lotw-cert`, { method: 'POST', body: form });
+                if (!res.ok) throw new Error((await res.json()).message ?? 'Upload failed');
+                const data = await res.json();
+                this.lotwForm.lotw_cert_path = data.cert_path;
+                if (this.lotwEvCache?.[this.lotwEventId]) {
+                    this.lotwEvCache[this.lotwEventId].lotw_cert_path = data.cert_path;
+                }
+            } catch (e) {
+                this.lotwCertError = e.message;
+            } finally {
+                this.lotwCertUploading = false;
+            }
+        },
+
+        async lotwDeleteCert() {
+            if (!confirm('{{ __('app.admin.deleteCertConfirm') }}')) return;
+            try {
+                await this.apiFetch(`/admin/events/${this.lotwEventId}/lotw-cert`, { method: 'DELETE', body: '{}' });
+                this.lotwForm.lotw_cert_path = null;
+                if (this.lotwEvCache?.[this.lotwEventId]) {
+                    this.lotwEvCache[this.lotwEventId].lotw_cert_path = null;
+                }
+            } catch (e) {
+                this.lotwCertError = e.message;
+            }
+        },
+
+        async lotwSubmit() {
+            this.lotwSubmitting = true;
+            this.lotwResult = '';
+            this.lotwResultOk = false;
+            this.lotwResultNeutral = false;
+            try {
+                const data = await this.apiFetch(`/admin/events/${this.lotwEventId}/lotw-submit`, { method: 'POST', body: '{}' });
+                if (data.nothing_to_sync) {
+                    this.lotwResult = t.lotwAllSynced;
+                    this.lotwResultNeutral = true;
+                } else {
+                    this.lotwResult = `✓ ${data.submitted} QSO(s) submitted. Synced at ${new Date(data.synced_at).toLocaleString()}`;
+                    this.lotwResultOk = true;
+                    this.lotwForm.lotw_last_sync_at = data.synced_at;
+                }
+            } catch (e) {
+                this.lotwResult = e.message;
+                this.lotwResultOk = false;
+            } finally {
+                this.lotwSubmitting = false;
+            }
+        },
+
+        // ─── QRZ ─────────────────────────────────────────────────────────────────
+
+        qrzLoadEvent() {
+            const ev = @json($events->keyBy('id'));
+            this.qrzForm = ev[this.qrzEventId] ? { ...ev[this.qrzEventId] } : {};
+            this.qrzResult = '';
+            this.qrzSaveMsg = '';
+        },
+
+        async qrzSaveConfig() {
+            this.qrzSaving = true;
+            this.qrzSaveMsg = '';
+            try {
+                await this.apiFetch(`/admin/events/${this.qrzEventId}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ qrz_api_key: this.qrzForm.qrz_api_key }),
+                });
+                this.qrzSaveMsg = 'Saved.';
+            } catch (e) {
+                alert(e.message);
+            } finally {
+                this.qrzSaving = false;
+            }
+        },
+
+        async qrzSubmit() {
+            this.qrzSubmitting = true;
+            this.qrzResult = '';
+            try {
+                const data = await this.apiFetch(`/admin/events/${this.qrzEventId}/qrz-submit`, { method: 'POST', body: '{}' });
+                this.qrzResult = `✓ ${data.submitted} QSO(s) submitted. Synced at ${new Date(data.synced_at).toLocaleString()}`;
+                this.qrzResultOk = true;
+                this.qrzForm.qrz_last_sync_at = data.synced_at;
+            } catch (e) {
+                this.qrzResult = e.message;
+                this.qrzResultOk = false;
+            } finally {
+                this.qrzSubmitting = false;
+            }
+        },
+
+        // ─── Sessions ────────────────────────────────────────────────────────────
+
+        sessionsToggleEvent(id) {
+            const idx = this.sessionsEventIds.indexOf(id);
+            if (idx >= 0) { this.sessionsEventIds.splice(idx, 1); }
+            else { this.sessionsEventIds.push(id); }
+            this.sessionsLoad();
+        },
+        sessionsSelectAll() {
+            this.sessionsEventIds = this._sessionsEventOptions.map(e => e.id);
+            this.sessionsLoad();
+        },
+        sessionsSelectNone() {
+            this.sessionsEventIds = [];
+            this.sessionsData = [];
+            this.sessionsGanttDays = [];
+            this.sessionsGanttBands = [];
+            this._sessionsGanttBarsCache = {};
+        },
+
+        async sessionsLoad() {
+            this.sessionsData = [];
+            this.sessionsGanttDays = [];
+            this.sessionsGanttBands = [];
+            this._sessionsGanttBarsCache = {};
+            if (this.sessionsEventIds.length === 0) return;
+            try {
+                this.sessionsData = await this.apiFetch(`/admin/sessions?event_ids=${this.sessionsEventIds.join(',')}`);
+                this.sessionsRebuildGantt();
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        async sessionsForceEnd(s) {
+            if (!confirm('{{ addslashes(__('app.session.forceEndConfirm')) }}')) return;
+            try {
+                await this.apiFetch(`/admin/sessions/${s.id}/force-end`, { method: 'POST', body: '{}' });
+                await this.sessionsLoad();
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        sessionsLiveDuration(isoStart) {
+            const diff = Math.floor((Date.now() - new Date(isoStart).getTime()) / 1000);
+            const h = String(Math.floor(diff / 3600)).padStart(2, '0');
+            const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+            return `${h}:${m}`;
+        },
+
+        // ─── Sessions Gantt helpers ──────────────────────────────────────────────
+        _GANTT_IARU: ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m'],
+        _GANTT_COLORS: {
+            CW:'#3b82f6', SSB:'#22c55e', USB:'#4ade80', LSB:'#10b981',
+            FT8:'#9333ea', FT4:'#4f46e5', RTTY:'#f97316', PSK31:'#ec4899',
+            DIGI:'#f43f5e', FM:'#14b8a6', AM:'#eab308',
+        },
+
+        sessionsRebuildGantt() {
+            const daySet = new Set();
+            for (const s of this.sessionsData) {
+                daySet.add(new Date(s.started_at).toISOString().slice(0,10));
+                const end = s.ended_at ? new Date(s.ended_at) : new Date();
+                daySet.add(end.toISOString().slice(0,10));
+            }
+            this.sessionsGanttDays = [...daySet].sort();
+            this.sessionsGanttDayIdx = Math.max(0, this.sessionsGanttDays.length - 1);
+
+            const sessionBands = new Set(this.sessionsData.map(s => s.band));
+            this.sessionsGanttBands = this._GANTT_IARU.filter(b => sessionBands.has(b));
+
+            const d = new Date();
+            this.sessionsGanttNowPct = (d.getUTCHours() + d.getUTCMinutes() / 60) / 24 * 100;
+            this._sessionsGanttBarsCache = {};
+        },
+
+        get sessionsGanttSelectedDay() { return this.sessionsGanttDays[this.sessionsGanttDayIdx] || ''; },
+        get sessionsGanttIsToday() { return this.sessionsGanttSelectedDay === new Date().toISOString().slice(0,10); },
+        get sessionsGanttDateLabel() {
+            if (!this.sessionsGanttSelectedDay) return '';
+            const t = new Date().toISOString().slice(0,10);
+            return this.sessionsGanttSelectedDay === t ? this.sessionsGanttSelectedDay + ' (today)' : this.sessionsGanttSelectedDay;
+        },
+        get sessionsGanttUsedModes() {
+            const s = new Set(this.sessionsData.map(x => x.mode));
+            return [...s].sort().map(m => [m, this._GANTT_COLORS[m] || '#9ca3af']);
+        },
+
+        sessionsGanttBack() {
+            if (this.sessionsGanttDayIdx > 0) { this.sessionsGanttDayIdx--; this._sessionsGanttBarsCache = {}; }
+        },
+        sessionsGanttForward() {
+            if (this.sessionsGanttDayIdx < this.sessionsGanttDays.length - 1) { this.sessionsGanttDayIdx++; this._sessionsGanttBarsCache = {}; }
+        },
+
+        sessionsGanttBars(band) {
+            const key = this.sessionsGanttSelectedDay + ':' + band;
+            if (!this._sessionsGanttBarsCache[key]) this._sessionsGanttBarsCache[key] = this._sessionsComputeBars(band);
+            return this._sessionsGanttBarsCache[key];
+        },
+
+        sessionsGanttLaneCount(band) {
+            const bars = this.sessionsGanttBars(band);
+            if (bars.length === 0) return 1;
+            return Math.max(...bars.map(b => b.lane)) + 1;
+        },
+
+        _sessionsComputeBars(band) {
+            const day = this.sessionsGanttSelectedDay;
+            if (!day) return [];
+            const dayStart = new Date(day + 'T00:00:00Z').getTime();
+            const dayEnd   = dayStart + 86400000;
+            const now      = Date.now();
+
+            const bars = this.sessionsData
+                .filter(s => s.band === band && s.started_at_ms < dayEnd && (s.active ? now : (s.ended_at_ms || now)) > dayStart)
+                .map((s, i) => {
+                    const sEnd = s.active ? now : (s.ended_at_ms || now);
+                    const cs   = Math.max(s.started_at_ms, dayStart);
+                    const ce   = Math.min(sEnd, dayEnd);
+                    const left  = (cs - dayStart) / 86400000 * 100;
+                    const width = Math.max((ce - cs) / 86400000 * 100, 0.4);
+                    const t0 = new Date(s.started_at).toISOString().slice(11,16);
+                    const t1 = s.active ? 'now' : new Date(s.ended_at).toISOString().slice(11,16);
+
+                    return {
+                        key: band + '-' + i + '-' + s.started_at_ms,
+                        left, width, _cs: cs, _ce: ce,
+                        color:   this._GANTT_COLORS[s.mode] || '#9ca3af',
+                        label:   s.mode + ' ' + s.callsign + (s.event_callsign ? ' [' + s.event_callsign + ']' : ''),
+                        tooltip: s.callsign + ' · ' + s.band + ' · ' + s.mode + ' · ' + (s.event_callsign || '') + ' • ' + t0 + '–' + t1 + ' UTC',
+                        active:  s.active,
+                        lane:    0,
+                    };
+                });
+
+            // Assign lanes
+            const lanes = [];
+            for (const bar of bars) {
+                let placed = false;
+                for (let l = 0; l < lanes.length; l++) {
+                    if (bar._cs >= lanes[l]) { bar.lane = l; lanes[l] = bar._ce; placed = true; break; }
+                }
+                if (!placed) { bar.lane = lanes.length; lanes.push(bar._ce); }
+            }
+            return bars;
+        },
+
+        fmtUtc(iso) {
+            if (!iso) return '—';
+            return new Date(iso).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'UTC' });
+        },
+
+        fmtDuration(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+            if (h > 0) return `${h}h ${String(m).padStart(2,'0')}m`;
+            if (m > 0) return `${m}m ${String(s).padStart(2,'0')}s`;
+            return `${s}s`;
+        },
+
+        modeClass(mode) {
+            const map = {
+                CW: 'bg-blue-500', SSB: 'bg-green-500', USB: 'bg-green-400',
+                LSB: 'bg-emerald-500', FT8: 'bg-purple-500', FT4: 'bg-violet-500',
+                RTTY: 'bg-orange-500', PSK31: 'bg-pink-500', DIGI: 'bg-rose-500',
+                FM: 'bg-teal-500', AM: 'bg-yellow-500',
+            };
+            return map[mode] ?? 'bg-gray-400';
+        },
+
+        // ─── Admin Upload ────────────────────────────────────────────────────────
+
+        openUploadModal() {
+            this.uploadModal = {
+                open: true,
+                eventId: this.logsEventId || '',
+                userId: '',
+                forceOperator: false,
+                saving: false,
+                error: '',
+                result: null,
+            };
+        },
+
+        async submitAdminUpload() {
+            const file = this.$refs.adminUploadFile?.files?.[0];
+            const fileInput = this.$refs.adminUploadFile;
+            if (!file) { this.uploadModal.error = 'Please select an ADIF file.'; return; }
+            if (!this.uploadModal.eventId) { this.uploadModal.error = 'Please select an event.'; return; }
+            if (!this.uploadModal.userId) { this.uploadModal.error = 'Please select an operator.'; return; }
+
+            this.uploadModal.error = '';
+            this.uploadModal.saving = true;
+            this.uploadModal.result = null;
+
+            try {
+                const form = new FormData();
+                form.append('file', file);
+                form.append('event_id', this.uploadModal.eventId);
+                form.append('user_id', this.uploadModal.userId);
+                if (this.uploadModal.forceOperator) form.append('force_set_operator', '1');
+                form.append('_token', document.querySelector('meta[name=csrf-token]')?.content ?? '');
+
+                const res = await fetch('{{ route('dashboard.upload.store') }}', {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json' },
+                    body: form,
+                });
+
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Upload failed');
+
+                this.uploadModal.result = data;
+                fileInput.value = ''; // Reset file input
+                this.loadLogs();
+            } catch (e) {
+                this.uploadModal.error = e.message;
+            } finally {
+                this.uploadModal.saving = false;
+            }
+        },
+
+        // ── Rejected QSOs ─────────────────────────────────────────────────
+        async loadRejected() {
+            this.rejectedLoading = true;
+            this.rejectedSelected = [];
+            try {
+                const params = new URLSearchParams();
+                if (this.rejectedFilter.event_id) params.set('event_id', this.rejectedFilter.event_id);
+                if (this.rejectedFilter.user_id)  params.set('user_id', this.rejectedFilter.user_id);
+                if (this.rejectedFilter.date_from) params.set('date_from', this.rejectedFilter.date_from);
+                if (this.rejectedFilter.date_to)   params.set('date_to', this.rejectedFilter.date_to);
+                const res = await fetch(`{{ route('admin.rejected-qsos.index') }}?${params}`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                this.rejectedData = await res.json();
+            } catch (e) {
+                console.error(e);
+            } finally {
+                this.rejectedLoading = false;
+            }
+        },
+
+        get rejectedAllChecked() {
+            return this.rejectedData.data.length > 0 &&
+                   this.rejectedSelected.length === this.rejectedData.data.length;
+        },
+
+        toggleAllRejected() {
+            if (this.rejectedAllChecked) {
+                this.rejectedSelected = [];
+            } else {
+                this.rejectedSelected = this.rejectedData.data.map(r => r.id);
+            }
+        },
+
+        async rejectedValidate() {
+            if (!this.rejectedSelected.length) return;
+            if (!confirm('Move ' + this.rejectedSelected.length + ' QSO(s) to operator logbook?')) return;
+            try {
+                await fetch('{{ route('admin.rejected-qsos.validate') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({ ids: this.rejectedSelected }),
+                });
+                this.loadRejected();
+            } catch (e) { console.error(e); }
+        },
+
+        async rejectedDelete() {
+            if (!this.rejectedSelected.length) return;
+            if (!confirm('Permanently delete ' + this.rejectedSelected.length + ' rejected QSO(s)?')) return;
+            try {
+                await fetch('{{ route('admin.rejected-qsos.destroy') }}', {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({ ids: this.rejectedSelected }),
+                });
+                this.loadRejected();
+            } catch (e) { console.error(e); }
+        },
+
+        async openReassignModal() {
+            if (!this.rejectedSelected.length) return;
+            this.rejectedReassignModal = { open: true, operators: [], targetUserId: '', saving: false };
+            try {
+                const res = await fetch(`{{ route('admin.rejected-qsos.eligible-operators') }}?id=${this.rejectedSelected[0]}`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                this.rejectedReassignModal.operators = await res.json();
+            } catch (e) { console.error(e); }
+        },
+
+        async submitReassign() {
+            if (!this.rejectedReassignModal.targetUserId) return;
+            this.rejectedReassignModal.saving = true;
+            try {
+                await fetch('{{ route('admin.rejected-qsos.reassign') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({
+                        ids: this.rejectedSelected,
+                        user_id: parseInt(this.rejectedReassignModal.targetUserId),
+                    }),
+                });
+                this.rejectedReassignModal.open = false;
+                this.loadRejected();
+            } catch (e) { console.error(e); } finally {
+                this.rejectedReassignModal.saving = false;
+            }
+        },
+
+        // ─── Statistics ────────────────────────────────────────────────────────────
+        async loadStats() {
+            this.statsLoading = true;
+            this.statsError = '';
+            const eventId = this.statsEventId ? `?event_id=${this.statsEventId}` : '';
+            const errors = [];
+
+            const [bandModeRes, operatorsRes, activityRes] = await Promise.allSettled([
+                this.apiFetch('{{ route('admin.stats.band-mode') }}' + eventId),
+                this.apiFetch('{{ route('admin.stats.operators') }}' + eventId),
+                this.apiFetch('{{ route('admin.stats.activity') }}' + eventId)
+            ]);
+
+            if (bandModeRes.status === 'fulfilled') {
+                this.stats = bandModeRes.value;
+            } else {
+                errors.push('band/mode: ' + bandModeRes.reason);
+                console.error('Stats band-mode failed:', bandModeRes.reason);
+            }
+
+            if (operatorsRes.status === 'fulfilled') {
+                this.statsOperators = operatorsRes.value;
+            } else {
+                errors.push('operators: ' + operatorsRes.reason);
+                console.error('Stats operators failed:', operatorsRes.reason);
+            }
+
+            if (activityRes.status === 'fulfilled') {
+                this.statsActivity = activityRes.value;
+            } else {
+                errors.push('activity: ' + activityRes.reason);
+                console.error('Stats activity failed:', activityRes.reason);
+            }
+
+            if (errors.length > 0) {
+                this.statsError = 'Failed to load: ' + errors.join('; ');
+            }
+
+            this.statsLoading = false;
+        },
+
+        get statsTotalQsos() {
+            return this.stats.totalQsos || 0;
+        },
+    };
+}
+
+function eventRow(id, original) {
+    return {
+        editing: false,
+        saving: false,
+        form: { ...original },
+        resetForm() { this.form = { ...original }; },
+        async save(id) {
+            this.saving = true;
+            try {
+                const data = await fetch(`/admin/events/${id}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
+                    },
+                    body: JSON.stringify(this.form),
+                });
+                if (!data.ok) throw new Error((await data.json()).message ?? 'Error');
+                window.location.reload();
+            } catch (e) {
+                alert(e.message);
+                this.saving = false;
+                this.editing = false;
+            }
+        },
+    };
+}
+</script>
+@endpush

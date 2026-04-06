@@ -1,4 +1,4 @@
-# ── HB9VC Awards — GitHub Actions Release Pipeline ──────────────────────
+# ── HAM Radio Club Award Manager — GitHub Actions Release Pipeline ──────
 #
 # TRIGGER
 #   Push of a tag matching vX.Y.Z (e.g. v1.4.0).

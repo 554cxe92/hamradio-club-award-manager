@@ -1,7 +1,7 @@
 <?php
 
 /**
- * HB9VC Award Logbook
+ * HAM Radio Club Award Manager
  * Copyright (C) 2026 Christian Ioiart (HB9HWY)
  *
  * This program is free software: you can redistribute it and/or modify it under

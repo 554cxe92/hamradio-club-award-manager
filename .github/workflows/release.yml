@@ -91,7 +91,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Trivy scan (table, stdout)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.35.0
         with:
           image-ref: ${{ needs.build_webapp.outputs.image }}:${{ needs.build_webapp.outputs.version }}
           severity: 'HIGH,CRITICAL'
@@ -100,7 +100,7 @@ jobs:
           skip-files: '**/vendor/composer/installed.json'
 
       - name: Trivy scan (json, artifact)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.35.0
         with:
           image-ref: ${{ needs.build_webapp.outputs.image }}:${{ needs.build_webapp.outputs.version }}
           severity: 'HIGH,CRITICAL'

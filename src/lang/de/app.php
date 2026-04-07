@@ -555,8 +555,8 @@ return [
         'confirmRestoreEvent'  => 'Event-Backup ":file" wiederherstellen? Wenn das Event bereits existiert, wirst du um Bestätigung zum Überschreiben gebeten. Dies kann nicht rückgängig gemacht werden.',
         'confirmEventOverwrite' => 'Dieses Event existiert bereits auf dem Ziel. Überschreiben (vorhandenes Event mit allen Daten löschen) und fortfahren?',
 
-        // Global Config tab
-        'tabConfig'            => 'Konfiguration',
+        // Email Service tab
+        'tabConfig'            => 'E-Mail-Dienst',
         'configTitle'          => 'E-Mail-Konfiguration',
         'configDesc'           => 'Konfigurieren Sie, wie die Anwendung E-Mails versendet. Änderungen werden sofort wirksam.',
         'mailDriver'           => 'Mail-Treiber',

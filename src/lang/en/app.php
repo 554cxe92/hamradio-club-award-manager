@@ -566,8 +566,8 @@ return [
         'confirmRestoreEvent'  => 'Restore event backup ":file"? If the event already exists you\'ll be prompted to overwrite it. This cannot be undone.',
         'confirmEventOverwrite' => 'This event already exists on the target. Overwrite it (delete existing + all its data) and continue?',
 
-        // Global Config tab
-        'tabConfig'            => 'Global Config',
+        // Email Service tab
+        'tabConfig'            => 'Email Service',
         'configTitle'          => 'Email Configuration',
         'configDesc'           => 'Configure how the application sends emails. Changes take effect immediately.',
         'mailDriver'           => 'Mail Driver',

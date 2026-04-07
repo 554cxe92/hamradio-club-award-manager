@@ -554,6 +554,27 @@ return [
         'confirmRestoreUsers'  => 'Ripristinare il backup utenti ":file"? Questo SOSTITUIRÀ QSO e sessioni per ogni indicativo corrispondente. Gli utenti mancanti saranno creati. Questa azione è irreversibile.',
         'confirmRestoreEvent'  => 'Ripristinare il backup evento ":file"? Se l\'evento esiste già, sarà richiesta una conferma per sovrascrivere. Questa azione è irreversibile.',
         'confirmEventOverwrite' => 'Questo evento esiste già sul target. Sovrascriverlo (eliminare l\'evento esistente e tutti i suoi dati) e continuare?',
+
+        // Email Service tab
+        'tabConfig'            => 'Servizio e-mail',
+        'configTitle'          => 'Configurazione e-mail',
+        'configDesc'           => 'Configura l\'invio delle e-mail dall\'applicazione. Le modifiche hanno effetto immediato.',
+        'mailDriver'           => 'Trasporto e-mail',
+        'mailDriverLog'        => 'Log (solo per test)',
+        'mailDriverDisabled'   => 'Disattivato (nessuna e-mail)',
+        'smtpHost'             => 'Host SMTP',
+        'smtpPort'             => 'Porta',
+        'smtpEncryption'       => 'Crittografia',
+        'encryptionNone'       => 'Nessuna',
+        'smtpUsername'          => 'Nome utente',
+        'smtpPassword'         => 'Password',
+        'apiKey'               => 'Chiave API',
+        'mailgunDomain'        => 'Dominio Mailgun',
+        'fromAddress'          => 'Indirizzo mittente',
+        'fromName'             => 'Nome mittente',
+        'testEmail'            => 'Invia e-mail di test',
+        'testEmailTo'          => 'Destinatario',
+        'sendTestEmail'        => 'Invia test',
     ],
 
     'email' => [

@@ -1862,7 +1862,7 @@
         </div>
     </div>
 
-    {{-- ── Global Config tab ──────────────────────────────────────────────────── --}}
+    {{-- ── Email Service tab ──────────────────────────────────────────────────── --}}
     <div x-show="activeTab === 'config'" x-cloak>
         <div class="bg-white border border-gray-200 rounded-lg p-6 space-y-6">
             <div>
@@ -2102,7 +2102,7 @@ function adminPanel() {
         eventBackupId: '',
         eventsForBackup: [],
 
-        // ── Global Config (mail)
+        // ── Email Service
         mailForm: {
             mail_driver: 'log',
             mail_host: '', mail_port: 587, mail_encryption: 'tls',
@@ -3349,7 +3349,7 @@ function adminPanel() {
             return this.stats.totalQsos || 0;
         },
 
-        // ─── Global Config (mail) ───────────────────────────────────────────────
+        // ─── Email Service ───────────────────────────────────────────────
 
         async loadMailConfig() {
             try {

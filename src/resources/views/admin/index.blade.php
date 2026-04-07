@@ -1902,7 +1902,7 @@
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1" x-text="t.smtpEncryption"></label>
                             <select x-model="mailForm.mail_encryption"
-                                    @change="mailForm.mail_port = {'': 25, 'tls': 587, 'ssl': 465}[mailForm.mail_encryption] ?? mailForm.mail_port"
+                                    @change="mailForm.mail_port = {'': 25, 'tls': 587, 'ssl': 465}[$event.target.value] ?? mailForm.mail_port"
                                     class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
                                 <option value="" x-text="t.encryptionNone"></option>
                                 <option value="tls">TLS / STARTTLS</option>

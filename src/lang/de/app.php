@@ -554,6 +554,27 @@ return [
         'confirmRestoreUsers'  => 'Benutzer-Backup ":file" wiederherstellen? Dies ERSETZT QSOs und Sessions für jedes passende Rufzeichen. Fehlende Benutzer werden erstellt. Dies kann nicht rückgängig gemacht werden.',
         'confirmRestoreEvent'  => 'Event-Backup ":file" wiederherstellen? Wenn das Event bereits existiert, wirst du um Bestätigung zum Überschreiben gebeten. Dies kann nicht rückgängig gemacht werden.',
         'confirmEventOverwrite' => 'Dieses Event existiert bereits auf dem Ziel. Überschreiben (vorhandenes Event mit allen Daten löschen) und fortfahren?',
+
+        // Global Config tab
+        'tabConfig'            => 'Konfiguration',
+        'configTitle'          => 'E-Mail-Konfiguration',
+        'configDesc'           => 'Konfigurieren Sie, wie die Anwendung E-Mails versendet. Änderungen werden sofort wirksam.',
+        'mailDriver'           => 'Mail-Treiber',
+        'mailDriverLog'        => 'Log (nur zum Testen)',
+        'mailDriverDisabled'   => 'Deaktiviert (keine E-Mails)',
+        'smtpHost'             => 'SMTP-Host',
+        'smtpPort'             => 'Port',
+        'smtpEncryption'       => 'Verschlüsselung',
+        'encryptionNone'       => 'Keine',
+        'smtpUsername'          => 'Benutzername',
+        'smtpPassword'         => 'Passwort',
+        'apiKey'               => 'API-Schlüssel',
+        'mailgunDomain'        => 'Mailgun-Domain',
+        'fromAddress'          => 'Absenderadresse',
+        'fromName'             => 'Absendername',
+        'testEmail'            => 'Test-E-Mail senden',
+        'testEmailTo'          => 'Empfänger',
+        'sendTestEmail'        => 'Test senden',
     ],
 
     'email' => [

@@ -34,5 +34,46 @@ class AppServiceProvider extends ServiceProvider
                 $view->with('globalActiveSession', auth()->user()->activeSession()->with('event')->first());
             }
         });
+
+        // Override mail config from database settings
+        try {
+            if (Schema::hasTable('settings')) {
+                $s = \App\Models\Setting::instance();
+                $driver = $s->mail_driver ?? 'log';
+
+                if ($driver === 'disabled') {
+                    config()->set('mail.default', 'array');
+                } elseif ($driver === 'smtp') {
+                    config()->set('mail.default', 'smtp');
+                    config()->set('mail.mailers.smtp.host', $s->mail_host);
+                    config()->set('mail.mailers.smtp.port', $s->mail_port);
+                    config()->set('mail.mailers.smtp.username', $s->mail_username);
+                    config()->set('mail.mailers.smtp.password', $s->mail_password);
+                    config()->set('mail.mailers.smtp.scheme', $s->mail_encryption);
+                } elseif (in_array($driver, ['mailgun', 'postmark', 'resend', 'ses'])) {
+                    config()->set('mail.default', $driver);
+                    match ($driver) {
+                        'mailgun' => (function () use ($s) {
+                            config()->set('services.mailgun.secret', $s->mail_api_key);
+                            config()->set('services.mailgun.domain', $s->mail_api_domain);
+                        })(),
+                        'postmark' => config()->set('services.postmark.token', $s->mail_api_key),
+                        'resend'   => config()->set('services.resend.key', $s->mail_api_key),
+                        'ses'      => config()->set('services.ses.key', $s->mail_api_key),
+                    };
+                } else {
+                    config()->set('mail.default', 'log');
+                }
+
+                if ($s->mail_from_address) {
+                    config()->set('mail.from.address', $s->mail_from_address);
+                }
+                if ($s->mail_from_name) {
+                    config()->set('mail.from.name', $s->mail_from_name);
+                }
+            }
+        } catch (\Throwable $e) {
+            // Fall back to .env config if DB is not available (e.g. during migrations)
+        }
     }
 }

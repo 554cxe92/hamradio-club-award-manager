@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\LoTWController;
 use App\Http\Controllers\Admin\QrzController;
 use App\Http\Controllers\Admin\RejectedQsoController;
 use App\Http\Controllers\Admin\SessionAuditController;
+use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UserAdminController;
 use App\Http\Controllers\AdifExportController;
 use App\Http\Controllers\Auth\ChangePasswordController;
@@ -188,6 +189,11 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get   ('/backup/events/list',        [BackupController::class, 'eventsList'])->name('backup.events.list');
         Route::get   ('/backup/download/{filename}', [BackupController::class, 'download'])->name('backup.download');
         Route::post  ('/backup/delete/{filename}', [BackupController::class, 'delete'])->name('backup.delete');
+
+        // Global Settings
+        Route::get   ('/settings',            [SettingsController::class, 'show'])->name('settings.show');
+        Route::patch ('/settings',            [SettingsController::class, 'update'])->name('settings.update');
+        Route::post  ('/settings/test-email', [SettingsController::class, 'testEmail'])->name('settings.test-email');
     });
 });
 

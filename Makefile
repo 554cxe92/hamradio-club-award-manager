@@ -1,4 +1,4 @@
-# ── HB9VC Award Logbook — Makefile ────────────────────────────────────────
+# ── HAM Radio Club Award Manager — Makefile ───────────────────────────────
 #
 # All commands run inside Docker. Never run PHP/Composer/npm on the host.
 #

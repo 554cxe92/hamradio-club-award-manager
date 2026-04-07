@@ -1,4 +1,4 @@
-# ── HB9VC Awards — GitHub Actions Release Pipeline ──────────────────────
+# ── HAM Radio Club Award Manager — GitHub Actions Release Pipeline ──────
 #
 # TRIGGER
 #   Push of a tag matching vX.Y.Z (e.g. v1.4.0).
@@ -91,7 +91,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Trivy scan (table, stdout)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.35.0
         with:
           image-ref: ${{ needs.build_webapp.outputs.image }}:${{ needs.build_webapp.outputs.version }}
           severity: 'HIGH,CRITICAL'
@@ -100,7 +100,7 @@ jobs:
           skip-files: '**/vendor/composer/installed.json'
 
       - name: Trivy scan (json, artifact)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.35.0
         with:
           image-ref: ${{ needs.build_webapp.outputs.image }}:${{ needs.build_webapp.outputs.version }}
           severity: 'HIGH,CRITICAL'

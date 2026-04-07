@@ -1861,6 +1861,133 @@
             </div>
         </div>
     </div>
+
+    {{-- ── Email Service tab ──────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'config'" x-cloak>
+        <div class="bg-white border border-gray-200 rounded-lg p-6 space-y-6">
+            <div>
+                <h2 class="text-lg font-semibold text-gray-800 mb-1" x-text="t.configTitle"></h2>
+                <p class="text-sm text-gray-500" x-text="t.configDesc"></p>
+            </div>
+
+            {{-- Driver selection --}}
+            <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1" x-text="t.mailDriver"></label>
+                <select x-model="mailForm.mail_driver"
+                        class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                    <option value="smtp">SMTP</option>
+                    <option value="mailgun">Mailgun (API)</option>
+                    <option value="postmark">Postmark (API)</option>
+                    <option value="resend">Resend (API)</option>
+                    <option value="ses">Amazon SES (API)</option>
+                    <option value="log" x-text="t.mailDriverLog"></option>
+                    <option value="disabled" x-text="t.mailDriverDisabled"></option>
+                </select>
+            </div>
+
+            {{-- SMTP fields --}}
+            <template x-if="mailForm.mail_driver === 'smtp'">
+                <div class="space-y-4 pt-2 border-t border-gray-100">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1" x-text="t.smtpHost"></label>
+                            <input x-model="mailForm.mail_host" type="text" placeholder="smtp.example.com"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1" x-text="t.smtpPort"></label>
+                            <input x-model.number="mailForm.mail_port" type="number" placeholder="587"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1" x-text="t.smtpEncryption"></label>
+                            <select x-model="mailForm.mail_encryption"
+                                    class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                                <option value="" x-text="t.encryptionNone"></option>
+                                <option value="tls">TLS / STARTTLS</option>
+                                <option value="ssl">SSL</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1" x-text="t.smtpUsername"></label>
+                            <input x-model="mailForm.mail_username" type="text"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1" x-text="t.smtpPassword"></label>
+                            <input x-model="mailForm.mail_password" type="password"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            {{-- API fields --}}
+            <template x-if="['mailgun','postmark','resend','ses'].includes(mailForm.mail_driver)">
+                <div class="space-y-4 pt-2 border-t border-gray-100">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1" x-text="t.apiKey"></label>
+                            <input x-model="mailForm.mail_api_key" type="password"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+                        <div x-show="mailForm.mail_driver === 'mailgun'">
+                            <label class="block text-xs font-medium text-gray-700 mb-1" x-text="t.mailgunDomain"></label>
+                            <input x-model="mailForm.mail_api_domain" type="text" placeholder="mg.example.com"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            {{-- From address (always shown except disabled) --}}
+            <template x-if="mailForm.mail_driver !== 'disabled'">
+                <div class="space-y-4 pt-2 border-t border-gray-100">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1" x-text="t.fromAddress"></label>
+                            <input x-model="mailForm.mail_from_address" type="email" placeholder="awards@example.com"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1" x-text="t.fromName"></label>
+                            <input x-model="mailForm.mail_from_name" type="text"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            {{-- Save button --}}
+            <div class="flex items-center gap-3">
+                <button @click="saveMailConfig()" :disabled="mailSaving"
+                        class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
+                    <span x-text="mailSaving ? t.saving : t.saveConfig"></span>
+                </button>
+                <span x-show="mailSaveMsg" x-text="mailSaveMsg" class="text-sm text-green-600"></span>
+                <span x-show="mailSaveError" x-text="mailSaveError" class="text-sm text-red-600"></span>
+            </div>
+
+            {{-- Test email section --}}
+            <div class="pt-4 border-t border-gray-100">
+                <p class="text-xs font-medium text-gray-700 mb-2" x-text="t.testEmail"></p>
+                <div class="flex gap-2 items-end">
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1" x-text="t.testEmailTo"></label>
+                        <input x-model="mailTestTo" type="email" placeholder="test@example.com"
+                               class="border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                    </div>
+                    <button @click="sendTestEmail()" :disabled="mailTesting || !mailTestTo"
+                            class="bg-green-700 text-white px-4 py-2 rounded text-sm font-medium hover:bg-green-800 disabled:opacity-50">
+                        <span x-text="mailTesting ? t.submitting : t.sendTestEmail"></span>
+                    </button>
+                </div>
+                <p x-show="mailTestMsg" x-text="mailTestMsg"
+                   :class="mailTestOk ? 'text-green-700' : 'text-red-600'"
+                   class="mt-2 text-sm font-medium"></p>
+            </div>
+        </div>
+    </div>
 </div>
 @endsection
 
@@ -1892,6 +2019,7 @@ function adminPanel() {
             { id: 'rejected', label: t.tabRejected },
             { id: 'stats',    label: t.tabStats },
             { id: 'backup',   label: t.tabBackup },
+            { id: 'config',   label: t.tabConfig },
         ],
 
         // ── New event form
@@ -1974,6 +2102,23 @@ function adminPanel() {
         eventBackupId: '',
         eventsForBackup: [],
 
+        // ── Email Service
+        mailForm: {
+            mail_driver: 'log',
+            mail_host: '', mail_port: 587, mail_encryption: 'tls',
+            mail_username: '', mail_password: '',
+            mail_api_service: '', mail_api_key: '', mail_api_domain: '',
+            mail_from_address: '', mail_from_name: '',
+        },
+        mailSaving: false,
+        mailSaveMsg: '',
+        mailSaveError: '',
+        mailTestTo: '',
+        mailTesting: false,
+        mailTestMsg: '',
+        mailTestOk: false,
+        mailLoaded: false,
+
         // ── Admin upload modal
         uploadModal: {
             open: false,
@@ -2043,6 +2188,9 @@ function adminPanel() {
                 if (tab === 'backup') {
                     this.loadBackups();
                     this.loadEventsForBackup();
+                }
+                if (tab === 'config' && !this.mailLoaded) {
+                    this.loadMailConfig();
                 }
             });
         },
@@ -3199,6 +3347,66 @@ function adminPanel() {
 
         get statsTotalQsos() {
             return this.stats.totalQsos || 0;
+        },
+
+        // ─── Email Service ───────────────────────────────────────────────
+
+        async loadMailConfig() {
+            try {
+                const data = await this.apiFetch('{{ route('admin.settings.show') }}');
+                this.mailForm = {
+                    mail_driver:       data.mail_driver ?? 'log',
+                    mail_host:         data.mail_host ?? '',
+                    mail_port:         data.mail_port ?? 587,
+                    mail_encryption:   data.mail_encryption ?? 'tls',
+                    mail_username:     data.mail_username ?? '',
+                    mail_password:     data.mail_password ?? '',
+                    mail_api_service:  data.mail_api_service ?? '',
+                    mail_api_key:      data.mail_api_key ?? '',
+                    mail_api_domain:   data.mail_api_domain ?? '',
+                    mail_from_address: data.mail_from_address ?? '',
+                    mail_from_name:    data.mail_from_name ?? '',
+                };
+                this.mailLoaded = true;
+            } catch (e) {
+                console.error('Failed to load mail config:', e);
+            }
+        },
+
+        async saveMailConfig() {
+            this.mailSaving = true;
+            this.mailSaveMsg = '';
+            this.mailSaveError = '';
+            try {
+                await this.apiFetch('{{ route('admin.settings.update') }}', {
+                    method: 'PATCH',
+                    body: JSON.stringify(this.mailForm),
+                });
+                this.mailSaveMsg = t.saved || 'Saved.';
+            } catch (e) {
+                this.mailSaveError = e.message;
+            } finally {
+                this.mailSaving = false;
+            }
+        },
+
+        async sendTestEmail() {
+            this.mailTesting = true;
+            this.mailTestMsg = '';
+            this.mailTestOk = false;
+            try {
+                const data = await this.apiFetch('{{ route('admin.settings.test-email') }}', {
+                    method: 'POST',
+                    body: JSON.stringify({ to: this.mailTestTo }),
+                });
+                this.mailTestMsg = data.message;
+                this.mailTestOk = true;
+            } catch (e) {
+                this.mailTestMsg = e.message;
+                this.mailTestOk = false;
+            } finally {
+                this.mailTesting = false;
+            }
         },
     };
 }

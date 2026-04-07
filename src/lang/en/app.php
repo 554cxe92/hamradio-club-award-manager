@@ -565,6 +565,27 @@ return [
         'confirmRestoreUsers'  => 'Restore users backup ":file"? This will REPLACE QSOs and sessions for every matching callsign. Missing users will be created. This cannot be undone.',
         'confirmRestoreEvent'  => 'Restore event backup ":file"? If the event already exists you\'ll be prompted to overwrite it. This cannot be undone.',
         'confirmEventOverwrite' => 'This event already exists on the target. Overwrite it (delete existing + all its data) and continue?',
+
+        // Email Service tab
+        'tabConfig'            => 'Email Service',
+        'configTitle'          => 'Email Configuration',
+        'configDesc'           => 'Configure how the application sends emails. Changes take effect immediately.',
+        'mailDriver'           => 'Mail Driver',
+        'mailDriverLog'        => 'Log (testing only)',
+        'mailDriverDisabled'   => 'Disabled (no email)',
+        'smtpHost'             => 'SMTP Host',
+        'smtpPort'             => 'Port',
+        'smtpEncryption'       => 'Encryption',
+        'encryptionNone'       => 'None',
+        'smtpUsername'          => 'Username',
+        'smtpPassword'         => 'Password',
+        'apiKey'               => 'API Key',
+        'mailgunDomain'        => 'Mailgun Domain',
+        'fromAddress'          => 'From Address',
+        'fromName'             => 'From Name',
+        'testEmail'            => 'Send Test Email',
+        'testEmailTo'          => 'Recipient',
+        'sendTestEmail'        => 'Send Test',
     ],
 
     'email' => [

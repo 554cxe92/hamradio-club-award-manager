@@ -1,4 +1,4 @@
-# HB9VC Award Logbook
+# HAM Radio Club Award Manager
 
 A Laravel 11 web application for managing HAM radio special-event activations. Operators upload ADIF log files, the system tracks QSOs, checks diploma eligibility, and generates award PDFs.
 

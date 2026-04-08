@@ -14,9 +14,15 @@ class DashboardController extends Controller
 {
     public function index(Request $request): View|\Illuminate\Http\RedirectResponse
     {
-        // Auto-redirect mobile/tablet users to the cockpit
+        // Auto-redirect mobile/tablet users to the cockpit only when not explicitly requested
+        // This prevents the redirect when accessing /dashboard directly on desktop
         $device = $request->attributes->get('device_type');
-        if (in_array($device, ['phone', 'tablet'], true)) {
+        
+        // Only redirect if the user is accessing the dashboard route directly (not via PWA)
+        // and the device is mobile/tablet
+        if (in_array($device, ['phone', 'tablet'], true) && 
+            !$request->query('device') && 
+            !$request->headers->get('X-Requested-With') === 'XMLHttpRequest') {
             return redirect()->route('dashboard.cockpit');
         }
 

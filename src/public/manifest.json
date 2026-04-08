@@ -2,7 +2,7 @@
     "name": "Activation Cockpit",
     "short_name": "Cockpit",
     "description": "Mobile logging application for HAM radio special-event activations",
-    "start_url": "/dashboard/cockpit?device=phone",
+    "start_url": "/",
     "display": "standalone",
     "background_color": "#ffffff",
     "theme_color": "#2563eb",

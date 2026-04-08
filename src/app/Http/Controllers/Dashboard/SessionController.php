@@ -170,13 +170,14 @@ class SessionController extends Controller
         }
 
         $validated = $request->validate([
-            'event_id' => 'required|integer|exists:events,id',
-            'call'     => 'required|string|max:20|uppercase',
-            'band'     => 'required|string|max:10',
-            'mode'     => 'required|string|max:20',
-            'rst_sent' => 'nullable|string|max:10',
-            'rst_rcvd' => 'nullable|string|max:10',
-            'qso_date' => 'nullable|date',
+            'event_id'   => 'required|integer|exists:events,id',
+            'call'       => 'required|string|max:20|uppercase',
+            'band'       => 'required|string|max:10',
+            'mode'       => 'required|string|max:20',
+            'rst_sent'   => 'nullable|string|max:10',
+            'rst_rcvd'   => 'nullable|string|max:10',
+            'qso_date'   => 'nullable|date',
+            'gridsquare' => 'nullable|string|max:10',
         ]);
 
         $eventId = $validated['event_id'];
@@ -216,13 +217,14 @@ class SessionController extends Controller
         // 3. Create the QSO
         $call = strtoupper(trim($validated['call']));
         $qso = Qso::create([
-            'log_id'   => $log->id,
-            'call'     => $call,
-            'band'     => $band,
-            'mode'     => $mode,
-            'rst_sent' => $validated['rst_sent'] ?? '59',
-            'rst_rcvd' => $validated['rst_rcvd'] ?? '59',
-            'qso_date' => $qsoDate,
+            'log_id'     => $log->id,
+            'call'       => $call,
+            'band'       => $band,
+            'mode'       => $mode,
+            'rst_sent'   => $validated['rst_sent'] ?? '59',
+            'rst_rcvd'   => $validated['rst_rcvd'] ?? '59',
+            'qso_date'   => $qsoDate,
+            'gridsquare' => strtoupper($validated['gridsquare'] ?? '') ?: null,
         ]);
 
         // 4. Enrich with DXCC data

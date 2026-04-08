@@ -16,6 +16,12 @@
             "src": "/racs_logo.png",
             "sizes": "512x512",
             "type": "image/png"
+        },
+        {
+            "src": "/racs_logo.png",
+            "sizes": "1024x1024",
+            "type": "image/png",
+            "purpose": "maskable"
         }
     ],
     "orientation": "portrait"

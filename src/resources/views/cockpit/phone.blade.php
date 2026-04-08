@@ -267,9 +267,7 @@
 
     {{-- ── Footer: switch link ─────────────────────────────────────────────── --}}
     <div class="flex-shrink-0 border-t border-gray-100 py-2 text-center bg-white">
-        <a href="{{ route('dashboard.index') }}?device=desktop" class="text-[10px] text-gray-400 hover:text-gray-600">
-            {{ __('app.cockpit.fullDashboard') }}
-        </a>
+        &nbsp;
     </div>
 
 </div>

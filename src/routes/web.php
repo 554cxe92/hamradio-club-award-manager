@@ -103,6 +103,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get  ('/session/live/{event}', [SessionController::class, 'liveOperators'])->name('session.live');
         Route::post ('/session/qrz/lookup',    [SessionController::class, 'qrzLookup'])->name('session.qrz.lookup');
         Route::post ('/session/qrz/search',    [SessionController::class, 'qrzSearch'])->name('session.qrz.search');
+        Route::get  ('/callbook/lookup',        [SessionController::class, 'callbookLookup'])->name('callbook.lookup');
 
         Route::get   ('/profile', [App\Http\Controllers\Dashboard\ProfileController::class, 'show'])->name('profile');
         Route::patch('/profile', [App\Http\Controllers\Dashboard\ProfileController::class, 'update'])->name('profile.update');

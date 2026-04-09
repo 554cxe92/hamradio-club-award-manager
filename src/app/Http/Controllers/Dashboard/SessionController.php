@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\EventUploader;
 use App\Models\OperatorSession;
 use App\Models\Qso;
+use App\Services\CallbookService;
 use App\Services\DxccLookupService;
 use App\Services\QrzService;
 use Illuminate\Http\JsonResponse;
@@ -297,6 +298,45 @@ class SessionController extends Controller
 
         return response()->json([
             'name' => ($qrzInfo && ! empty($qrzInfo['name'])) ? $qrzInfo['name'] : null,
+        ]);
+    }
+
+    /**
+     * Generic callbook lookup using the configured callbook driver(s).
+     * Unlike qrzLookup(), this does not require an event_id and uses
+     * global credentials from config/services.php.
+     *
+     * GET /dashboard/callbook/lookup?call=HB9VC
+     */
+    public function callbookLookup(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'call' => 'required|string|max:20',
+        ]);
+
+        $call   = strtoupper(trim($validated['call']));
+        $result = app(CallbookService::class)->lookup($call);
+
+        if (! $result) {
+            return response()->json(['found' => false, 'call' => $call]);
+        }
+
+        return response()->json([
+            'found'      => true,
+            'callsign'   => $result['callsign'],
+            'name'       => $result['name'],
+            'gridsquare' => $result['gridsquare'],
+            'city'       => $result['city'],
+            'state'      => $result['state'],
+            'country'    => $result['country'],
+            'email'      => $result['email'],
+            'iota'       => $result['iota'],
+            'qsl_via'    => $result['qsl_via'],
+            'cqz'        => $result['cqz'],
+            'ituz'       => $result['ituz'],
+            'dxcc'       => $result['dxcc'],
+            'source'     => $result['source'],
+            'reduced'    => $result['reduced'] ?? false,
         ]);
     }
 

@@ -42,4 +42,22 @@ return [
         'key' => env('LOTW_PROXY_KEY'),
     ],
 
+    // Callbook lookup (used by CallbookService for real-time callsign lookups)
+    // CALLBOOK_DRIVER: single driver ('hamqth' or 'qrz') or a JSON array for
+    // fallback chain, e.g. '["qrz","hamqth"]'. HamQTH is free; QRZ requires
+    // an active XML Data subscription.
+    'callbook' => [
+        'driver' => json_decode(env('CALLBOOK_DRIVER', '"hamqth"'), true),
+    ],
+
+    'qrz' => [
+        'username' => env('QRZ_USERNAME'),
+        'password' => env('QRZ_PASSWORD'),
+    ],
+
+    'hamqth' => [
+        'username' => env('HAMQTH_USERNAME'),
+        'password' => env('HAMQTH_PASSWORD'),
+    ],
+
 ];

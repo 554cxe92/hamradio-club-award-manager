@@ -9,7 +9,6 @@ use App\Models\OperatorSession;
 use App\Models\Qso;
 use App\Services\CallbookService;
 use App\Services\DxccLookupService;
-use App\Services\QrzService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -294,7 +293,7 @@ class SessionController extends Controller
         $this->checkAuthorized($request->user(), $event->id);
 
         $call    = strtoupper(trim($validated['call']));
-        $qrzInfo = app(QrzService::class)->lookupCallsign($event, $call);
+        $qrzInfo = app(CallbookService::class)->lookupCallsign($event, $call);
 
         return response()->json([
             'name' => ($qrzInfo && ! empty($qrzInfo['name'])) ? $qrzInfo['name'] : null,
@@ -353,7 +352,7 @@ class SessionController extends Controller
         $prefix = strtoupper(trim($validated['call']));
 
         // Use QRZ API for live suggestions
-        $suggestions = app(QrzService::class)->getSuggestions($event, $prefix);
+        $suggestions = app(CallbookService::class)->getSuggestions($event, $prefix);
 
         return response()->json(['suggestions' => $suggestions]);
     }

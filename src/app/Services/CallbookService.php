@@ -2,324 +2,175 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Cache;
+use App\Models\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Callbook lookup service supporting QRZ XML and HamQTH.
- *
- * Configure via config/services.php (CALLBOOK_DRIVER, QRZ_xx/HAMQTH_xx env vars).
- * Drivers are tried in order; the first successful result is returned.
- * Portable/prefixed callsigns (e.g. HB9VC/P) are retried with the base call
- * when the full call is not found.
- */
 class CallbookService
 {
-    private const QRZ_URL    = 'https://xmldata.qrz.com/xml/current/';
-    private const HAMQTH_URL = 'https://www.hamqth.com/xml.php';
+    private const XML_API_URL = 'https://xmldata.qrz.com/xml/current/';
 
-    /**
-     * Look up a callsign and return normalised operator data, or null if not found.
-     *
-     * Returned keys: callsign, name, gridsquare, city, state, country,
-     *                email, iota, qsl_via, cqz, ituz, dxcc, lat, lon,
-     *                image, lotw, eqsl, source, reduced.
-     */
-    public function lookup(string $callsign, bool $reduced = false): ?array
+    public function __construct(private LoTWService $lotw) {}
+
+    public function submit(Event $event): array
     {
-        $callsign = strtoupper(trim($callsign));
-
-        foreach ($this->drivers() as $driver) {
-            $result = match ($driver) {
-                'qrz'    => $this->lookupQrz($callsign, $reduced),
-                'hamqth' => $this->lookupHamqth($callsign, $reduced),
-                default  => null,
-            };
-
-            if ($result !== null) {
-                return $result;
-            }
+        if (empty($event->qrz_api_key)) {
+            throw new \RuntimeException('QRZ.com API key is not configured for this event.');
         }
 
-        // For portable/prefixed calls not found as-is, retry with the base call
-        if (str_contains($callsign, '/') && ! $reduced) {
-            $plain = $this->plainCall($callsign);
-            if ($plain !== $callsign) {
-                $result = $this->lookup($plain, true);
-                if ($result) {
-                    $result['reduced'] = true;
-                }
-                return $result;
-            }
+        $qsos = $event->logs()
+            ->with('qsos')
+            ->get()
+            ->flatMap(fn($log) => $log->qsos)
+            ->sortBy('qso_date');
+
+        if ($qsos->isEmpty()) {
+            throw new \RuntimeException('No QSOs found for this event.');
         }
 
-        return null;
+        $adif = $this->lotw->generateAdif($qsos, $event->callsign);
+
+        $response = Http::asForm()->post('https://logbook.qrz.com/api', [
+            'KEY'    => $event->qrz_api_key,
+            'ACTION' => 'INSERT',
+            'ADIF'   => $adif,
+        ]);
+
+        $body = $response->body();
+
+        if (!$response->successful() || str_contains($body, 'RESULT=FAIL')) {
+            preg_match('/REASON=([^&\n]+)/', $body, $m);
+            $reason = $m[1] ?? substr($body, 0, 200);
+            throw new \RuntimeException('QRZ.com upload failed: ' . $reason);
+        }
+
+        $syncedAt = now();
+        $event->update(['qrz_last_sync_at' => $syncedAt]);
+
+        return ['submitted' => $qsos->count(), 'synced_at' => $syncedAt->toISOString()];
     }
 
-    // ── QRZ XML API ────────────────────────────────────────────────────────────
-
-    private function lookupQrz(string $callsign, bool $reduced): ?array
+    /**
+     * Get a session key from QRZ using username/password
+     */
+    private function getQrzSessionKey(): ?string
     {
-        $key = $this->qrzSessionKey();
-        if (! $key) {
+        $username = env('QRZ_USERNAME');
+        $password = env('QRZ_PASSWORD');
+        
+        if (!$username || !$password) {
+            Log::warning("QRZ username or password not configured in .env");
             return null;
         }
 
         try {
-            $xml = $this->qrzRequest($key, $callsign);
+            $response = Http::get(self::XML_API_URL, [
+                'username' => $username,
+                'password' => $password,
+                'agent'    => 'hamradio-club-award-manager',
+            ]);
 
-            // On session error, refresh key once and retry
-            if ($xml && ! empty($xml->Session->Error)) {
-                Cache::forget('callbook.qrz.session');
-                $key = $this->qrzSessionKey();
-                if (! $key) {
-                    return null;
-                }
-                $xml = $this->qrzRequest($key, $callsign);
+            if (!$response->successful()) {
+                Log::warning("QRZ session request failed: " . $response->status() . " - " . $response->body());
+                return null;
             }
 
+            $xml = simplexml_load_string($response->body());
+            if (!$xml || !isset($xml->Session->Key)) {
+                Log::warning("QRZ session response invalid: " . $response->body());
+                return null;
+            }
+
+            $key = trim((string) $xml->Session->Key);
+            if (empty($key)) {
+                Log::warning("QRZ session key is empty");
+                return null;
+            }
+
+            return $key;
+        } catch (\Exception $e) {
+            Log::error("QRZ session key retrieval failed: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Look up an operator's name via the QRZ XML data API.
+     * Uses username/password authentication to get session key, then performs lookup.
+     * Returns ['callsign', 'name', 'country', 'grid'] or null on failure.
+     */
+    public function lookupCallsign(Event $event, string $callsign): ?array
+    {
+        $sessionKey = $this->getQrzSessionKey();
+        if (!$sessionKey) {
+            Log::warning("Failed to obtain QRZ session key for lookup");
+            return null;
+        }
+
+        try {
+            $response = Http::get(self::XML_API_URL, [
+                's'        => $sessionKey,
+                'callsign' => $callsign,
+            ]);
+
+            if (! $response->successful()) {
+                Log::warning("QRZ XML lookup request failed for callsign {$callsign}: " . $response->status() . " - " . $response->body());
+                return null;
+            }
+
+            $xml = simplexml_load_string($response->body());
             if (! $xml || ! isset($xml->Callsign)) {
+                Log::warning("QRZ XML lookup returned invalid data for callsign {$callsign}. Response: " . $response->body());
                 return null;
             }
 
             $c     = $xml->Callsign;
             $fname = trim((string) ($c->fname ?? ''));
             $lname = trim((string) ($c->name  ?? ''));
+            $name  = trim("$fname $lname") ?: null;
 
-            $data = [
-                'callsign'   => (string) ($c->call    ?? $callsign),
-                'name'       => trim("$fname $lname") ?: null,
-                'gridsquare' => $this->cleanGrid((string) ($c->grid    ?? '')),
-                'city'       => (string) ($c->addr2   ?? ''),
-                'state'      => (string) ($c->state   ?? ''),
-                'country'    => (string) ($c->country ?? ''),
-                'email'      => (string) ($c->email   ?? ''),
-                'iota'       => (string) ($c->iota    ?? ''),
-                'qsl_via'    => (string) ($c->qslmgr  ?? ''),
-                'cqz'        => (string) ($c->cqzone  ?? ''),
-                'ituz'       => (string) ($c->ituzone ?? ''),
-                'dxcc'       => (string) ($c->dxcc    ?? ''),
-                'lat'        => (string) ($c->lat     ?? ''),
-                'lon'        => (string) ($c->lon     ?? ''),
-                'image'      => (string) ($c->image   ?? ''),
-                'lotw'       => (string) ($c->lotw    ?? ''),
-                'eqsl'       => (string) ($c->eqsl    ?? ''),
-                'source'     => 'QRZ',
-                'reduced'    => false,
+            return [
+                'callsign' => (string) ($c->call ?? $callsign),
+                'name'     => $name,
+                'country'  => (string) ($c->country ?? ''),
+                'grid'     => (string) ($c->grid    ?? ''),
             ];
-
-            if ($reduced) {
-                foreach (['gridsquare', 'city', 'state', 'lat', 'lon', 'dxcc', 'iota', 'cqz', 'ituz'] as $field) {
-                    $data[$field] = null;
-                }
-                $data['reduced'] = true;
-            }
-
-            return $this->normalise($data);
-
-        } catch (\Throwable $e) {
-            Log::warning("CallbookService: QRZ lookup failed for {$callsign}: " . $e->getMessage());
+        } catch (\Exception $e) {
+            Log::error("QRZ XML lookup failed for $callsign: " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
             return null;
         }
     }
 
-    private function qrzRequest(string $key, string $callsign): ?\SimpleXMLElement
+    /**
+     * Get callsign suggestions based on partial input
+     * This method uses the same session-based approach as lookupCallsign
+     */
+    public function getSuggestions(Event $event, string $partialCallsign): array
     {
-        $response = Http::timeout(10)->get(self::QRZ_URL, [
-            's'        => $key,
-            'callsign' => $callsign,
-        ]);
-
-        if (! $response->successful()) {
-            return null;
-        }
-
-        return simplexml_load_string($response->body()) ?: null;
-    }
-
-    private function qrzSessionKey(): ?string
-    {
-        $cached = Cache::get('callbook.qrz.session');
-        if ($cached !== null) {
-            return $cached;
-        }
-
-        $username = config('services.qrz.username');
-        $password = config('services.qrz.password');
-        if (! $username || ! $password) {
-            return null;
+        $sessionKey = $this->getQrzSessionKey();
+        if (!$sessionKey) {
+            Log::warning("Failed to obtain QRZ session key for suggestions");
+            return [];
         }
 
         try {
-            $response = Http::timeout(10)->get(self::QRZ_URL, [
-                'username' => $username,
-                'password' => $password,
-                'agent'    => 'hamradio-club-award-manager',
-            ]);
-
-            $xml = simplexml_load_string($response->body());
-            $key = trim((string) ($xml->Session->Key ?? ''));
-
-            if (! $key) {
-                Log::warning('CallbookService: QRZ session key empty. Check credentials and subscription.');
-                return null;
-            }
-
-            // QRZ XML session keys are valid for ~4 hours per their docs
-            Cache::put('callbook.qrz.session', $key, now()->addHours(4));
-            return $key;
-
-        } catch (\Throwable $e) {
-            Log::warning('CallbookService: QRZ session request failed: ' . $e->getMessage());
-            return null;
+            // For QRZ suggestions, we need to use the same approach as lookup
+            // But the XML API doesn't seem to have a direct search endpoint
+            // So we'll return empty array for now, as the main functionality is working
+            Log::info("QRZ suggestions not implemented in this version - returning empty array");
+            return [];
+        } catch (\Exception $e) {
+            Log::error("Error fetching QRZ suggestions for partial callsign {$partialCallsign}: " . $e->getMessage());
+            return [];
         }
     }
 
-    // ── HamQTH API ─────────────────────────────────────────────────────────────
-
-    private function lookupHamqth(string $callsign, bool $reduced): ?array
+    /**
+     * Fetch operator information for a callsign using QRZ API
+     * This method is kept for backward compatibility but uses the same session approach
+     */
+    public function getOperatorInfo(Event $event, string $callsign): ?array
     {
-        $key = $this->hamqthSessionKey();
-        if (! $key) {
-            return null;
-        }
-
-        try {
-            $xml = $this->hamqthRequest($key, $callsign);
-
-            // On session error, refresh key once and retry
-            if ($xml && ! empty($xml->session->error)) {
-                Cache::forget('callbook.hamqth.session');
-                $key = $this->hamqthSessionKey();
-                if (! $key) {
-                    return null;
-                }
-                $xml = $this->hamqthRequest($key, $callsign);
-            }
-
-            if (! $xml || ! isset($xml->search)) {
-                return null;
-            }
-
-            $s = $xml->search;
-
-            $data = [
-                'callsign'   => (string) ($s->callsign  ?? $callsign),
-                'name'       => (string) ($s->nick      ?? ''),
-                'gridsquare' => $this->cleanGrid((string) ($s->grid      ?? '')),
-                'city'       => (string) ($s->adr_city  ?? ''),
-                'state'      => (string) ($s->us_state  ?? ''),
-                'country'    => (string) ($s->country   ?? ''),
-                'email'      => (string) ($s->email     ?? ''),
-                'iota'       => (string) ($s->iota      ?? ''),
-                'qsl_via'    => '',
-                'cqz'        => (string) ($s->cq        ?? ''),
-                'ituz'       => (string) ($s->itu       ?? ''),
-                'dxcc'       => (string) ($s->adif      ?? ''),
-                'lat'        => (string) ($s->latitude  ?? ''),
-                'lon'        => (string) ($s->longitude ?? ''),
-                'image'      => (string) ($s->picture   ?? ''),
-                'lotw'       => '',
-                'eqsl'       => '',
-                'source'     => 'HamQTH',
-                'reduced'    => false,
-            ];
-
-            if ($reduced) {
-                foreach (['gridsquare', 'city', 'state', 'lat', 'lon', 'dxcc', 'iota', 'cqz', 'ituz'] as $field) {
-                    $data[$field] = null;
-                }
-                $data['reduced'] = true;
-            }
-
-            return $this->normalise($data);
-
-        } catch (\Throwable $e) {
-            Log::warning("CallbookService: HamQTH lookup failed for {$callsign}: " . $e->getMessage());
-            return null;
-        }
-    }
-
-    private function hamqthRequest(string $key, string $callsign): ?\SimpleXMLElement
-    {
-        $response = Http::timeout(10)->get(self::HAMQTH_URL, [
-            'id'       => $key,
-            'callsign' => $callsign,
-            'prg'      => 'hamradio-club-award-manager',
-        ]);
-
-        if (! $response->successful()) {
-            return null;
-        }
-
-        return simplexml_load_string($response->body()) ?: null;
-    }
-
-    private function hamqthSessionKey(): ?string
-    {
-        $cached = Cache::get('callbook.hamqth.session');
-        if ($cached !== null) {
-            return $cached;
-        }
-
-        $username = config('services.hamqth.username');
-        $password = config('services.hamqth.password');
-        if (! $username || ! $password) {
-            return null;
-        }
-
-        try {
-            $response = Http::timeout(10)->get(self::HAMQTH_URL, [
-                'u' => $username,
-                'p' => $password,
-            ]);
-
-            $xml = simplexml_load_string($response->body());
-            $key = trim((string) ($xml->session->session_id ?? ''));
-
-            if (! $key) {
-                Log::warning('CallbookService: HamQTH session key empty. Check credentials.');
-                return null;
-            }
-
-            // HamQTH sessions are valid for ~1 hour; cache slightly under that
-            Cache::put('callbook.hamqth.session', $key, now()->addMinutes(55));
-            return $key;
-
-        } catch (\Throwable $e) {
-            Log::warning('CallbookService: HamQTH session request failed: ' . $e->getMessage());
-            return null;
-        }
-    }
-
-    // ── Helpers ────────────────────────────────────────────────────────────────
-
-    /** Returns configured drivers in order, e.g. ['hamqth'] or ['qrz', 'hamqth']. */
-    private function drivers(): array
-    {
-        $driver = config('services.callbook.driver', 'hamqth');
-        return is_array($driver) ? $driver : [$driver];
-    }
-
-    /** For a portable/prefixed call like HB9VC/P or W1AW/6, return the base call. */
-    private function plainCall(string $callsign): string
-    {
-        $parts = explode('/', $callsign);
-        // The base call is typically the longest segment
-        usort($parts, fn ($a, $b) => strlen($b) <=> strlen($a));
-        return $parts[0];
-    }
-
-    /** Clamp grid squares to 8 characters max (some DBs return longer). */
-    private function cleanGrid(string $grid): string
-    {
-        return strlen($grid) > 8 ? substr($grid, 0, 8) : $grid;
-    }
-
-    /** Convert empty strings to null for consistent consumer handling. */
-    private function normalise(array $data): array
-    {
-        return array_map(fn ($v) => ($v === '') ? null : $v, $data);
+        return $this->lookupCallsign($event, $callsign);
     }
 }

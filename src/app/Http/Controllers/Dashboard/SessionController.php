@@ -312,15 +312,8 @@ class SessionController extends Controller
 
         $prefix = strtoupper(trim($validated['call']));
 
-        $suggestions = Qso::whereHas('log', fn($q) => $q->where('event_id', $event->id))
-            ->where('call', 'like', $prefix . '%')
-            ->distinct()
-            ->orderBy('call')
-            ->limit(8)
-            ->pluck('call')
-            ->map(fn($call) => ['callsign' => $call])
-            ->values()
-            ->toArray();
+        // Use QRZ API for live suggestions
+        $suggestions = app(QrzService::class)->getSuggestions($event, $prefix);
 
         return response()->json(['suggestions' => $suggestions]);
     }

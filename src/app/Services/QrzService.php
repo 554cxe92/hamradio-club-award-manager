@@ -71,11 +71,13 @@ class QrzService
             ]);
 
             if (! $response->successful()) {
+                Log::warning("QRZ XML lookup request failed for callsign {$callsign}: " . $response->status());
                 return null;
             }
 
             $xml = simplexml_load_string($response->body());
             if (! $xml || ! isset($xml->Callsign)) {
+                Log::warning("QRZ XML lookup returned invalid data for callsign {$callsign}");
                 return null;
             }
 

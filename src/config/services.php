@@ -35,6 +35,14 @@ return [
         ],
     ],
 
+    // QRZ.com XML data API — used for live callsign lookups in the cockpit.
+    // Requires a QRZ account with XML data subscription.
+    // Leave empty to fall back to DXCC country name.
+    'qrz' => [
+        'username' => env('QRZ_USERNAME'),
+        'password' => env('QRZ_PASSWORD'),
+    ],
+
     // LoTW signing proxy (tqsl-signing-proxy service)
     // Leave empty to use local tqsl (Docker dev only).
     'lotw_proxy' => [

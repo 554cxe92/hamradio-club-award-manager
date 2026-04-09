@@ -3,12 +3,15 @@
 namespace App\Services;
 
 use App\Models\Event;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class QrzService
 {
-    private const API_URL = 'https://logbook.qrz.com/api';
+    private const API_URL     = 'https://logbook.qrz.com/api';
+    private const XML_API_URL = 'https://xmldata.qrz.com/xml/current/';
+    private const SESSION_KEY = 'qrz_xml_session';
 
     public function __construct(private LoTWService $lotw) {}
 
@@ -48,6 +51,114 @@ class QrzService
         $event->update(['qrz_last_sync_at' => $syncedAt]);
 
         return ['submitted' => $qsos->count(), 'synced_at' => $syncedAt->toISOString()];
+    }
+
+    /**
+     * Look up an operator's name via the QRZ XML data API.
+     * Requires QRZ_USERNAME and QRZ_PASSWORD in .env.
+     * Returns ['callsign', 'name', 'country', 'grid'] or null on failure.
+     */
+    public function lookupCallsign(string $callsign): ?array
+    {
+        $username = config('services.qrz.username');
+        $password = config('services.qrz.password');
+
+        if (! $username || ! $password) {
+            return null;
+        }
+
+        $session = $this->xmlSession($username, $password);
+        if (! $session) {
+            return null;
+        }
+
+        return $this->xmlFetch($callsign, $session, $username, $password);
+    }
+
+    private function xmlFetch(string $callsign, string $session, string $username, string $password): ?array
+    {
+        try {
+            $response = Http::get(self::XML_API_URL, [
+                's'        => $session,
+                'callsign' => $callsign,
+            ]);
+
+            if (! $response->successful()) {
+                return null;
+            }
+
+            $xml = simplexml_load_string($response->body());
+            if (! $xml) {
+                return null;
+            }
+
+            // Refresh cached session key if the response contains a new one
+            if (isset($xml->Session->Key)) {
+                Cache::put(self::SESSION_KEY, (string) $xml->Session->Key, now()->addHours(23));
+            }
+
+            // Handle session expiry — retry once with a fresh session
+            if (isset($xml->Session->Error)) {
+                $err = (string) $xml->Session->Error;
+                if (str_contains($err, 'Session Timeout') || str_contains($err, 'Invalid session')) {
+                    Cache::forget(self::SESSION_KEY);
+                    $fresh = $this->xmlSession($username, $password);
+                    return $fresh ? $this->xmlFetch($callsign, $fresh, $username, $password) : null;
+                }
+                return null;
+            }
+
+            if (! isset($xml->Callsign)) {
+                return null;
+            }
+
+            $c     = $xml->Callsign;
+            $fname = trim((string) ($c->fname ?? ''));
+            $lname = trim((string) ($c->name  ?? ''));
+            $name  = trim("$fname $lname") ?: null;
+
+            return [
+                'callsign' => (string) ($c->call ?? $callsign),
+                'name'     => $name,
+                'country'  => (string) ($c->country ?? ''),
+                'grid'     => (string) ($c->grid    ?? ''),
+            ];
+        } catch (\Exception $e) {
+            Log::error("QRZ XML lookup failed for $callsign: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    private function xmlSession(string $username, string $password): ?string
+    {
+        if ($cached = Cache::get(self::SESSION_KEY)) {
+            return $cached;
+        }
+
+        try {
+            $response = Http::get(self::XML_API_URL, [
+                'username' => $username,
+                'password' => $password,
+                'agent'    => 'HamRadioAwardManager/1.0',
+            ]);
+
+            if (! $response->successful()) {
+                return null;
+            }
+
+            $xml = simplexml_load_string($response->body());
+            if (! $xml || ! isset($xml->Session->Key)) {
+                return null;
+            }
+
+            $key = (string) $xml->Session->Key;
+            Cache::put(self::SESSION_KEY, $key, now()->addHours(23));
+
+            return $key;
+        } catch (\Exception $e) {
+            Log::error('QRZ XML session fetch failed: ' . $e->getMessage());
+            return null;
+        }
     }
 
     /**

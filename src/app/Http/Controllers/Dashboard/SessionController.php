@@ -8,6 +8,7 @@ use App\Models\EventUploader;
 use App\Models\OperatorSession;
 use App\Models\Qso;
 use App\Services\DxccLookupService;
+use App\Services\QrzService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -292,8 +293,15 @@ class SessionController extends Controller
         $this->checkAuthorized($request->user(), $event->id);
 
         $call = strtoupper(trim($validated['call']));
-        $dxcc = app(DxccLookupService::class)->lookup($call);
 
+        // Try QRZ XML API for operator name (needs QRZ_USERNAME + QRZ_PASSWORD in .env)
+        $qrzInfo = app(QrzService::class)->lookupCallsign($call);
+        if ($qrzInfo && ! empty($qrzInfo['name'])) {
+            return response()->json(['name' => $qrzInfo['name']]);
+        }
+
+        // Fallback: show DXCC country name when QRZ credentials are not configured
+        $dxcc = app(DxccLookupService::class)->lookup($call);
         return response()->json([
             'name' => $dxcc ? ($dxcc['country'] ?? null) : null,
         ]);

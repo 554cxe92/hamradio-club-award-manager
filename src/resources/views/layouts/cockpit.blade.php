@@ -13,7 +13,23 @@
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
     <style>[x-cloak] { display: none !important; }</style>
+    <link rel="manifest" href="/manifest.json">
     @stack('styles')
+
+    <script>
+        // Register service worker only for the mobile cockpit PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js', { scope: '/dashboard/cockpit' })
+                    .then(function(registration) {
+                        console.log('Cockpit ServiceWorker registered');
+                    })
+                    .catch(function(error) {
+                        console.log('ServiceWorker registration failed: ', error);
+                    });
+            });
+        }
+    </script>
 </head>
 <body class="h-full bg-gray-50 overscroll-none overflow-hidden">
 

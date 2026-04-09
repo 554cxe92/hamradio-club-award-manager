@@ -6,7 +6,6 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', config('app.name', 'HB9VC Award Logbook'))</title>
     <link rel="icon" href="/favicon.ico" sizes="any">
-    <link rel="manifest" href="/manifest.json">
 
     {{-- Tailwind CSS via CDN (replaced by Vite build in production) --}}
     <script src="https://cdn.tailwindcss.com"></script>
@@ -18,16 +17,10 @@
     @stack('styles')
     
     <script>
-        // Register service worker for PWA
+        // Unregister any stale service worker on non-cockpit pages
         if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function() {
-                navigator.serviceWorker.register('/sw.js')
-                    .then(function(registration) {
-                        console.log('ServiceWorker registration successful');
-                    })
-                    .catch(function(error) {
-                        console.log('ServiceWorker registration failed: ', error);
-                    });
+            navigator.serviceWorker.getRegistrations().then(function(registrations) {
+                registrations.forEach(function(r) { r.unregister(); });
             });
         }
     </script>

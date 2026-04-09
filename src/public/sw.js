@@ -1,70 +1,56 @@
 // Service worker for HAM Radio Activation Cockpit PWA
-// This service worker handles caching and offline functionality
+// Scoped to /dashboard/cockpit — handles caching and offline fallback
 
-const CACHE_NAME = 'activation-cockpit-v1';
+const CACHE_NAME = 'activation-cockpit-v2';
 const urlsToCache = [
-  '/',
-  '/dashboard/cockpit?device=phone',
+  '/dashboard/cockpit',
   '/css/app.css',
   '/js/app.js',
   '/favicon.ico',
-  '/racs_logo.png',
-  '/manifest.json'
+  '/racs_logo.png'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => {
-        return cache.addAll(urlsToCache);
-      })
+      .then((cache) => cache.addAll(urlsToCache))
   );
 });
 
 self.addEventListener('fetch', (event) => {
+  // Only handle requests within our scope
+  const url = new URL(event.request.url);
+  if (!url.pathname.startsWith('/dashboard/cockpit')) {
+    // Let non-cockpit requests pass through to the network untouched
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request)
+    fetch(event.request)
       .then((response) => {
-        // Cache hit - return response
-        if (response) {
-          return response;
-        }
-        
-        // Otherwise, fetch from network
-        return fetch(event.request).then((response) => {
-          // Check if we received a valid response
-          if (!response || response.status !== 200 || response.type !== 'basic') {
-            return response;
-          }
-          
-          // Clone the response for caching
+        // Cache successful responses
+        if (response && response.status === 200 && response.type === 'basic') {
           const responseToCache = response.clone();
-          
-          caches.open(CACHE_NAME)
-            .then((cache) => {
-              cache.put(event.request, responseToCache);
-            });
-          
-          return response;
-        });
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, responseToCache);
+          });
+        }
+        return response;
       })
       .catch(() => {
-        // Fallback to cached version if network fails
-        return caches.match('/dashboard/cockpit?device=phone');
+        // Offline fallback: serve cached cockpit page
+        return caches.match('/dashboard/cockpit');
       })
   );
 });
 
 self.addEventListener('activate', (event) => {
-  const cacheWhitelist = [CACHE_NAME];
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (cacheWhitelist.indexOf(cacheName) === -1) {
-            return caches.delete(cacheName);
-          }
-        })
+        cacheNames
+          .filter((name) => name !== CACHE_NAME)
+          .map((name) => caches.delete(name))
       );
     })
   );

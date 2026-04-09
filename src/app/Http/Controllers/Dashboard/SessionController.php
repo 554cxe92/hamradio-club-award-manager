@@ -292,18 +292,11 @@ class SessionController extends Controller
         $event = Event::findOrFail($validated['event_id']);
         $this->checkAuthorized($request->user(), $event->id);
 
-        $call = strtoupper(trim($validated['call']));
-
-        // Try QRZ XML API for operator name (needs qrz_username + qrz_password on the event)
+        $call    = strtoupper(trim($validated['call']));
         $qrzInfo = app(QrzService::class)->lookupCallsign($event, $call);
-        if ($qrzInfo && ! empty($qrzInfo['name'])) {
-            return response()->json(['name' => $qrzInfo['name']]);
-        }
 
-        // Fallback: show DXCC country name when QRZ credentials are not configured
-        $dxcc = app(DxccLookupService::class)->lookup($call);
         return response()->json([
-            'name' => $dxcc ? ($dxcc['country'] ?? null) : null,
+            'name' => ($qrzInfo && ! empty($qrzInfo['name'])) ? $qrzInfo['name'] : null,
         ]);
     }
 

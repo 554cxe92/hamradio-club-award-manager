@@ -48,6 +48,11 @@ class LoginController extends Controller
             return redirect()->intended(route('admin.index'));
         }
 
+        $deviceType = $request->attributes->get('device_type', 'desktop');
+        if (in_array($deviceType, ['phone', 'tablet'], true)) {
+            return redirect()->intended(route('dashboard.cockpit'));
+        }
+
         return redirect()->intended(route('dashboard.index'));
     }
 }

@@ -20,9 +20,9 @@ class DashboardController extends Controller
         
         // Only redirect if the user is accessing the dashboard route directly (not via PWA)
         // and the device is mobile/tablet
-        if (in_array($device, ['phone', 'tablet'], true) && 
-            !$request->query('device') && 
-            !$request->headers->get('X-Requested-With') === 'XMLHttpRequest') {
+        if (in_array($device, ['phone', 'tablet'], true) &&
+            ! $request->query('device') &&
+            $request->headers->get('X-Requested-With') !== 'XMLHttpRequest') {
             return redirect()->route('dashboard.cockpit');
         }
 

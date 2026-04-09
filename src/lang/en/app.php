@@ -221,7 +221,8 @@ return [
     'cockpit' => [
         'selectEvent'          => 'Select Event',
         'newContact'           => 'New Contact',
-        'callsignPlaceholder'  => 'CALLSIGN',
+        'callsignPlaceholder'     => 'CALLSIGN',
+        'operatorNamePlaceholder' => 'Operator name',
         'recentQsos'           => 'Recent QSOs',
         'noEvents'             => 'No active events',
         'noQsosYet'            => 'No QSOs yet — start logging!',

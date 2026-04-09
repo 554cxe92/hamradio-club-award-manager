@@ -77,7 +77,9 @@ class EventAdminController extends Controller
             'lotw_password'      => ['sometimes', 'nullable', 'string'],
             'lotw_cert_password' => ['sometimes', 'nullable', 'string'],
             // QRZ
-            'qrz_api_key'        => ['sometimes', 'nullable', 'string'],
+            'qrz_api_key'   => ['sometimes', 'nullable', 'string'],
+            'qrz_username'  => ['sometimes', 'nullable', 'string', 'max:100'],
+            'qrz_password'  => ['sometimes', 'nullable', 'string', 'max:255'],
         ]);
 
         if (isset($data['callsign'])) {

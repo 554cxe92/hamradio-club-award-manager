@@ -55,27 +55,28 @@ class QrzService
 
     /**
      * Look up an operator's name via the QRZ XML data API.
-     * Requires QRZ_USERNAME and QRZ_PASSWORD in .env.
+     * Uses the event's qrz_username / qrz_password credentials.
      * Returns ['callsign', 'name', 'country', 'grid'] or null on failure.
      */
-    public function lookupCallsign(string $callsign): ?array
+    public function lookupCallsign(Event $event, string $callsign): ?array
     {
-        $username = config('services.qrz.username');
-        $password = config('services.qrz.password');
+        $username = $event->qrz_username;
+        $password = $event->qrz_password;
 
         if (! $username || ! $password) {
             return null;
         }
 
-        $session = $this->xmlSession($username, $password);
+        $cacheKey = self::SESSION_KEY . '_' . $event->id;
+        $session  = $this->xmlSession($username, $password, $cacheKey);
         if (! $session) {
             return null;
         }
 
-        return $this->xmlFetch($callsign, $session, $username, $password);
+        return $this->xmlFetch($callsign, $session, $username, $password, $cacheKey);
     }
 
-    private function xmlFetch(string $callsign, string $session, string $username, string $password): ?array
+    private function xmlFetch(string $callsign, string $session, string $username, string $password, string $cacheKey): ?array
     {
         try {
             $response = Http::get(self::XML_API_URL, [
@@ -94,16 +95,16 @@ class QrzService
 
             // Refresh cached session key if the response contains a new one
             if (isset($xml->Session->Key)) {
-                Cache::put(self::SESSION_KEY, (string) $xml->Session->Key, now()->addHours(23));
+                Cache::put($cacheKey, (string) $xml->Session->Key, now()->addHours(23));
             }
 
             // Handle session expiry — retry once with a fresh session
             if (isset($xml->Session->Error)) {
                 $err = (string) $xml->Session->Error;
                 if (str_contains($err, 'Session Timeout') || str_contains($err, 'Invalid session')) {
-                    Cache::forget(self::SESSION_KEY);
-                    $fresh = $this->xmlSession($username, $password);
-                    return $fresh ? $this->xmlFetch($callsign, $fresh, $username, $password) : null;
+                    Cache::forget($cacheKey);
+                    $fresh = $this->xmlSession($username, $password, $cacheKey);
+                    return $fresh ? $this->xmlFetch($callsign, $fresh, $username, $password, $cacheKey) : null;
                 }
                 return null;
             }
@@ -129,9 +130,9 @@ class QrzService
         }
     }
 
-    private function xmlSession(string $username, string $password): ?string
+    private function xmlSession(string $username, string $password, string $cacheKey): ?string
     {
-        if ($cached = Cache::get(self::SESSION_KEY)) {
+        if ($cached = Cache::get($cacheKey)) {
             return $cached;
         }
 
@@ -152,7 +153,7 @@ class QrzService
             }
 
             $key = (string) $xml->Session->Key;
-            Cache::put(self::SESSION_KEY, $key, now()->addHours(23));
+            Cache::put($cacheKey, $key, now()->addHours(23));
 
             return $key;
         } catch (\Exception $e) {

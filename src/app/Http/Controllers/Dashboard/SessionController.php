@@ -294,8 +294,8 @@ class SessionController extends Controller
 
         $call = strtoupper(trim($validated['call']));
 
-        // Try QRZ XML API for operator name (needs QRZ_USERNAME + QRZ_PASSWORD in .env)
-        $qrzInfo = app(QrzService::class)->lookupCallsign($call);
+        // Try QRZ XML API for operator name (needs qrz_username + qrz_password on the event)
+        $qrzInfo = app(QrzService::class)->lookupCallsign($event, $call);
         if ($qrzInfo && ! empty($qrzInfo['name'])) {
             return response()->json(['name' => $qrzInfo['name']]);
         }

@@ -406,10 +406,6 @@ return [
         'qrzDesc'              => 'Submit QSOs to QRZ.com Logbook via the QRZ API.',
         'qrzApiKey'            => 'QRZ.com API Key',
         'qrzApiKeyHint'        => 'Found in QRZ.com → Logbook → Settings → API Key.',
-        'qrzXmlUsername'       => 'QRZ.com Username',
-        'qrzXmlUsernameHint'   => 'Your QRZ.com account username — used for live callsign lookups in the cockpit.',
-        'qrzXmlPassword'       => 'QRZ.com Password',
-        'qrzXmlPasswordHint'   => 'Your QRZ.com account password. Requires an XML data subscription.',
         'submitQrz'            => 'Submit to QRZ.com',
 
         // Planner tab

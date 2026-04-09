@@ -16,7 +16,7 @@ class Event extends Model
         'allowed_bands_modes', 'qsl_pdf_path',
         'lotw_callsign', 'lotw_location', 'lotw_dxcc', 'lotw_username', 'lotw_password',
         'lotw_cert_path', 'lotw_cert_password', 'lotw_last_sync_at',
-        'qrz_api_key', 'qrz_username', 'qrz_password', 'qrz_last_sync_at',
+        'qrz_api_key', 'qrz_last_sync_at',
     ];
 
     protected function casts(): array
@@ -32,7 +32,6 @@ class Event extends Model
             'lotw_password'        => 'encrypted',
             'lotw_cert_password'   => 'encrypted',
             'qrz_api_key'          => 'encrypted',
-            'qrz_password'         => 'encrypted',
         ];
     }
 

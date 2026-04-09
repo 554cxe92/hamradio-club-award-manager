@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Event;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -11,7 +10,6 @@ class QrzService
 {
     private const API_URL     = 'https://logbook.qrz.com/api';
     private const XML_API_URL = 'https://xmldata.qrz.com/xml/current/';
-    private const SESSION_KEY = 'qrz_xml_session';
 
     public function __construct(private LoTWService $lotw) {}
 
@@ -55,32 +53,20 @@ class QrzService
 
     /**
      * Look up an operator's name via the QRZ XML data API.
-     * Uses the event's qrz_username / qrz_password credentials.
+     * Uses the event's qrz_api_key directly as the session key —
+     * the same key used for logbook uploads works for XML lookups too.
      * Returns ['callsign', 'name', 'country', 'grid'] or null on failure.
      */
     public function lookupCallsign(Event $event, string $callsign): ?array
     {
-        $username = $event->qrz_username;
-        $password = $event->qrz_password;
-
-        if (! $username || ! $password) {
+        $apiKey = $event->qrz_api_key;
+        if (! $apiKey) {
             return null;
         }
 
-        $cacheKey = self::SESSION_KEY . '_' . $event->id;
-        $session  = $this->xmlSession($username, $password, $cacheKey);
-        if (! $session) {
-            return null;
-        }
-
-        return $this->xmlFetch($callsign, $session, $username, $password, $cacheKey);
-    }
-
-    private function xmlFetch(string $callsign, string $session, string $username, string $password, string $cacheKey): ?array
-    {
         try {
             $response = Http::get(self::XML_API_URL, [
-                's'        => $session,
+                's'        => $apiKey,
                 'callsign' => $callsign,
             ]);
 
@@ -89,27 +75,7 @@ class QrzService
             }
 
             $xml = simplexml_load_string($response->body());
-            if (! $xml) {
-                return null;
-            }
-
-            // Refresh cached session key if the response contains a new one
-            if (isset($xml->Session->Key)) {
-                Cache::put($cacheKey, (string) $xml->Session->Key, now()->addHours(23));
-            }
-
-            // Handle session expiry — retry once with a fresh session
-            if (isset($xml->Session->Error)) {
-                $err = (string) $xml->Session->Error;
-                if (str_contains($err, 'Session Timeout') || str_contains($err, 'Invalid session')) {
-                    Cache::forget($cacheKey);
-                    $fresh = $this->xmlSession($username, $password, $cacheKey);
-                    return $fresh ? $this->xmlFetch($callsign, $fresh, $username, $password, $cacheKey) : null;
-                }
-                return null;
-            }
-
-            if (! isset($xml->Callsign)) {
+            if (! $xml || ! isset($xml->Callsign)) {
                 return null;
             }
 
@@ -126,38 +92,6 @@ class QrzService
             ];
         } catch (\Exception $e) {
             Log::error("QRZ XML lookup failed for $callsign: " . $e->getMessage());
-            return null;
-        }
-    }
-
-    private function xmlSession(string $username, string $password, string $cacheKey): ?string
-    {
-        if ($cached = Cache::get($cacheKey)) {
-            return $cached;
-        }
-
-        try {
-            $response = Http::get(self::XML_API_URL, [
-                'username' => $username,
-                'password' => $password,
-                'agent'    => 'HamRadioAwardManager/1.0',
-            ]);
-
-            if (! $response->successful()) {
-                return null;
-            }
-
-            $xml = simplexml_load_string($response->body());
-            if (! $xml || ! isset($xml->Session->Key)) {
-                return null;
-            }
-
-            $key = (string) $xml->Session->Key;
-            Cache::put($cacheKey, $key, now()->addHours(23));
-
-            return $key;
-        } catch (\Exception $e) {
-            Log::error('QRZ XML session fetch failed: ' . $e->getMessage());
             return null;
         }
     }

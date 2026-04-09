@@ -41,6 +41,8 @@ function cockpit() {
         qsoFlash:   false,
         qsoError:   null,
         gpsGridsquare: '',
+        operatorName: null,
+        suggestions: [],
 
         // QSO inline editing
         editingQsoId: null,
@@ -188,6 +190,8 @@ function cockpit() {
                     this.qso.rst_sent = '';
                     this.qso.rst_rcvd = '';
                     this.qso.gridsquare = '';
+                    this.operatorName = null;
+                    this.suggestions = [];
 
                     this.qsoFlash = true;
                     setTimeout(() => this.qsoFlash = false, 600);
@@ -206,6 +210,94 @@ function cockpit() {
             } finally {
                 this.qsoSaving = false;
             }
+        },
+
+        // ── Fetch operator name from QRZ API ─────────────────────────────────
+        async fetchOperatorName() {
+            if (!this.activeSession || !this.qso.call.trim()) {
+                this.operatorName = null;
+                this.suggestions = [];
+                return;
+            }
+
+            // Only fetch if we have a complete callsign (at least 3 characters)
+            if (this.qso.call.length < 3) {
+                this.operatorName = null;
+                this.suggestions = [];
+                return;
+            }
+
+            try {
+                const response = await fetch('{{ route("dashboard.session.qrz.lookup") }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        event_id: this.activeSession.event_id,
+                        call: this.qso.call.trim().toUpperCase(),
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    this.operatorName = data.name || null;
+                    this.suggestions = [];
+                } else {
+                    this.operatorName = null;
+                }
+            } catch (e) {
+                this.operatorName = null;
+            }
+        },
+
+        // ── Fetch callsign suggestions from QRZ API ─────────────────────────
+        async fetchSuggestions() {
+            if (!this.activeSession || !this.qso.call.trim()) {
+                this.suggestions = [];
+                return;
+            }
+
+            // Only fetch suggestions if we have at least 2 characters
+            if (this.qso.call.length < 2) {
+                this.suggestions = [];
+                return;
+            }
+
+            try {
+                const response = await fetch('{{ route("dashboard.session.qrz.search") }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        event_id: this.activeSession.event_id,
+                        call: this.qso.call.trim().toUpperCase(),
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    this.suggestions = data.suggestions || [];
+                } else {
+                    this.suggestions = [];
+                }
+            } catch (e) {
+                this.suggestions = [];
+            }
+        },
+
+        // ── Select a suggestion ──────────────────────────────────────────────
+        selectSuggestion(callsign) {
+            this.qso.call = callsign;
+            this.operatorName = null;
+            this.suggestions = [];
         },
 
         // ── QSO Inline Editing ────────────────────────────────────────────

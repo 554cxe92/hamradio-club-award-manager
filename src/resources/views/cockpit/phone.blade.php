@@ -75,7 +75,7 @@
                 <div>
                     <input type="text" id="cockpit-call-input"
                            x-model="qso.call"
-                           @input="qso.call = qso.call.toUpperCase()"
+                           @input="qso.call = qso.call.toUpperCase(); fetchOperatorName(); fetchSuggestions()"
                            inputmode="text"
                            autocomplete="off"
                            autocorrect="off"
@@ -83,6 +83,22 @@
                            spellcheck="false"
                            placeholder="{{ __('app.cockpit.callsignPlaceholder') }}"
                            class="w-full text-2xl font-mono font-bold text-center border-2 border-gray-200 rounded-xl py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-300">
+                </div>
+                
+                {{-- Operator name display --}}
+                <div x-show="operatorName" x-cloak>
+                    <p class="text-center text-sm font-bold text-gray-600" x-text="operatorName"></p>
+                </div>
+
+                {{-- Callsign suggestions --}}
+                <div x-show="suggestions.length > 0" x-cloak class="mt-2">
+                    <div class="bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
+                        <template x-for="suggestion in suggestions" :key="suggestion.callsign">
+                            <div @click="selectSuggestion(suggestion.callsign)"
+                                 class="px-4 py-2 border-b border-gray-100 cursor-pointer hover:bg-gray-50 text-sm font-mono"
+                                 x-text="suggestion.callsign"></div>
+                        </template>
+                    </div>
                 </div>
 
                 {{-- RST fields --}}

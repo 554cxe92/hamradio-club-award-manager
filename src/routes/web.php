@@ -101,6 +101,8 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::patch('/session/qso/{qso}',    [SessionController::class, 'updateQso'])->name('session.qso.update');
         Route::post ('/session/validate-adif',[SessionController::class, 'validateAdif'])->name('session.validate-adif');
         Route::get  ('/session/live/{event}', [SessionController::class, 'liveOperators'])->name('session.live');
+        Route::post ('/session/qrz/lookup',    [SessionController::class, 'qrzLookup'])->name('session.qrz.lookup');
+        Route::post ('/session/qrz/search',    [SessionController::class, 'qrzSearch'])->name('session.qrz.search');
 
         Route::get   ('/profile', [App\Http\Controllers\Dashboard\ProfileController::class, 'show'])->name('profile');
         Route::patch('/profile', [App\Http\Controllers\Dashboard\ProfileController::class, 'update'])->name('profile.update');

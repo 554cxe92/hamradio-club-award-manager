@@ -53,17 +53,17 @@ class LoginController extends Controller
             $deviceType = 'desktop';
         }
 
+        // Route by role + device. Don't use intended() — a stale url.intended
+        // (e.g. /dashboard/cockpit from a prior unauthenticated visit) would
+        // override our device-based routing and send desktop users to cockpit.
+        $request->session()->forget('url.intended');
+
+        $isMobile = in_array($deviceType, ['phone', 'tablet'], true);
+
         if ($profile->user->isAdmin()) {
-            if (in_array($deviceType, ['phone', 'tablet'], true)) {
-                return redirect()->intended(route('dashboard.cockpit'));
-            }
-            return redirect()->intended(route('admin.index'));
+            return redirect()->route($isMobile ? 'dashboard.cockpit' : 'admin.index');
         }
 
-        if (in_array($deviceType, ['phone', 'tablet'], true)) {
-            return redirect()->intended(route('dashboard.cockpit'));
-        }
-
-        return redirect()->intended(route('dashboard.index'));
+        return redirect()->route($isMobile ? 'dashboard.cockpit' : 'dashboard.index');
     }
 }

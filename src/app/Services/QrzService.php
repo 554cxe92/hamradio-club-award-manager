@@ -61,6 +61,7 @@ class QrzService
     {
         $apiKey = $event->qrz_api_key;
         if (! $apiKey) {
+            Log::warning("No QRZ API key configured for event ID " . $event->id);
             return null;
         }
 
@@ -71,13 +72,13 @@ class QrzService
             ]);
 
             if (! $response->successful()) {
-                Log::warning("QRZ XML lookup request failed for callsign {$callsign}: " . $response->status());
+                Log::warning("QRZ XML lookup request failed for callsign {$callsign}: " . $response->status() . " - " . $response->body());
                 return null;
             }
 
             $xml = simplexml_load_string($response->body());
             if (! $xml || ! isset($xml->Callsign)) {
-                Log::warning("QRZ XML lookup returned invalid data for callsign {$callsign}");
+                Log::warning("QRZ XML lookup returned invalid data for callsign {$callsign}. Response: " . $response->body());
                 return null;
             }
 
@@ -93,7 +94,7 @@ class QrzService
                 'grid'     => (string) ($c->grid    ?? ''),
             ];
         } catch (\Exception $e) {
-            Log::error("QRZ XML lookup failed for $callsign: " . $e->getMessage());
+            Log::error("QRZ XML lookup failed for $callsign: " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
             return null;
         }
     }

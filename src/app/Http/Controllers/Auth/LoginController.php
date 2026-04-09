@@ -38,17 +38,28 @@ class LoginController extends Controller
         Auth::login($profile->user, $request->boolean('remember'));
         $request->session()->regenerate();
 
-        // Redirect admin → /admin, operator → /dashboard
-        // But if admin is on mobile device, redirect to main page instead
+        // Clear any stale device_override (e.g. left from a previous ?device=phone test),
+        // so subsequent requests detect the real device from UA.
+        $request->session()->forget('device_override');
+
+        // Detect device from UA directly — request attributes may already reflect
+        // the old (stale) session override that ran before we cleared it above.
+        $ua = $request->userAgent() ?? '';
+        if (str_contains($ua, 'iPad') || (str_contains($ua, 'Android') && ! str_contains($ua, 'Mobile'))) {
+            $deviceType = 'tablet';
+        } elseif (str_contains($ua, 'iPhone') || (str_contains($ua, 'Android') && str_contains($ua, 'Mobile')) || str_contains($ua, 'Windows Phone')) {
+            $deviceType = 'phone';
+        } else {
+            $deviceType = 'desktop';
+        }
+
         if ($profile->user->isAdmin()) {
-            $deviceType = $request->attributes->get('device_type', 'desktop');
             if (in_array($deviceType, ['phone', 'tablet'], true)) {
                 return redirect()->intended(route('dashboard.cockpit'));
             }
             return redirect()->intended(route('admin.index'));
         }
 
-        $deviceType = $request->attributes->get('device_type', 'desktop');
         if (in_array($deviceType, ['phone', 'tablet'], true)) {
             return redirect()->intended(route('dashboard.cockpit'));
         }

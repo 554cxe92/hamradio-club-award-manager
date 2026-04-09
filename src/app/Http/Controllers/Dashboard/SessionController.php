@@ -8,6 +8,7 @@ use App\Models\EventUploader;
 use App\Models\OperatorSession;
 use App\Models\Qso;
 use App\Services\DxccLookupService;
+use App\Services\QrzService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -279,6 +280,38 @@ class SessionController extends Controller
         }
 
         return response()->json(['ok' => true, 'qso' => $qso->fresh()]);
+    }
+
+    public function qrzLookup(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'event_id' => 'required|integer|exists:events,id',
+            'call'     => 'required|string|max:20',
+        ]);
+
+        $event = Event::findOrFail($validated['event_id']);
+        $this->checkAuthorized($request->user(), $event->id);
+
+        $info = app(QrzService::class)->getOperatorInfo($event, strtoupper(trim($validated['call'])));
+
+        return response()->json([
+            'name' => $info ? ($info['name'] ?: null) : null,
+        ]);
+    }
+
+    public function qrzSearch(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'event_id' => 'required|integer|exists:events,id',
+            'call'     => 'required|string|max:20',
+        ]);
+
+        $event = Event::findOrFail($validated['event_id']);
+        $this->checkAuthorized($request->user(), $event->id);
+
+        $suggestions = app(QrzService::class)->getSuggestions($event, strtoupper(trim($validated['call'])));
+
+        return response()->json(['suggestions' => $suggestions]);
     }
 
     private function checkAuthorized($user, int $eventId): void

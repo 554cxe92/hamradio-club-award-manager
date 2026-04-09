@@ -86,12 +86,10 @@
                                class="w-full text-4xl font-mono font-bold text-center border-2 border-gray-200 rounded-2xl py-5 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-300">
                     </div>
                     
-                    {{-- Operator name (read-only) --}}
-                    <div>
-                        <input type="text" readonly
-                               :value="operatorName ?? ''"
-                               placeholder="{{ __('app.cockpit.operatorNamePlaceholder') }}"
-                               class="w-full text-sm font-semibold text-center text-gray-600 border-2 border-gray-100 bg-gray-50 rounded-2xl py-3 placeholder-gray-300 cursor-default">
+                    {{-- Operator name (read-only display) --}}
+                    <div class="w-full text-sm font-semibold text-center border-2 border-gray-100 bg-gray-50 rounded-2xl py-3 min-h-[3rem] flex items-center justify-center select-none">
+                        <span x-show="operatorName" x-text="operatorName" class="text-gray-700"></span>
+                        <span x-show="!operatorName" class="text-gray-300">{{ __('app.cockpit.operatorNamePlaceholder') }}</span>
                     </div>
                     
                     {{-- Callsign suggestions --}}

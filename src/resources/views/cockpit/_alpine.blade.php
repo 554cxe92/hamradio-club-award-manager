@@ -214,16 +214,8 @@ function cockpit() {
 
         // ── Fetch operator name from QRZ API ─────────────────────────────────
         async fetchOperatorName() {
-            if (!this.activeSession || !this.qso.call.trim()) {
+            if (!this.activeSession || !this.qso.call.trim() || this.qso.call.length < 3) {
                 this.operatorName = null;
-                this.suggestions = [];
-                return;
-            }
-
-            // Only fetch if we have a complete callsign (at least 3 characters)
-            if (this.qso.call.length < 3) {
-                this.operatorName = null;
-                this.suggestions = [];
                 return;
             }
 
@@ -242,13 +234,7 @@ function cockpit() {
                 });
 
                 const data = await response.json();
-
-                if (response.ok) {
-                    this.operatorName = data.name || null;
-                    this.suggestions = [];
-                } else {
-                    this.operatorName = null;
-                }
+                this.operatorName = response.ok ? (data.name || null) : null;
             } catch (e) {
                 this.operatorName = null;
             }
@@ -296,8 +282,8 @@ function cockpit() {
         // ── Select a suggestion ──────────────────────────────────────────────
         selectSuggestion(callsign) {
             this.qso.call = callsign;
-            this.operatorName = null;
             this.suggestions = [];
+            this.fetchOperatorName();
         },
 
         // ── QSO Inline Editing ────────────────────────────────────────────

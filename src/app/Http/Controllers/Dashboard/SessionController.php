@@ -8,7 +8,6 @@ use App\Models\EventUploader;
 use App\Models\OperatorSession;
 use App\Models\Qso;
 use App\Services\DxccLookupService;
-use App\Services\QrzService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -292,10 +291,11 @@ class SessionController extends Controller
         $event = Event::findOrFail($validated['event_id']);
         $this->checkAuthorized($request->user(), $event->id);
 
-        $info = app(QrzService::class)->getOperatorInfo($event, strtoupper(trim($validated['call'])));
+        $call = strtoupper(trim($validated['call']));
+        $dxcc = app(DxccLookupService::class)->lookup($call);
 
         return response()->json([
-            'name' => $info ? ($info['name'] ?: null) : null,
+            'name' => $dxcc ? ($dxcc['country'] ?? null) : null,
         ]);
     }
 
@@ -309,7 +309,17 @@ class SessionController extends Controller
         $event = Event::findOrFail($validated['event_id']);
         $this->checkAuthorized($request->user(), $event->id);
 
-        $suggestions = app(QrzService::class)->getSuggestions($event, strtoupper(trim($validated['call'])));
+        $prefix = strtoupper(trim($validated['call']));
+
+        $suggestions = Qso::whereHas('log', fn($q) => $q->where('event_id', $event->id))
+            ->where('call', 'like', $prefix . '%')
+            ->distinct()
+            ->orderBy('call')
+            ->limit(8)
+            ->pluck('call')
+            ->map(fn($call) => ['callsign' => $call])
+            ->values()
+            ->toArray();
 
         return response()->json(['suggestions' => $suggestions]);
     }

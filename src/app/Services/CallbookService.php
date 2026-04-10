@@ -161,6 +161,8 @@ class CallbookService
             return null;
         }
 
+        Log::info("Callsign lookup for {$callsign} via {$this->source()}");
+
         if ($this->source() === 'hamqth') {
             return $this->lookupHamQth($callsign, $sessionKey);
         }

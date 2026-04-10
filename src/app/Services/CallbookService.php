@@ -15,7 +15,7 @@ class CallbookService
 
     private function source(): string
     {
-        return strtolower(env('CALLBOOK_SOURCE', 'qrz'));
+        return strtolower(env('CALLBOOK_DRIVER', 'qrz'));
     }
 
     public function submit(Event $event): array
@@ -157,11 +157,11 @@ class CallbookService
     {
         $sessionKey = $this->getSessionKey();
         if (!$sessionKey) {
-            Log::warning("Failed to obtain session key for callsign lookup (source: {$this->source()})");
+            Log::warning("Failed to obtain session key for callsign lookup (driver: {$this->source()})");
             return null;
         }
 
-        Log::info("Callsign lookup for {$callsign} via {$this->source()}");
+        Log::info("Callsign lookup for {$callsign} via " . strtoupper($this->source()));
 
         if ($this->source() === 'hamqth') {
             return $this->lookupHamQth($callsign, $sessionKey);

@@ -8,9 +8,15 @@ use Illuminate\Support\Facades\Log;
 
 class CallbookService
 {
-    private const XML_API_URL = 'https://xmldata.qrz.com/xml/current/';
+    private const QRZ_API_URL     = 'https://xmldata.qrz.com/xml/current/';
+    private const HAMQTH_API_URL  = 'https://www.hamqth.com/xml.php';
 
     public function __construct(private LoTWService $lotw) {}
+
+    private function source(): string
+    {
+        return strtolower(env('CALLBOOK_SOURCE', 'qrz'));
+    }
 
     public function submit(Event $event): array
     {
@@ -51,20 +57,29 @@ class CallbookService
     }
 
     /**
-     * Get a session key from QRZ using username/password
+     * Obtain a session key from the configured callbook source (QRZ or HamQTH).
      */
+    private function getSessionKey(): ?string
+    {
+        if ($this->source() === 'hamqth') {
+            return $this->getHamQthSessionKey();
+        }
+
+        return $this->getQrzSessionKey();
+    }
+
     private function getQrzSessionKey(): ?string
     {
         $username = env('QRZ_USERNAME');
         $password = env('QRZ_PASSWORD');
-        
+
         if (!$username || !$password) {
             Log::warning("QRZ username or password not configured in .env");
             return null;
         }
 
         try {
-            $response = Http::get(self::XML_API_URL, [
+            $response = Http::get(self::QRZ_API_URL, [
                 'username' => $username,
                 'password' => $password,
                 'agent'    => 'hamradio-club-award-manager',
@@ -94,33 +109,81 @@ class CallbookService
         }
     }
 
-    /**
-     * Look up an operator's name via the QRZ XML data API.
-     * Uses username/password authentication to get session key, then performs lookup.
-     * Returns ['callsign', 'name', 'country', 'grid'] or null on failure.
-     */
-    public function lookupCallsign(Event $event, string $callsign): ?array
+    private function getHamQthSessionKey(): ?string
     {
-        $sessionKey = $this->getQrzSessionKey();
-        if (!$sessionKey) {
-            Log::warning("Failed to obtain QRZ session key for lookup");
+        $username = env('HAMQTH_USERNAME');
+        $password = env('HAMQTH_PASSWORD');
+
+        if (!$username || !$password) {
+            Log::warning("HamQTH username or password not configured in .env");
             return null;
         }
 
         try {
-            $response = Http::get(self::XML_API_URL, [
-                's'        => $sessionKey,
-                'callsign' => $callsign,
+            $response = Http::get(self::HAMQTH_API_URL, [
+                'u' => $username,
+                'p' => $password,
             ]);
 
-            if (! $response->successful()) {
-                Log::warning("QRZ XML lookup request failed for callsign {$callsign}: " . $response->status() . " - " . $response->body());
+            if (!$response->successful()) {
+                Log::warning("HamQTH session request failed: " . $response->status() . " - " . $response->body());
                 return null;
             }
 
             $xml = simplexml_load_string($response->body());
-            if (! $xml || ! isset($xml->Callsign)) {
-                Log::warning("QRZ XML lookup returned invalid data for callsign {$callsign}. Response: " . $response->body());
+            if (!$xml || !isset($xml->session->session_id)) {
+                Log::warning("HamQTH session response invalid: " . $response->body());
+                return null;
+            }
+
+            $key = trim((string) $xml->session->session_id);
+            if (empty($key)) {
+                Log::warning("HamQTH session_id is empty");
+                return null;
+            }
+
+            return $key;
+        } catch (\Exception $e) {
+            Log::error("HamQTH session key retrieval failed: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Look up an operator via the configured callbook source.
+     * Returns ['callsign', 'name', 'country', 'grid'] or null on failure.
+     */
+    public function lookupCallsign(Event $event, string $callsign): ?array
+    {
+        $sessionKey = $this->getSessionKey();
+        if (!$sessionKey) {
+            Log::warning("Failed to obtain session key for callsign lookup (source: {$this->source()})");
+            return null;
+        }
+
+        if ($this->source() === 'hamqth') {
+            return $this->lookupHamQth($callsign, $sessionKey);
+        }
+
+        return $this->lookupQrz($callsign, $sessionKey);
+    }
+
+    private function lookupQrz(string $callsign, string $sessionKey): ?array
+    {
+        try {
+            $response = Http::get(self::QRZ_API_URL, [
+                's'        => $sessionKey,
+                'callsign' => $callsign,
+            ]);
+
+            if (!$response->successful()) {
+                Log::warning("QRZ XML lookup failed for {$callsign}: " . $response->status() . " - " . $response->body());
+                return null;
+            }
+
+            $xml = simplexml_load_string($response->body());
+            if (!$xml || !isset($xml->Callsign)) {
+                Log::warning("QRZ XML lookup returned invalid data for {$callsign}. Response: " . $response->body());
                 return null;
             }
 
@@ -141,34 +204,46 @@ class CallbookService
         }
     }
 
-    /**
-     * Get callsign suggestions based on partial input
-     * This method uses the same session-based approach as lookupCallsign
-     */
-    public function getSuggestions(Event $event, string $partialCallsign): array
+    private function lookupHamQth(string $callsign, string $sessionKey): ?array
     {
-        $sessionKey = $this->getQrzSessionKey();
-        if (!$sessionKey) {
-            Log::warning("Failed to obtain QRZ session key for suggestions");
-            return [];
-        }
-
         try {
-            // For QRZ suggestions, we need to use the same approach as lookup
-            // But the XML API doesn't seem to have a direct search endpoint
-            // So we'll return empty array for now, as the main functionality is working
-            Log::info("QRZ suggestions not implemented in this version - returning empty array");
-            return [];
+            $response = Http::get(self::HAMQTH_API_URL, [
+                'id'       => $sessionKey,
+                'callsign' => $callsign,
+                'prg'      => 'hamradio-club-award-manager',
+            ]);
+
+            if (!$response->successful()) {
+                Log::warning("HamQTH XML lookup failed for {$callsign}: " . $response->status() . " - " . $response->body());
+                return null;
+            }
+
+            $xml = simplexml_load_string($response->body());
+            if (!$xml || !isset($xml->search)) {
+                Log::warning("HamQTH XML lookup returned invalid data for {$callsign}. Response: " . $response->body());
+                return null;
+            }
+
+            $s    = $xml->search;
+            $name = trim((string) ($s->adr_name ?? '')) ?: null;
+
+            return [
+                'callsign' => (string) ($s->callsign ?? $callsign),
+                'name'     => $name,
+                'country'  => (string) ($s->country  ?? ''),
+                'grid'     => (string) ($s->grid      ?? ''),
+            ];
         } catch (\Exception $e) {
-            Log::error("Error fetching QRZ suggestions for partial callsign {$partialCallsign}: " . $e->getMessage());
-            return [];
+            Log::error("HamQTH XML lookup failed for $callsign: " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
+            return null;
         }
     }
 
-    /**
-     * Fetch operator information for a callsign using QRZ API
-     * This method is kept for backward compatibility but uses the same session approach
-     */
+    public function getSuggestions(Event $event, string $partialCallsign): array
+    {
+        return [];
+    }
+
     public function getOperatorInfo(Event $event, string $callsign): ?array
     {
         return $this->lookupCallsign($event, $callsign);

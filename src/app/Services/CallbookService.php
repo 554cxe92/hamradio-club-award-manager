@@ -15,7 +15,12 @@ class CallbookService
 
     private function source(): string
     {
-        return strtolower(env('CALLBOOK_DRIVER', 'qrz'));
+        $driver = env('CALLBOOK_DRIVER', 'qrz');
+        // Handle both single driver and fallback chain configurations
+        if (is_array($driver)) {
+            return strtolower($driver[0]);
+        }
+        return strtolower($driver);
     }
 
     public function submit(Event $event): array
@@ -61,7 +66,8 @@ class CallbookService
      */
     private function getSessionKey(): ?string
     {
-        if ($this->source() === 'hamqth') {
+        $source = $this->source();
+        if ($source === 'hamqth') {
             return $this->getHamQthSessionKey();
         }
 
@@ -163,7 +169,8 @@ class CallbookService
 
         Log::info("Callsign lookup for {$callsign} via " . strtoupper($this->source()));
 
-        if ($this->source() === 'hamqth') {
+        $source = $this->source();
+        if ($source === 'hamqth') {
             return $this->lookupHamQth($callsign, $sessionKey);
         }
 

@@ -78,15 +78,8 @@
     </form>
 
     {{-- ── DXCC enrichment banner ───────────────────────────────────────────── --}}
-    @if($missingDxcc > 0)
     <div class="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm"
          x-data="dxccEnrich({{ $missingDxcc }})">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-        </svg>
-        <span class="text-amber-800">
-            <span x-text="missing"></span> {{ __('app.logbook.dxccMissingLabel') }}
-        </span>
         <button @click="enrich()"
                 :disabled="loading"
                 class="ml-auto px-3 py-1 text-xs font-medium bg-amber-500 text-white rounded hover:bg-amber-600 disabled:opacity-50 whitespace-nowrap">
@@ -95,7 +88,6 @@
         </button>
         <span x-show="lastResult" x-text="lastResult" class="text-xs text-amber-700"></span>
     </div>
-    @endif
 
     @if($qsos->isEmpty())
         <p class="text-sm text-gray-400">{{ __('app.logbook.noQsos') }}</p>

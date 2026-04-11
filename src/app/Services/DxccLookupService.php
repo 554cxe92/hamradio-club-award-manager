@@ -632,6 +632,23 @@ class DxccLookupService
         });
     }
 
+    /**
+     * Like lookup() but always discards any cached result first, forcing a
+     * fresh Club Log API call (with static-table fallback).  Use this during
+     * explicit enrichment runs so stale / wrong cached values are never
+     * written back to the database.
+     */
+    private function lookupFresh(string $callsign): ?array
+    {
+        $lookupCall = strtoupper(preg_replace('/\/[A-Z0-9]{1,3}$/', '', trim($callsign)));
+
+        if ($lookupCall !== '') {
+            Cache::forget('dxcc_v1_' . $lookupCall);
+        }
+
+        return $this->lookup($callsign);
+    }
+
     private function lookupOnline(string $callsign): ?array
     {
         try {
@@ -677,16 +694,16 @@ class DxccLookupService
     }
 
     /**
-     * Enrich up to $limit QSOs with missing DXCC data for a given profile.
+     * Enrich all QSOs for a profile, overwriting every DXCC-related field with
+     * a fresh lookup result.  The cache is bypassed for every callsign so
+     * stale or wrong previously-cached values cannot be written back.
      *
      * @return array{enriched:int,remaining:int}
      */
-    public function enrichProfile(int $profileId, int $limit = 50): array
+    public function enrichProfile(int $profileId): array
     {
         $qsos = Qso::whereHas('log', fn($q) => $q->where('profile_id', $profileId))
-            ->whereNull('dxcc')
             ->select(['id', 'call'])
-            ->limit($limit)
             ->get();
 
         if ($qsos->isEmpty()) {
@@ -697,7 +714,9 @@ class DxccLookupService
         $updates = [];
 
         foreach ($byCall as $call => $group) {
-            $data = $this->lookup($call);
+            // lookupFresh() clears any cached result first so wrong values
+            // (e.g. DXCC 205 imported from an ADIF file) are always replaced.
+            $data = $this->lookupFresh($call);
             if ($data) {
                 foreach ($group as $qso) {
                     $updates[$qso->id] = $data;

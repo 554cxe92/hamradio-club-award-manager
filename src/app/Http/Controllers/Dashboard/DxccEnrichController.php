@@ -31,7 +31,7 @@ class DxccEnrichController extends Controller
             return response()->json(['enriched' => 0, 'remaining' => 0]);
         }
 
-        return response()->json($this->dxcc->enrichProfile($profile->id, 50));
+        return response()->json($this->dxcc->enrichProfile($profile->id));
     }
 
     private function resolveProfile(Request $request): ?Profile

@@ -407,6 +407,7 @@ return [
         'qrzApiKey'            => 'QRZ.com API Key',
         'qrzApiKeyHint'        => 'Found in QRZ.com → Logbook → Settings → API Key.',
         'submitQrz'            => 'Submit to QRZ.com',
+        'qrzAllSynced'         => 'All QSOs are already in the QRZ logbook.',
 
         // Planner tab
         'plannerTitle'         => 'Activity Planner',

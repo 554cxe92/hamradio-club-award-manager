@@ -46,6 +46,9 @@ class QrzService
 
                 if ($response['status'] === 'success') {
                     $insertedCount += $response['count'] ?? $qsos->count();
+                } elseif ($response['status'] === 'duplicate') {
+                    // QRZ rejected the batch because every QSO already exists —
+                    // this is "already in sync", not an error.
                 } else {
                     $errorCount += $qsos->count();
                     $errors[]    = $response['message'] ?? 'Unknown error';
@@ -64,13 +67,14 @@ class QrzService
         }
 
         return [
-            'submitted'     => $insertedCount,
-            'synced_at'     => $syncedAt?->toISOString(),
-            'success'       => $errorCount === 0,
-            'message'       => $errorCount === 0 ? 'Successfully submitted to QRZ' : 'Some QSOs failed to submit',
-            'count'         => $totalQsos,
-            'error_count'   => $errorCount,
-            'errors'        => $errors,
+            'submitted'      => $insertedCount,
+            'nothing_to_sync' => $errorCount === 0 && $insertedCount === 0,
+            'synced_at'      => $syncedAt?->toISOString(),
+            'success'        => $errorCount === 0,
+            'message'        => $errorCount === 0 ? 'Successfully submitted to QRZ' : 'Some QSOs failed to submit',
+            'count'          => $totalQsos,
+            'error_count'    => $errorCount,
+            'errors'         => $errors,
         ];
     }
 
@@ -186,6 +190,13 @@ class QrzService
             }
 
             $reason = trim($params['REASON'] ?? $body);
+
+            // QRZ returns RESULT=FAIL when every QSO in the batch is a duplicate.
+            // Treat this as "already in sync" rather than a hard error.
+            if (stripos($reason, 'duplicate') !== false) {
+                return ['status' => 'duplicate', 'message' => 'All QSOs already in QRZ logbook', 'count' => 0];
+            }
+
             return ['status' => 'error', 'message' => 'QRZ submission failed: ' . $reason];
 
         } catch (\Exception $e) {

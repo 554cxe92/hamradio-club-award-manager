@@ -2971,7 +2971,11 @@ function adminPanel() {
             this.qrzResult = '';
             try {
                 const data = await this.apiFetch(`/admin/events/${this.qrzEventId}/qrz-submit`, { method: 'POST', body: '{}' });
-                this.qrzResult = `✓ ${data.submitted} QSO(s) submitted. Synced at ${new Date(data.synced_at).toLocaleString()}`;
+                if (data.nothing_to_sync) {
+                    this.qrzResult = t.qrzAllSynced;
+                } else {
+                    this.qrzResult = `✓ ${data.submitted} QSO(s) submitted. Synced at ${new Date(data.synced_at).toLocaleString()}`;
+                }
                 this.qrzResultOk = true;
                 this.qrzForm.qrz_last_sync_at = data.synced_at;
             } catch (e) {

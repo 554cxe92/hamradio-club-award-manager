@@ -26,10 +26,11 @@ class QrzService
             ];
         }
 
-        $totalQsos    = 0;
-        $insertedCount = 0;   // QSOs actually inserted by QRZ (COUNT from response)
-        $errorCount   = 0;
-        $errors       = [];
+        $totalQsos     = 0;
+        $insertedCount = 0;
+        $duplicateCount = 0;
+        $errorCount    = 0;
+        $errors        = [];
 
         foreach ($logs as $log) {
             $qsos = Qso::where('log_id', $log->id)->get();
@@ -39,23 +40,30 @@ class QrzService
             }
 
             $totalQsos += $qsos->count();
-            $adifData   = $this->generateAdif($qsos, $event->callsign);
 
-            try {
-                $response = $this->submitToQrz($adifData, $event->qrz_api_key);
+            // Submit one QSO per API call. A batch POST to QRZ silently drops
+            // all but one QSO when multiple records are sent in a single ADIF —
+            // individual submission is the only reliable approach.
+            foreach ($qsos as $qso) {
+                $adifData = $this->generateAdif([$qso], $event->callsign);
 
-                if ($response['status'] === 'success') {
-                    $insertedCount += $response['count'] ?? $qsos->count();
-                } elseif ($response['status'] === 'duplicate') {
-                    // QRZ rejected the batch because every QSO already exists —
-                    // this is "already in sync", not an error.
-                } else {
-                    $errorCount += $qsos->count();
-                    $errors[]    = $response['message'] ?? 'Unknown error';
+                Log::debug('QRZ ADIF being submitted', ['call' => $qso->call, 'adif' => $adifData]);
+
+                try {
+                    $response = $this->submitToQrz($adifData, $event->qrz_api_key);
+
+                    if ($response['status'] === 'success') {
+                        $insertedCount++;
+                    } elseif ($response['status'] === 'duplicate') {
+                        $duplicateCount++;
+                    } else {
+                        $errorCount++;
+                        $errors[] = $qso->call . ': ' . ($response['message'] ?? 'Unknown error');
+                    }
+                } catch (\Exception $e) {
+                    $errorCount++;
+                    $errors[] = $qso->call . ': ' . $e->getMessage();
                 }
-            } catch (\Exception $e) {
-                $errorCount += $qsos->count();
-                $errors[]    = $e->getMessage();
             }
         }
 
@@ -67,14 +75,15 @@ class QrzService
         }
 
         return [
-            'submitted'      => $insertedCount,
+            'submitted'       => $insertedCount,
             'nothing_to_sync' => $errorCount === 0 && $insertedCount === 0,
-            'synced_at'      => $syncedAt?->toISOString(),
-            'success'        => $errorCount === 0,
-            'message'        => $errorCount === 0 ? 'Successfully submitted to QRZ' : 'Some QSOs failed to submit',
-            'count'          => $totalQsos,
-            'error_count'    => $errorCount,
-            'errors'         => $errors,
+            'synced_at'       => $syncedAt?->toISOString(),
+            'success'         => $errorCount === 0,
+            'message'         => $errorCount === 0 ? 'Successfully submitted to QRZ' : 'Some QSOs failed to submit',
+            'count'           => $totalQsos,
+            'duplicate_count' => $duplicateCount,
+            'error_count'     => $errorCount,
+            'errors'          => $errors,
         ];
     }
 
@@ -164,7 +173,10 @@ class QrzService
             ]);
 
             $body = $response->body();
-            Log::info('QRZ logbook API response', ['status' => $response->status(), 'body' => $body]);
+            Log::info('QRZ logbook API response', [
+                'status' => $response->status(),
+                'body'   => $body,
+            ]);
 
             if (! $response->successful()) {
                 return [

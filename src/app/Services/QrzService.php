@@ -27,7 +27,7 @@ class QrzService
         }
 
         $totalQsos    = 0;
-        $successCount = 0;
+        $insertedCount = 0;   // QSOs actually inserted by QRZ (COUNT from response)
         $errorCount   = 0;
         $errors       = [];
 
@@ -39,13 +39,13 @@ class QrzService
             }
 
             $totalQsos += $qsos->count();
-            $adifData   = $this->generateAdif($qsos);
+            $adifData   = $this->generateAdif($qsos, $event->callsign);
 
             try {
                 $response = $this->submitToQrz($adifData, $event->qrz_api_key);
 
                 if ($response['status'] === 'success') {
-                    $successCount += $qsos->count();
+                    $insertedCount += $response['count'] ?? $qsos->count();
                 } else {
                     $errorCount += $qsos->count();
                     $errors[]    = $response['message'] ?? 'Unknown error';
@@ -57,19 +57,18 @@ class QrzService
         }
 
         $syncedAt = null;
-        if ($errorCount === 0 && $successCount > 0) {
-            $syncedAt                  = now();
-            $event->qrz_last_sync_at   = $syncedAt;
+        if ($errorCount === 0) {
+            $syncedAt                = now();
+            $event->qrz_last_sync_at = $syncedAt;
             $event->save();
         }
 
         return [
-            'submitted'     => $successCount,
+            'submitted'     => $insertedCount,
             'synced_at'     => $syncedAt?->toISOString(),
             'success'       => $errorCount === 0,
             'message'       => $errorCount === 0 ? 'Successfully submitted to QRZ' : 'Some QSOs failed to submit',
             'count'         => $totalQsos,
-            'success_count' => $successCount,
             'error_count'   => $errorCount,
             'errors'        => $errors,
         ];
@@ -79,8 +78,13 @@ class QrzService
      * Generate a valid ADIF string using the length-encoded field format:
      *   <FIELD_NAME:LENGTH>VALUE
      * Reference: https://adif.org/adif
+     *
+     * STATION_CALLSIGN is set to the event's callsign so QRZ records these
+     * QSOs as made by the special event station, not the API key owner's
+     * personal callsign. Without it QRZ deduplicates against the operator's
+     * personal log and rejects contacts already logged there.
      */
-    private function generateAdif($qsos): string
+    private function generateAdif($qsos, string $stationCallsign = ''): string
     {
         // ADIF header — EOH marks end of header
         $adif = "<ADIF_VER:3>3.0 <EOH>\n";
@@ -91,10 +95,8 @@ class QrzService
             $call    = strtoupper($qso->call);
             $band    = $qso->band;
             $mode    = strtoupper($qso->mode);
-            $rstRcvd = $qso->rst_rcvd ?? '59';
-            $rstSent = $qso->rst_sent ?? '59';
-            $qslRcvd = $qso->qsl_rcvd ?? 'N';
-            $qslSent = $qso->qsl_sent ?? 'N';
+            $rstRcvd = $qso->rst_rcvd ?: '59';
+            $rstSent = $qso->rst_sent ?: '59';
 
             $fields = [
                 ['QSO_DATE', $date],
@@ -104,9 +106,13 @@ class QrzService
                 ['MODE',     $mode],
                 ['RST_RCVD', $rstRcvd],
                 ['RST_SENT', $rstSent],
-                ['QSL_RCVD', $qslRcvd],
-                ['QSL_SENT', $qslSent],
             ];
+
+            // Station callsign — identifies the special event station, not the
+            // API key owner. Critical for correct duplicate detection in QRZ.
+            if ($stationCallsign !== '') {
+                $fields[] = ['STATION_CALLSIGN', strtoupper($stationCallsign)];
+            }
 
             // Optional fields — only include when present
             if (!empty($qso->freq)) {
@@ -117,6 +123,9 @@ class QrzService
             }
             if (!empty($qso->gridsquare)) {
                 $fields[] = ['GRIDSQUARE', strtoupper($qso->gridsquare)];
+            }
+            if (!empty($qso->my_gridsquare)) {
+                $fields[] = ['MY_GRIDSQUARE', strtoupper($qso->my_gridsquare)];
             }
             if (!empty($qso->comment)) {
                 $fields[] = ['COMMENT', $qso->comment];
@@ -165,7 +174,11 @@ class QrzService
             $result = strtoupper(trim($params['RESULT'] ?? ''));
 
             if ($result === 'OK') {
-                return ['status' => 'success', 'message' => 'Successfully submitted to QRZ'];
+                return [
+                    'status'  => 'success',
+                    'message' => 'Successfully submitted to QRZ',
+                    'count'   => (int) ($params['COUNT'] ?? 0),
+                ];
             }
 
             if ($result === 'AUTH') {

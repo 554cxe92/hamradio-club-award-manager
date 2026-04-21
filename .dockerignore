@@ -1,0 +1,69 @@
+# Docker build ignore file
+# This file excludes unnecessary files from the Docker build context
+
+# Exclude test directories
+tests/
+src/tests/
+
+# Exclude development files
+.env
+src/.env
+src/.env.backup
+src/.env.production
+
+# Exclude build artifacts
+node_modules/
+src/node_modules/
+public/build/
+public/hot/
+
+# Exclude cache files
+.storage/*.key
+src/storage/*.key
+src/.phpunit.cache
+src/.phpunit.result.cache
+src/auth.json
+
+# Exclude IDE files
+.idea/
+.vscode/
+.fleet/
+.nova/
+.zed/
+.phpactor.json
+
+# Exclude OS files
+.DS_Store
+Thumbs.db
+
+# Exclude deployment scripts
+scripts/
+src/scripts/
+
+# Exclude Docker files (if needed)
+docker/
+src/docker/
+
+# Exclude git files
+.git/
+.gitignore
+src/.git/
+src/.gitignore
+
+# Exclude version files
+versions.env
+src/versions.env
+
+# Exclude documentation files
+README.md
+src/README.md
+CLAUDE.md
+GEMINI.md
+AGENTS.md
+src/CLAUDE.md
+src/GEMINI.md
+src/AGENTS.md
+
+# Exclude backup files
+*.backup
+*.bak

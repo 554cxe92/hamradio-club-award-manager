@@ -72,6 +72,9 @@ WORKDIR /var/www/html
 # Copy application code + vendor from stage 1
 COPY --from=vendor /app /var/www/html
 
+# Remove test directories from final image
+RUN rm -rf /var/www/html/tests
+
 # Pre-create storage directories
 RUN mkdir -p storage/logs \
         storage/framework/sessions \

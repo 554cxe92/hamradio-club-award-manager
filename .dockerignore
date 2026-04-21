@@ -10,6 +10,7 @@ src/tests/
 src/.env
 src/.env.backup
 src/.env.production
+src/.env.example
 
 # Exclude build artifacts
 node_modules/

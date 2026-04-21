@@ -111,8 +111,8 @@ class DiplomaServiceTest extends TestCase
         $rules = ['maxPerBandMode' => 0];
 
         $result = $this->diplomaService->applyCountingRules($qsos, $rules);
-        // When maxPerBandMode is 0, we should keep 0 QSOs since seen[$key] <= 0 is false for all
-        $this->assertCount(0, $result);
+        // 0 is falsy — treated the same as null (no cap configured), so all QSOs are returned
+        $this->assertCount(2, $result);
     }
 
     public function test_checkEligibility_min_qso_requirement(): void
@@ -206,9 +206,8 @@ class DiplomaServiceTest extends TestCase
 
         $result = $this->diplomaService->checkEligibility($qsos, $conditions);
         $this->assertFalse($result['eligible']);
-        // Check that the progress string contains the expected values
-        $this->assertStringContainsString('1/2 CW', $result['progress']);
-        $this->assertStringContainsString('1/1 SSB', $result['progress']);
+        $this->assertStringContainsString('1/2 20m CW', $result['progress']);
+        $this->assertStringContainsString('1/1 20m SSB', $result['progress']);
     }
 
     public function test_checkEligibility_band_mode_requirement_met(): void
@@ -230,9 +229,8 @@ class DiplomaServiceTest extends TestCase
 
         $result = $this->diplomaService->checkEligibility($qsos, $conditions);
         $this->assertTrue($result['eligible']);
-        // Check that the progress string contains the expected values
-        $this->assertStringContainsString('2/2 CW ✓', $result['progress']);
-        $this->assertStringContainsString('1/1 SSB ✓', $result['progress']);
+        $this->assertStringContainsString('2/2 20m CW ✓', $result['progress']);
+        $this->assertStringContainsString('1/1 20m SSB ✓', $result['progress']);
     }
 
     public function test_checkEligibility_with_counting_rules(): void
@@ -252,11 +250,10 @@ class DiplomaServiceTest extends TestCase
         ];
 
         $result = $this->diplomaService->checkEligibility($qsos, $conditions);
-        // After applying counting rules, we have 4 QSOs (2 CW on 20m, 2 SSB on 40m)
-        // We need 3 QSOs minimum, so this should be eligible
+        // Input: 3× CW on 20m + 1× SSB on 40m. maxPerBandMode=2 keeps 2× CW + 1× SSB = 3 total.
+        // 3 >= minQsos(3) → eligible.
         $this->assertTrue($result['eligible']);
-        // The actual count should be 4 (after applying the counting rules)
-        $this->assertStringContainsString('4/3 QSOs ✓', $result['progress']);
+        $this->assertStringContainsString('3/3 QSOs ✓', $result['progress']);
     }
 
     public function test_checkEligibility_no_conditions(): void

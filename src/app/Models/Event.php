@@ -17,6 +17,7 @@ class Event extends Model
         'lotw_callsign', 'lotw_location', 'lotw_dxcc', 'lotw_username', 'lotw_password',
         'lotw_cert_path', 'lotw_cert_password', 'lotw_last_sync_at',
         'qrz_api_key', 'qrz_last_sync_at',
+        'home_dxcc', 'home_continent',
     ];
 
     protected function casts(): array
@@ -42,6 +43,8 @@ class Event extends Model
         'allowed_bands_modes' => '{}',
         'name'                => '',
         'story'               => '',
+        'home_dxcc'           => null,
+        'home_continent'      => null,
     ];
 
     // ── Relationships ──────────────────────────────────────────────────────────
@@ -77,5 +80,19 @@ class Event extends Model
     {
         $now = now();
         return $now->between($this->start_date, $this->end_date);
+    }
+
+    /**
+     * Get the home DXCC info for this event
+     */
+    public function getHomeDxccInfo(): ?array
+    {
+        if ($this->home_dxcc && $this->home_continent) {
+            return [
+                'dxcc' => $this->home_dxcc,
+                'cont' => $this->home_continent
+            ];
+        }
+        return null;
     }
 }

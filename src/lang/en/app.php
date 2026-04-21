@@ -327,6 +327,11 @@ return [
         'diplomaCriteriaLocked'=> 'Diploma criteria locked in PROD mode (event has started)',
         'bandModeFilter'       => 'Allowed bands & modes',
         'bandModeLocked'       => 'Band/mode filter locked in PROD mode (event has started)',
+        'enableCriteria'       => 'Enable criteria',
+        'generalCriteria'      => 'General Criteria',
+        'sameContinent'          => 'Same Continent',
+        'sameDxccDifferentContinent' => 'Same DXCC, Different Continent',
+        'differentContinent'     => 'Different Continent',
         'filterActive'         => 'filter active',
         'exportAdif'           => 'Export ADIF',
 

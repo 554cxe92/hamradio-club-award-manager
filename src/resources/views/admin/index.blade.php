@@ -1232,11 +1232,11 @@
         </div>
     </div>
 
-    {{-- ── Diploma criteria modal ─────────────────────────────────────────── --}}
+            {{-- ── Diploma criteria modal ─────────────────────────────────────────── --}}
     <div x-show="conditionsModal.open" x-cloak
          class="fixed inset-0 bg-black/50 flex items-start justify-center z-50 p-4 overflow-y-auto"
          @click.self="conditionsModal.open = false">
-        <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl my-8 p-6">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl my-8 p-6">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-lg font-semibold text-gray-900">
                     {{ __('app.admin.diplomaCriteriaTitle') }} — <span x-text="conditionsModal.callsign"></span>
@@ -1248,84 +1248,382 @@
                 {{ __('app.admin.criteriaHint') }}
             </p>
 
-            {{-- Min total QSOs --}}
-            <div class="mb-5">
-                <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('app.admin.minTotalQsos') }}</label>
-                <input type="number" min="0" x-model.number="conditionsModal.minQsos"
-                       class="w-28 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
-                       placeholder="0">
-                <p class="text-xs text-gray-400 mt-1">{{ __('app.admin.noMinimum') }}</p>
+            <!-- Tab navigation -->
+            <div class="flex border-b border-gray-200 mb-4">
+                <button type="button" 
+                        @click="conditionsModal.activeTab = 'general'"
+                        :class="{'border-indigo-500 text-indigo-600': conditionsModal.activeTab === 'general', 'text-gray-500 hover:text-gray-700': conditionsModal.activeTab !== 'general'}"
+                        class="px-4 py-2 font-medium text-sm border-b-2 -mb-px">
+                    {{ __('app.admin.generalCriteria') }}
+                </button>
+                <button type="button" 
+                        @click="conditionsModal.activeTab = 'sameContinent'"
+                        :class="{'border-indigo-500 text-indigo-600': conditionsModal.activeTab === 'sameContinent', 'text-gray-500 hover:text-gray-700': conditionsModal.activeTab !== 'sameContinent'}"
+                        class="px-4 py-2 font-medium text-sm border-b-2 -mb-px">
+                    {{ __('app.admin.sameContinent') }}
+                </button>
+                <button type="button" 
+                        @click="conditionsModal.activeTab = 'sameDxccDifferentContinent'"
+                        :class="{'border-indigo-500 text-indigo-600': conditionsModal.activeTab === 'sameDxccDifferentContinent', 'text-gray-500 hover:text-gray-700': conditionsModal.activeTab !== 'sameDxccDifferentContinent'}"
+                        class="px-4 py-2 font-medium text-sm border-b-2 -mb-px">
+                    {{ __('app.admin.sameDxccDifferentContinent') }}
+                </button>
+                <button type="button" 
+                        @click="conditionsModal.activeTab = 'differentContinent'"
+                        :class="{'border-indigo-500 text-indigo-600': conditionsModal.activeTab === 'differentContinent', 'text-gray-500 hover:text-gray-700': conditionsModal.activeTab !== 'differentContinent'}"
+                        class="px-4 py-2 font-medium text-sm border-b-2 -mb-px">
+                    {{ __('app.admin.differentContinent') }}
+                </button>
             </div>
 
-            {{-- Per-mode minimums --}}
-            <div class="mb-5">
-                <div class="flex items-center justify-between mb-2">
-                    <label class="text-sm font-medium text-gray-700">{{ __('app.admin.perModeMin') }}</label>
-                    <button type="button" @click="conditionsModal.modes.push({ mode: 'CW', min: 1 })"
-                            class="text-xs text-indigo-600 hover:underline">{{ __('app.admin.addMode') }}</button>
+            <!-- Tab content -->
+            <div x-show="conditionsModal.activeTab === 'general'">
+                {{-- Min total QSOs --}}
+                <div class="mb-5">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('app.admin.minTotalQsos') }}</label>
+                    <input type="number" min="0" x-model.number="conditionsModal.general.minQsos"
+                           class="w-28 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                           placeholder="0">
+                    <p class="text-xs text-gray-400 mt-1">{{ __('app.admin.noMinimum') }}</p>
                 </div>
-                <div class="space-y-2">
-                    <template x-for="(row, i) in conditionsModal.modes" :key="i">
-                        <div class="flex items-center gap-2">
-                            <select x-model="row.mode"
-                                    class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
-                                <template x-for="m in ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM']" :key="m">
-                                    <option :value="m" :selected="row.mode === m" x-text="m"></option>
-                                </template>
-                            </select>
-                            <span class="text-xs text-gray-500">≥</span>
-                            <input type="number" min="1" x-model.number="row.min"
-                                   class="w-20 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
-                            <span class="text-xs text-gray-500">{{ __('app.admin.qsosLabel') }}</span>
-                            <button type="button" @click="conditionsModal.modes.splice(i, 1)"
-                                    class="text-red-400 hover:text-red-600 text-sm">✕</button>
+
+                {{-- Per-mode minimums --}}
+                <div class="mb-5">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-sm font-medium text-gray-700">{{ __('app.admin.perModeMin') }}</label>
+                        <button type="button" @click="conditionsModal.general.modes.push({ mode: 'CW', min: 1 })"
+                                class="text-xs text-indigo-600 hover:underline">{{ __('app.admin.addMode') }}</button>
+                    </div>
+                    <div class="space-y-2">
+                        <template x-for="(row, i) in conditionsModal.general.modes" :key="i">
+                            <div class="flex items-center gap-2">
+                                <select x-model="row.mode"
+                                        class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                    <template x-for="m in ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM']" :key="m">
+                                        <option :value="m" :selected="row.mode === m" x-text="m"></option>
+                                    </template>
+                                </select>
+                                <span class="text-xs text-gray-500">≥</span>
+                                <input type="number" min="1" x-model.number="row.min"
+                                       class="w-20 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                <span class="text-xs text-gray-500">{{ __('app.admin.qsosLabel') }}</span>
+                                <button type="button" @click="conditionsModal.general.modes.splice(i, 1)"
+                                        class="text-red-400 hover:text-red-600 text-sm">✕</button>
+                            </div>
+                        </template>
+                        <p x-show="conditionsModal.general.modes.length === 0" class="text-xs text-gray-400">{{ __('app.admin.noPerMode') }}</p>
+                    </div>
+                </div>
+
+                {{-- Per-band/mode minimums --}}
+                <div class="mb-5">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-sm font-medium text-gray-700">{{ __('app.admin.perBandModeMin') }}</label>
+                        <button type="button" @click="conditionsModal.general.bands.push({ band: '20m', mode: 'SSB', min: 1 })"
+                                class="text-xs text-indigo-600 hover:underline">{{ __('app.admin.addBandMode') }}</button>
+                    </div>
+                    <div class="space-y-2">
+                        <template x-for="(row, i) in conditionsModal.general.bands" :key="i">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <select x-model="row.band"
+                                        class="border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                    <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm']" :key="b">
+                                        <option :value="b" :selected="row.band === b" x-text="b"></option>
+                                    </template>
+                                </select>
+                                <select x-model="row.mode"
+                                        class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                    <template x-for="m in ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM']" :key="m">
+                                        <option :value="m" :selected="row.mode === m" x-text="m"></option>
+                                    </template>
+                                </select>
+                                <span class="text-xs text-gray-500">≥</span>
+                                <input type="number" min="1" x-model.number="row.min"
+                                       class="w-20 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                <span class="text-xs text-gray-500">{{ __('app.admin.qsosLabel') }}</span>
+                                <button type="button" @click="conditionsModal.general.bands.splice(i, 1)"
+                                        class="text-red-400 hover:text-red-600 text-sm">✕</button>
+                            </div>
+                        </template>
+                        <p x-show="conditionsModal.general.bands.length === 0" class="text-xs text-gray-400">{{ __('app.admin.noPerBandMode') }}</p>
+                    </div>
+                </div>
+
+                {{-- Counting rules --}}
+                <div class="mb-5">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('app.admin.maxPerBandMode') }}</label>
+                    <input type="number" min="0" x-model.number="conditionsModal.general.maxPerBandMode"
+                           class="w-28 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                           placeholder="0">
+                    <p class="text-xs text-gray-400 mt-1">{{ __('app.admin.unlimited') }}</p>
+                </div>
+            </div>
+
+            <div x-show="conditionsModal.activeTab === 'sameContinent'">
+                <div class="mb-4 flex items-center">
+                    <input type="checkbox" id="enableSameContinent" x-model="conditionsModal.sameContinent.enabled" class="mr-2">
+                    <label for="enableSameContinent" class="text-sm font-medium text-gray-700">{{ __('app.admin.enableCriteria') }}</label>
+                </div>
+                
+                <div x-show="conditionsModal.sameContinent.enabled">
+                    {{-- Min total QSOs --}}
+                    <div class="mb-5">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('app.admin.minTotalQsos') }}</label>
+                        <input type="number" min="0" x-model.number="conditionsModal.sameContinent.minQsos"
+                               class="w-28 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                               placeholder="0">
+                        <p class="text-xs text-gray-400 mt-1">{{ __('app.admin.noMinimum') }}</p>
+                    </div>
+
+                    {{-- Per-mode minimums --}}
+                    <div class="mb-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-sm font-medium text-gray-700">{{ __('app.admin.perModeMin') }}</label>
+                            <button type="button" @click="conditionsModal.sameContinent.modes.push({ mode: 'CW', min: 1 })"
+                                    class="text-xs text-indigo-600 hover:underline">{{ __('app.admin.addMode') }}</button>
                         </div>
-                    </template>
-                    <p x-show="conditionsModal.modes.length === 0" class="text-xs text-gray-400">{{ __('app.admin.noPerMode') }}</p>
-                </div>
-            </div>
-
-            {{-- Per-band/mode minimums --}}
-            <div class="mb-5">
-                <div class="flex items-center justify-between mb-2">
-                    <label class="text-sm font-medium text-gray-700">{{ __('app.admin.perBandModeMin') }}</label>
-                    <button type="button" @click="conditionsModal.bands.push({ band: '20m', mode: 'SSB', min: 1 })"
-                            class="text-xs text-indigo-600 hover:underline">{{ __('app.admin.addBandMode') }}</button>
-                </div>
-                <div class="space-y-2">
-                    <template x-for="(row, i) in conditionsModal.bands" :key="i">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <select x-model="row.band"
-                                    class="border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-indigo-400">
-                                <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm']" :key="b">
-                                    <option :value="b" :selected="row.band === b" x-text="b"></option>
-                                </template>
-                            </select>
-                            <select x-model="row.mode"
-                                    class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
-                                <template x-for="m in ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM']" :key="m">
-                                    <option :value="m" :selected="row.mode === m" x-text="m"></option>
-                                </template>
-                            </select>
-                            <span class="text-xs text-gray-500">≥</span>
-                            <input type="number" min="1" x-model.number="row.min"
-                                   class="w-20 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
-                            <span class="text-xs text-gray-500">{{ __('app.admin.qsosLabel') }}</span>
-                            <button type="button" @click="conditionsModal.bands.splice(i, 1)"
-                                    class="text-red-400 hover:text-red-600 text-sm">✕</button>
+                        <div class="space-y-2">
+                            <template x-for="(row, i) in conditionsModal.sameContinent.modes" :key="i">
+                                <div class="flex items-center gap-2">
+                                    <select x-model="row.mode"
+                                            class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                        <template x-for="m in ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM']" :key="m">
+                                            <option :value="m" :selected="row.mode === m" x-text="m"></option>
+                                        </template>
+                                    </select>
+                                    <span class="text-xs text-gray-500">≥</span>
+                                    <input type="number" min="1" x-model.number="row.min"
+                                           class="w-20 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                    <span class="text-xs text-gray-500">{{ __('app.admin.qsosLabel') }}</span>
+                                    <button type="button" @click="conditionsModal.sameContinent.modes.splice(i, 1)"
+                                            class="text-red-400 hover:text-red-600 text-sm">✕</button>
+                                </div>
+                            </template>
+                            <p x-show="conditionsModal.sameContinent.modes.length === 0" class="text-xs text-gray-400">{{ __('app.admin.noPerMode') }}</p>
                         </div>
-                    </template>
-                    <p x-show="conditionsModal.bands.length === 0" class="text-xs text-gray-400">{{ __('app.admin.noPerBandMode') }}</p>
+                    </div>
+
+                    {{-- Per-band/mode minimums --}}
+                    <div class="mb-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-sm font-medium text-gray-700">{{ __('app.admin.perBandModeMin') }}</label>
+                            <button type="button" @click="conditionsModal.sameContinent.bands.push({ band: '20m', mode: 'SSB', min: 1 })"
+                                    class="text-xs text-indigo-600 hover:underline">{{ __('app.admin.addBandMode') }}</button>
+                        </div>
+                        <div class="space-y-2">
+                            <template x-for="(row, i) in conditionsModal.sameContinent.bands" :key="i">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <select x-model="row.band"
+                                            class="border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                        <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm']" :key="b">
+                                            <option :value="b" :selected="row.band === b" x-text="b"></option>
+                                        </template>
+                                    </select>
+                                    <select x-model="row.mode"
+                                            class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                        <template x-for="m in ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM']" :key="m">
+                                            <option :value="m" :selected="row.mode === m" x-text="m"></option>
+                                        </template>
+                                    </select>
+                                    <span class="text-xs text-gray-500">≥</span>
+                                    <input type="number" min="1" x-model.number="row.min"
+                                           class="w-20 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                    <span class="text-xs text-gray-500">{{ __('app.admin.qsosLabel') }}</span>
+                                    <button type="button" @click="conditionsModal.sameContinent.bands.splice(i, 1)"
+                                            class="text-red-400 hover:text-red-600 text-sm">✕</button>
+                                </div>
+                            </template>
+                            <p x-show="conditionsModal.sameContinent.bands.length === 0" class="text-xs text-gray-400">{{ __('app.admin.noPerBandMode') }}</p>
+                        </div>
+                    </div>
+
+                    {{-- Counting rules --}}
+                    <div class="mb-5">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('app.admin.maxPerBandMode') }}</label>
+                        <input type="number" min="0" x-model.number="conditionsModal.sameContinent.maxPerBandMode"
+                               class="w-28 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                               placeholder="0">
+                        <p class="text-xs text-gray-400 mt-1">{{ __('app.admin.unlimited') }}</p>
+                    </div>
                 </div>
             </div>
 
-            {{-- Counting rules --}}
-            <div class="mb-5">
-                <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('app.admin.maxPerBandMode') }}</label>
-                <input type="number" min="0" x-model.number="conditionsModal.maxPerBandMode"
-                       class="w-28 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
-                       placeholder="0">
-                <p class="text-xs text-gray-400 mt-1">{{ __('app.admin.unlimited') }}</p>
+            <div x-show="conditionsModal.activeTab === 'sameDxccDifferentContinent'">
+                <div class="mb-4 flex items-center">
+                    <input type="checkbox" id="enableSameDxccDifferentContinent" x-model="conditionsModal.sameDxccDifferentContinent.enabled" class="mr-2">
+                    <label for="enableSameDxccDifferentContinent" class="text-sm font-medium text-gray-700">{{ __('app.admin.enableCriteria') }}</label>
+                </div>
+                
+                <div x-show="conditionsModal.sameDxccDifferentContinent.enabled">
+                    {{-- Min total QSOs --}}
+                    <div class="mb-5">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('app.admin.minTotalQsos') }}</label>
+                        <input type="number" min="0" x-model.number="conditionsModal.sameDxccDifferentContinent.minQsos"
+                               class="w-28 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                               placeholder="0">
+                        <p class="text-xs text-gray-400 mt-1">{{ __('app.admin.noMinimum') }}</p>
+                    </div>
+
+                    {{-- Per-mode minimums --}}
+                    <div class="mb-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-sm font-medium text-gray-700">{{ __('app.admin.perModeMin') }}</label>
+                            <button type="button" @click="conditionsModal.sameDxccDifferentContinent.modes.push({ mode: 'CW', min: 1 })"
+                                    class="text-xs text-indigo-600 hover:underline">{{ __('app.admin.addMode') }}</button>
+                        </div>
+                        <div class="space-y-2">
+                            <template x-for="(row, i) in conditionsModal.sameDxccDifferentContinent.modes" :key="i">
+                                <div class="flex items-center gap-2">
+                                    <select x-model="row.mode"
+                                            class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                        <template x-for="m in ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM']" :key="m">
+                                            <option :value="m" :selected="row.mode === m" x-text="m"></option>
+                                        </template>
+                                    </select>
+                                    <span class="text-xs text-gray-500">≥</span>
+                                    <input type="number" min="1" x-model.number="row.min"
+                                           class="w-20 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                    <span class="text-xs text-gray-500">{{ __('app.admin.qsosLabel') }}</span>
+                                    <button type="button" @click="conditionsModal.sameDxccDifferentContinent.modes.splice(i, 1)"
+                                            class="text-red-400 hover:text-red-600 text-sm">✕</button>
+                                </div>
+                            </template>
+                            <p x-show="conditionsModal.sameDxccDifferentContinent.modes.length === 0" class="text-xs text-gray-400">{{ __('app.admin.noPerMode') }}</p>
+                        </div>
+                    </div>
+
+                    {{-- Per-band/mode minimums --}}
+                    <div class="mb-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-sm font-medium text-gray-700">{{ __('app.admin.perBandModeMin') }}</label>
+                            <button type="button" @click="conditionsModal.sameDxccDifferentContinent.bands.push({ band: '20m', mode: 'SSB', min: 1 })"
+                                    class="text-xs text-indigo-600 hover:underline">{{ __('app.admin.addBandMode') }}</button>
+                        </div>
+                        <div class="space-y-2">
+                            <template x-for="(row, i) in conditionsModal.sameDxccDifferentContinent.bands" :key="i">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <select x-model="row.band"
+                                            class="border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                        <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm']" :key="b">
+                                            <option :value="b" :selected="row.band === b" x-text="b"></option>
+                                        </template>
+                                    </select>
+                                    <select x-model="row.mode"
+                                            class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                        <template x-for="m in ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM']" :key="m">
+                                            <option :value="m" :selected="row.mode === m" x-text="m"></option>
+                                        </template>
+                                    </select>
+                                    <span class="text-xs text-gray-500">≥</span>
+                                    <input type="number" min="1" x-model.number="row.min"
+                                           class="w-20 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                    <span class="text-xs text-gray-500">{{ __('app.admin.qsosLabel') }}</span>
+                                    <button type="button" @click="conditionsModal.sameDxccDifferentContinent.bands.splice(i, 1)"
+                                            class="text-red-400 hover:text-red-600 text-sm">✕</button>
+                                </div>
+                            </template>
+                            <p x-show="conditionsModal.sameDxccDifferentContinent.bands.length === 0" class="text-xs text-gray-400">{{ __('app.admin.noPerBandMode') }}</p>
+                        </div>
+                    </div>
+
+                    {{-- Counting rules --}}
+                    <div class="mb-5">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('app.admin.maxPerBandMode') }}</label>
+                        <input type="number" min="0" x-model.number="conditionsModal.sameDxccDifferentContinent.maxPerBandMode"
+                               class="w-28 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                               placeholder="0">
+                        <p class="text-xs text-gray-400 mt-1">{{ __('app.admin.unlimited') }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div x-show="conditionsModal.activeTab === 'differentContinent'">
+                <div class="mb-4 flex items-center">
+                    <input type="checkbox" id="enableDifferentContinent" x-model="conditionsModal.differentContinent.enabled" class="mr-2">
+                    <label for="enableDifferentContinent" class="text-sm font-medium text-gray-700">{{ __('app.admin.enableCriteria') }}</label>
+                </div>
+                
+                <div x-show="conditionsModal.differentContinent.enabled">
+                    {{-- Min total QSOs --}}
+                    <div class="mb-5">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('app.admin.minTotalQsos') }}</label>
+                        <input type="number" min="0" x-model.number="conditionsModal.differentContinent.minQsos"
+                               class="w-28 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                               placeholder="0">
+                        <p class="text-xs text-gray-400 mt-1">{{ __('app.admin.noMinimum') }}</p>
+                    </div>
+
+                    {{-- Per-mode minimums --}}
+                    <div class="mb-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-sm font-medium text-gray-700">{{ __('app.admin.perModeMin') }}</label>
+                            <button type="button" @click="conditionsModal.differentContinent.modes.push({ mode: 'CW', min: 1 })"
+                                    class="text-xs text-indigo-600 hover:underline">{{ __('app.admin.addMode') }}</button>
+                        </div>
+                        <div class="space-y-2">
+                            <template x-for="(row, i) in conditionsModal.differentContinent.modes" :key="i">
+                                <div class="flex items-center gap-2">
+                                    <select x-model="row.mode"
+                                            class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                        <template x-for="m in ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM']" :key="m">
+                                            <option :value="m" :selected="row.mode === m" x-text="m"></option>
+                                        </template>
+                                    </select>
+                                    <span class="text-xs text-gray-500">≥</span>
+                                    <input type="number" min="1" x-model.number="row.min"
+                                           class="w-20 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                    <span class="text-xs text-gray-500">{{ __('app.admin.qsosLabel') }}</span>
+                                    <button type="button" @click="conditionsModal.differentContinent.modes.splice(i, 1)"
+                                            class="text-red-400 hover:text-red-600 text-sm">✕</button>
+                                </div>
+                            </template>
+                            <p x-show="conditionsModal.differentContinent.modes.length === 0" class="text-xs text-gray-400">{{ __('app.admin.noPerMode') }}</p>
+                        </div>
+                    </div>
+
+                    {{-- Per-band/mode minimums --}}
+                    <div class="mb-5">
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="text-sm font-medium text-gray-700">{{ __('app.admin.perBandModeMin') }}</label>
+                            <button type="button" @click="conditionsModal.differentContinent.bands.push({ band: '20m', mode: 'SSB', min: 1 })"
+                                    class="text-xs text-indigo-600 hover:underline">{{ __('app.admin.addBandMode') }}</button>
+                        </div>
+                        <div class="space-y-2">
+                            <template x-for="(row, i) in conditionsModal.differentContinent.bands" :key="i">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <select x-model="row.band"
+                                            class="border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                        <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm']" :key="b">
+                                            <option :value="b" :selected="row.band === b" x-text="b"></option>
+                                        </template>
+                                    </select>
+                                    <select x-model="row.mode"
+                                            class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                        <template x-for="m in ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM']" :key="m">
+                                            <option :value="m" :selected="row.mode === m" x-text="m"></option>
+                                        </template>
+                                    </select>
+                                    <span class="text-xs text-gray-500">≥</span>
+                                    <input type="number" min="1" x-model.number="row.min"
+                                           class="w-20 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400">
+                                    <span class="text-xs text-gray-500">{{ __('app.admin.qsosLabel') }}</span>
+                                    <button type="button" @click="conditionsModal.differentContinent.bands.splice(i, 1)"
+                                            class="text-red-400 hover:text-red-600 text-sm">✕</button>
+                                </div>
+                            </template>
+                            <p x-show="conditionsModal.differentContinent.bands.length === 0" class="text-xs text-gray-400">{{ __('app.admin.noPerBandMode') }}</p>
+                        </div>
+                    </div>
+
+                    {{-- Counting rules --}}
+                    <div class="mb-5">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">{{ __('app.admin.maxPerBandMode') }}</label>
+                        <input type="number" min="0" x-model.number="conditionsModal.differentContinent.maxPerBandMode"
+                               class="w-28 border border-gray-300 rounded px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                               placeholder="0">
+                        <p class="text-xs text-gray-400 mt-1">{{ __('app.admin.unlimited') }}</p>
+                    </div>
+                </div>
             </div>
 
             <p x-show="conditionsModal.error" x-text="conditionsModal.error" class="mb-3 text-sm text-red-600"></p>
@@ -2686,53 +2984,101 @@ function adminPanel() {
 
         // ─── Diploma criteria modal ─────────────────────────────────────────────
 
-        openConditions(eventId, callsign, conditions) {
-            const modes = [];
-            if (conditions.modes) {
-                for (const [mode, min] of Object.entries(conditions.modes)) {
-                    modes.push({ mode, min });
-                }
-            }
-            const bands = [];
-            if (conditions.bands) {
-                for (const [band, modeMap] of Object.entries(conditions.bands)) {
-                    for (const [mode, min] of Object.entries(modeMap)) {
-                        bands.push({ band, mode, min });
-                    }
-                }
-            }
-            this.conditionsModal = {
-                open: true, eventId, callsign,
-                saving: false, error: '',
-                minQsos: conditions.minQsos ?? 0,
-                maxPerBandMode: conditions.countingRules?.maxPerBandMode ?? 0,
-                modes, bands,
-            };
-        },
+                    openConditions(eventId, callsign, conditions) {
+                        this.conditionsModal.open = true;
+                        this.conditionsModal.callsign = callsign;
+                        this.conditionsModal.error = null;
+                        this.conditionsModal.activeTab = 'general';
+                        this.conditionsModal.eventId = eventId; // Make sure eventId is stored
+
+                        // Reset all criteria sets
+                        this.conditionsModal.general = {
+                            minQsos: 1,
+                            modes: [],
+                            bands: [],
+                            maxPerBandMode: 0
+                        };
+                        this.conditionsModal.sameContinent = {
+                            enabled: false,
+                            minQsos: 0,
+                            modes: [],
+                            bands: [],
+                            maxPerBandMode: 0
+                        };
+                        this.conditionsModal.sameDxccDifferentContinent = {
+                            enabled: false,
+                            minQsos: 0,
+                            modes: [],
+                            bands: [],
+                            maxPerBandMode: 0
+                        };
+                        this.conditionsModal.differentContinent = {
+                            enabled: false,
+                            minQsos: 0,
+                            modes: [],
+                            bands: [],
+                            maxPerBandMode: 0
+                        };
+
+                        // If we have criteria sets, populate them
+                        if (conditions && conditions.criteria) {
+                            const criteria = conditions.criteria;
+                            
+                            // Populate general criteria (default values)
+                            if (criteria.general) {
+                                this.conditionsModal.general = criteria.general;
+                            }
+                            
+                            // Populate same continent criteria
+                            if (criteria.sameContinent) {
+                                this.conditionsModal.sameContinent = criteria.sameContinent;
+                                this.conditionsModal.sameContinent.enabled = true;
+                            }
+                            
+                            // Populate same DXCC different continent criteria
+                            if (criteria.sameDxccDifferentContinent) {
+                                this.conditionsModal.sameDxccDifferentContinent = criteria.sameDxccDifferentContinent;
+                                this.conditionsModal.sameDxccDifferentContinent.enabled = true;
+                            }
+                            
+                            // Populate different continent criteria
+                            if (criteria.differentContinent) {
+                                this.conditionsModal.differentContinent = criteria.differentContinent;
+                                this.conditionsModal.differentContinent.enabled = true;
+                            }
+                        } else {
+                            // Legacy format - populate the general criteria set with default values
+                            this.conditionsModal.general.minQsos = conditions.minQsos || 1;
+                            this.conditionsModal.general.modes = conditions.modes ? Object.entries(conditions.modes).map(([mode, min]) => ({ mode, min })) : [];
+                            this.conditionsModal.general.bands = conditions.bands ? this.flattenBands(conditions.bands) : [];
+                            this.conditionsModal.general.maxPerBandMode = conditions.countingRules?.maxPerBandMode || 0;
+                        }
+                    },
 
         async saveConditions() {
             this.conditionsModal.saving = true;
             this.conditionsModal.error = '';
             try {
                 const c = this.conditionsModal;
-                const result = {};
-                if (c.minQsos > 0) result.minQsos = c.minQsos;
-                if (c.modes.length) {
-                    result.modes = {};
-                    for (const r of c.modes) result.modes[r.mode] = r.min;
-                }
-                if (c.bands.length) {
-                    result.bands = {};
-                    for (const r of c.bands) {
-                        if (!result.bands[r.band]) result.bands[r.band] = {};
-                        result.bands[r.band][r.mode] = r.min;
+                const result = {
+                    criteria: {
+                        general: c.general,
+                        sameContinent: c.sameContinent.enabled ? c.sameContinent : null,
+                        sameDxccDifferentContinent: c.sameDxccDifferentContinent.enabled ? c.sameDxccDifferentContinent : null,
+                        differentContinent: c.differentContinent.enabled ? c.differentContinent : null
                     }
-                }
-                if (c.maxPerBandMode > 0) result.countingRules = { maxPerBandMode: c.maxPerBandMode };
+                };
+
+                // Remove null criteria sets
+                Object.keys(result.criteria).forEach(key => {
+                    if (result.criteria[key] === null) {
+                        delete result.criteria[key];
+                    }
+                });
 
                 await this.apiFetch(`/admin/events/${c.eventId}`, {
                     method: 'PATCH',
-                    body: JSON.stringify({ diploma_conditions: Object.keys(result).length ? result : null }),
+                    body: JSON.stringify({ diploma_conditions: Object.keys(result.criteria).length ? result : null }),
                 });
                 window.location.reload();
             } catch (e) {

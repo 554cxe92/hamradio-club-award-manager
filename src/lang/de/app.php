@@ -315,6 +315,11 @@ return [
         'diplomaCriteriaLocked'=> 'Diplom-Kriterien gesperrt im PROD-Modus (Event hat begonnen)',
         'bandModeFilter'       => 'Erlaubte Bänder & Betriebsarten',
         'bandModeLocked'       => 'Band/Betriebsart-Filter gesperrt im PROD-Modus (Event hat begonnen)',
+        'enableCriteria'       => 'Kriterien aktivieren',
+        'generalCriteria'      => 'Allgemeine Kriterien',
+        'sameContinent'          => 'Gleiche Kontinent',
+        'sameDxccDifferentContinent' => 'Gleiche DXCC, anderer Kontinent',
+        'differentContinent'     => 'Anderer Kontinent',
         'filterActive'         => 'Filter aktiv',
         'exportAdif'           => 'ADIF exportieren',
 

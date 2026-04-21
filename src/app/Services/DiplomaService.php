@@ -12,6 +12,8 @@
 
 namespace App\Services;
 
+use App\Models\Qso;
+
 /**
  * PHP port of src/lib/diploma.ts
  *
@@ -80,11 +82,17 @@ class DiplomaService
      * Check diploma eligibility.
      * Returns ['eligible' => bool, 'progress' => string].
      *
-     * @param array<array{band: string|null, mode: string|null}> $qsos
+     * @param array<array{band: string|null, mode: string|null, dxcc?: int, cont?: string}> $qsos
      * @param array $conditions  Decoded diploma_conditions JSON
+     * @param array $eventDxccInfo Event's home DXCC info (dxcc, cont)
      */
-    public function checkEligibility(array $qsos, array $conditions): array
+    public function checkEligibility(array $qsos, array $conditions, array $eventDxccInfo = []): array
     {
+        // If we have specific criteria sets for different operator types, use them
+        if (isset($conditions['criteria']) && is_array($conditions['criteria'])) {
+            return $this->checkEligibilityWithOperatorCriteria($qsos, $conditions, $eventDxccInfo);
+        }
+
         $hasThresholds = !empty($conditions['minQsos'])
             || !empty($conditions['modes'])
             || !empty($conditions['bands']);
@@ -145,5 +153,132 @@ class DiplomaService
             'eligible' => $ok,
             'progress' => count($reasons) > 0 ? implode(' · ', $reasons) : 'No conditions set.',
         ];
+    }
+
+    /**
+     * Check eligibility with operator-specific criteria
+     * 
+     * @param array<array{band: string|null, mode: string|null, dxcc?: int, cont?: string}> $qsos
+     * @param array $conditions  Decoded diploma_conditions JSON with criteria sets
+     * @param array $eventDxccInfo Event's home DXCC info (dxcc, cont)
+     */
+    private function checkEligibilityWithOperatorCriteria(array $qsos, array $conditions, array $eventDxccInfo = []): array
+    {
+        $criteria = $conditions['criteria'];
+        
+        // Classify operators based on their DXCC/continent
+        $operatorType = $this->classifyOperator($qsos, $eventDxccInfo);
+        
+        // Get the appropriate criteria set for this operator type
+        $operatorCriteria = $criteria[$operatorType] ?? $criteria['default'] ?? [];
+        
+        if (empty($operatorCriteria)) {
+            return ['eligible' => false, 'progress' => 'No criteria defined for operator type: ' . $operatorType];
+        }
+        
+        // Apply the criteria for this operator type
+        $counted = $this->applyCountingRules($qsos, $operatorCriteria['countingRules'] ?? null);
+        
+        $reasons = [];
+        $ok      = true;
+        
+        // Minimum total QSOs
+        if (!empty($operatorCriteria['minQsos'])) {
+            $min   = $operatorCriteria['minQsos'];
+            $count = count($counted);
+            if ($count < $min) {
+                $ok        = false;
+                $reasons[] = "{$count}/{$min} QSOs";
+            } else {
+                $reasons[] = "{$count}/{$min} QSOs ✓";
+            }
+        }
+
+        // Per-mode minimums
+        if (!empty($operatorCriteria['modes'])) {
+            foreach ($operatorCriteria['modes'] as $mode => $required) {
+                $count = count(array_filter($counted, fn($q) => $q['mode'] === $mode));
+                if ($count < $required) {
+                    $ok        = false;
+                    $reasons[] = "{$count}/{$required} {$mode}";
+                } else {
+                    $reasons[] = "{$count}/{$required} {$mode} ✓";
+                }
+            }
+        }
+
+        // Per-band-per-mode minimums
+        if (!empty($operatorCriteria['bands'])) {
+            foreach ($operatorCriteria['bands'] as $band => $modes) {
+                foreach ($modes as $mode => $required) {
+                    $count = count(array_filter(
+                        $counted,
+                        fn($q) => $q['band'] === $band && $q['mode'] === $mode
+                    ));
+                    if ($count < $required) {
+                        $ok        = false;
+                        $reasons[] = "{$count}/{$required} {$band} {$mode}";
+                    } else {
+                        $reasons[] = "{$count}/{$required} {$band} {$mode} ✓";
+                    }
+                }
+            }
+        }
+
+        return [
+            'eligible' => $ok,
+            'progress' => count($reasons) > 0 ? implode(' · ', $reasons) : 'No conditions set.',
+        ];
+    }
+
+    /**
+     * Classify operator based on their DXCC/continent relative to event
+     * 
+     * @param array<array{band: string|null, mode: string|null, dxcc?: int, cont?: string}> $qsos
+     * @param array $eventDxccInfo Event's home DXCC info (dxcc, cont)
+     * @return string
+     */
+    private function classifyOperator(array $qsos, array $eventDxccInfo): string
+    {
+        // If no DXCC info available, default to same continent
+        if (empty($eventDxccInfo)) {
+            return 'sameContinent';
+        }
+        
+        $eventDxcc = $eventDxccInfo['dxcc'] ?? null;
+        $eventCont = $eventDxccInfo['cont'] ?? null;
+        
+        // If no QSOs or no DXCC info in QSOs, default to same continent
+        if (empty($qsos)) {
+            return 'sameContinent';
+        }
+        
+        // Get the first QSO to determine operator's DXCC/continent
+        $firstQso = $qsos[0];
+        $operatorDxcc = $firstQso['dxcc'] ?? null;
+        $operatorCont = $firstQso['cont'] ?? null;
+        
+        // If operator has no DXCC info, default to same continent
+        if (!$operatorDxcc || !$operatorCont) {
+            return 'sameContinent';
+        }
+        
+        // Same DXCC and same continent
+        if ($operatorDxcc === $eventDxcc && $operatorCont === $eventCont) {
+            return 'sameDxccSameContinent';
+        }
+        
+        // Same continent, different DXCC
+        if ($operatorCont === $eventCont && $operatorDxcc !== $eventDxcc) {
+            return 'sameContinentDifferentDxcc';
+        }
+        
+        // Different continent
+        if ($operatorCont !== $eventCont) {
+            return 'differentContinent';
+        }
+        
+        // Default to same continent
+        return 'sameContinent';
     }
 }

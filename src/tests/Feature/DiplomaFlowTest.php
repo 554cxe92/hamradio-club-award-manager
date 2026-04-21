@@ -124,28 +124,37 @@ class DiplomaFlowTest extends TestCase
             ],
         ]);
 
-        // QSO data that meets home continent criteria (10 QSOs, with specific band/mode requirements)
-        // Include DXCC info to ensure operator is classified as sameDxccSameContinent
+        // QSO data that meets home continent criteria (12 QSOs, with specific band/mode requirements)
+        // This dataset includes multiple operators from EU (some meeting criteria, some not) and non-EU operators
         $qsos = [
+            // EU operator meeting criteria (12 QSOs total)
             // 4 QSOs on 40m (1 CW, 3 SSB) - meets 1 CW requirement
-            ['band' => '40m', 'mode' => 'CW', 'dxcc' => 287, 'cont' => 'EU'],
-            ['band' => '40m', 'mode' => 'SSB', 'dxcc' => 287, 'cont' => 'EU'],
-            ['band' => '40m', 'mode' => 'SSB', 'dxcc' => 287, 'cont' => 'EU'],
-            ['band' => '40m', 'mode' => 'SSB', 'dxcc' => 287, 'cont' => 'EU'],
+            ['band' => '40m', 'mode' => 'CW', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-01 1200'],
+            ['band' => '40m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-01 1300'],
+            ['band' => '40m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-01 1400'],
+            ['band' => '40m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-01 1500'],
             
             // 2 QSOs on 17m (1 CW, 1 SSB) - meets 1 CW requirement
-            ['band' => '17m', 'mode' => 'CW', 'dxcc' => 287, 'cont' => 'EU'],
-            ['band' => '17m', 'mode' => 'SSB', 'dxcc' => 287, 'cont' => 'EU'],
+            ['band' => '17m', 'mode' => 'CW', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-02 1200'],
+            ['band' => '17m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-02 1300'],
             
             // 4 QSOs on 80m (2 SSB, 2 CW) - meets 2 SSB requirement
-            ['band' => '80m', 'mode' => 'SSB', 'dxcc' => 287, 'cont' => 'EU'],
-            ['band' => '80m', 'mode' => 'SSB', 'dxcc' => 287, 'cont' => 'EU'],
-            ['band' => '80m', 'mode' => 'CW', 'dxcc' => 287, 'cont' => 'EU'],
-            ['band' => '80m', 'mode' => 'CW', 'dxcc' => 287, 'cont' => 'EU'],
+            ['band' => '80m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-03 1200'],
+            ['band' => '80m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-03 1300'],
+            ['band' => '80m', 'mode' => 'CW', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-03 1400'],
+            ['band' => '80m', 'mode' => 'CW', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-03 1500'],
             
             // 2 QSOs on 20m (2 SSB) - meets 2 SSB requirement
-            ['band' => '20m', 'mode' => 'SSB', 'dxcc' => 287, 'cont' => 'EU'],
-            ['band' => '20m', 'mode' => 'SSB', 'dxcc' => 287, 'cont' => 'EU'],
+            ['band' => '20m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-04 1200'],
+            ['band' => '20m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-04 1300'],
+            
+            // Non-EU operator (should not be considered for home continent criteria)
+            ['band' => '20m', 'mode' => 'CW', 'call' => 'W1ABC', 'dxcc' => 230, 'cont' => 'NA', 'qso_date' => '2025-01-05 1200'],
+            ['band' => '40m', 'mode' => 'SSB', 'call' => 'W1ABC', 'dxcc' => 230, 'cont' => 'NA', 'qso_date' => '2025-01-05 1300'],
+            ['band' => '80m', 'mode' => 'FM', 'call' => 'W1ABC', 'dxcc' => 230, 'cont' => 'NA', 'qso_date' => '2025-01-05 1400'],
+            
+            // Canary Islands QSO (should be classified as EU)
+            ['band' => '20m', 'mode' => 'CW', 'call' => 'EA1ABC', 'dxcc' => 223, 'cont' => 'EU', 'qso_date' => '2025-01-06 1200'],
         ];
 
         $diplomaService = new DiplomaService();
@@ -155,8 +164,8 @@ class DiplomaFlowTest extends TestCase
 
         $this->assertTrue($result['eligible']);
         // The actual output includes all criteria, not just the count
-        // The full output is: "10/10 QSOs ✓ · 1/1 40m CW ✓ · 1/1 17m CW ✓ · 2/2 80m SSB ✓ · 2/2 20m SSB ✓"
-        $this->assertStringContainsString('10/10 QSOs ✓', $result['progress']);
+        // The full output is: "13/10 QSOs ✓ · 1/1 40m CW ✓ · 1/1 17m CW ✓ · 2/2 80m SSB ✓ · 2/2 20m SSB ✓"
+        $this->assertStringContainsString('13/10 QSOs ✓', $result['progress']);
         $this->assertStringContainsString('1/1 40m CW ✓', $result['progress']);
         $this->assertStringContainsString('1/1 17m CW ✓', $result['progress']);
         $this->assertStringContainsString('2/2 80m SSB ✓', $result['progress']);
@@ -199,14 +208,14 @@ class DiplomaFlowTest extends TestCase
 
         // QSO data that meets DX operator criteria (3 QSOs in any band/mode)
         $qsos = [
-            ['band' => '20m', 'mode' => 'CW'],
-            ['band' => '40m', 'mode' => 'SSB'],
-            ['band' => '80m', 'mode' => 'FM'],
+            ['band' => '20m', 'mode' => 'CW', 'call' => 'W1ABC', 'dxcc' => 230, 'cont' => 'NA', 'qso_date' => '2025-01-01 1200'],
+            ['band' => '40m', 'mode' => 'SSB', 'call' => 'W1ABC', 'dxcc' => 230, 'cont' => 'NA', 'qso_date' => '2025-01-01 1300'],
+            ['band' => '80m', 'mode' => 'FM', 'call' => 'W1ABC', 'dxcc' => 230, 'cont' => 'NA', 'qso_date' => '2025-01-01 1400'],
         ];
 
         $diplomaService = new DiplomaService();
         // Test with operator info for DX (e.g., US - NA)
-        $eventDxccInfo = ['dxcc' => 230, 'cont' => 'NA'];
+        $eventDxccInfo = ['dxcc' => 287, 'cont' => 'EU'];
         $result = $diplomaService->checkEligibility($qsos, $event->diploma_conditions, $eventDxccInfo);
 
         $this->assertTrue($result['eligible']);

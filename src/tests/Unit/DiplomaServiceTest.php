@@ -111,8 +111,7 @@ class DiplomaServiceTest extends TestCase
         $rules = ['maxPerBandMode' => 0];
 
         $result = $this->diplomaService->applyCountingRules($qsos, $rules);
-        // When maxPerBandMode is 0, the code will process the rules but keep 0 QSOs
-        // because seen[$key] <= 0 will be false for all QSOs
+        // When maxPerBandMode is 0, we should keep 0 QSOs since seen[$key] <= 0 is false for all
         $this->assertCount(0, $result);
     }
 

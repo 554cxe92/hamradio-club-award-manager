@@ -40,9 +40,6 @@ Thumbs.db
 scripts/
 src/scripts/
 
-# Exclude Docker files (if needed)
-docker/
-src/docker/
 
 # Exclude git files
 .git/

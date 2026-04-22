@@ -126,43 +126,44 @@ class DiplomaFlowTest extends TestCase
 
         // QSO data that meets home continent criteria (12 QSOs, with specific band/mode requirements)
         // This dataset includes multiple operators from EU (some meeting criteria, some not) and non-EU operators
+        // Only minimal ADIF fields are provided - continent will be enriched through DXCC lookup
         $qsos = [
             // EU operator meeting criteria (12 QSOs total)
             // 4 QSOs on 40m (1 CW, 3 SSB) - meets 1 CW requirement
-            ['band' => '40m', 'mode' => 'CW', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-01 1200'],
-            ['band' => '40m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-01 1300'],
-            ['band' => '40m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-01 1400'],
-            ['band' => '40m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-01 1500'],
+            ['band' => '40m', 'mode' => 'CW', 'call' => 'G4XYZ', 'qso_date' => '2025-01-01 1200'],
+            ['band' => '40m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'qso_date' => '2025-01-01 1300'],
+            ['band' => '40m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'qso_date' => '2025-01-01 1400'],
+            ['band' => '40m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'qso_date' => '2025-01-01 1500'],
             
             // 2 QSOs on 17m (1 CW, 1 SSB) - meets 1 CW requirement
-            ['band' => '17m', 'mode' => 'CW', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-02 1200'],
-            ['band' => '17m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-02 1300'],
+            ['band' => '17m', 'mode' => 'CW', 'call' => 'G4XYZ', 'qso_date' => '2025-01-02 1200'],
+            ['band' => '17m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'qso_date' => '2025-01-02 1300'],
             
             // 4 QSOs on 80m (2 SSB, 2 CW) - meets 2 SSB requirement
-            ['band' => '80m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-03 1200'],
-            ['band' => '80m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-03 1300'],
-            ['band' => '80m', 'mode' => 'CW', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-03 1400'],
-            ['band' => '80m', 'mode' => 'CW', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-03 1500'],
+            ['band' => '80m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'qso_date' => '2025-01-03 1200'],
+            ['band' => '80m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'qso_date' => '2025-01-03 1300'],
+            ['band' => '80m', 'mode' => 'CW', 'call' => 'G4XYZ', 'qso_date' => '2025-01-03 1400'],
+            ['band' => '80m', 'mode' => 'CW', 'call' => 'G4XYZ', 'qso_date' => '2025-01-03 1500'],
             
             // 2 QSOs on 20m (2 SSB) - meets 2 SSB requirement
-            ['band' => '20m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-04 1200'],
-            ['band' => '20m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'dxcc' => 287, 'cont' => 'EU', 'qso_date' => '2025-01-04 1300'],
+            ['band' => '20m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'qso_date' => '2025-01-04 1200'],
+            ['band' => '20m', 'mode' => 'SSB', 'call' => 'G4XYZ', 'qso_date' => '2025-01-04 1300'],
             
             // Non-EU operator (should not be considered for home continent criteria)
-            ['band' => '20m', 'mode' => 'CW', 'call' => 'W1ABC', 'dxcc' => 230, 'cont' => 'NA', 'qso_date' => '2025-01-05 1200'],
-            ['band' => '40m', 'mode' => 'SSB', 'call' => 'W1ABC', 'dxcc' => 230, 'cont' => 'NA', 'qso_date' => '2025-01-05 1300'],
-            ['band' => '80m', 'mode' => 'FM', 'call' => 'W1ABC', 'dxcc' => 230, 'cont' => 'NA', 'qso_date' => '2025-01-05 1400'],
+            ['band' => '20m', 'mode' => 'CW', 'call' => 'W1ABC', 'qso_date' => '2025-01-05 1200'],
+            ['band' => '40m', 'mode' => 'SSB', 'call' => 'W1ABC', 'qso_date' => '2025-01-05 1300'],
+            ['band' => '80m', 'mode' => 'FM', 'call' => 'W1ABC', 'qso_date' => '2025-01-05 1400'],
             
             // Canary Islands QSO (should be classified as AF)
-            ['band' => '20m', 'mode' => 'CW', 'call' => 'EA8ABC', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-06 1200'],
+            ['band' => '20m', 'mode' => 'CW', 'call' => 'EA8ABC', 'qso_date' => '2025-01-06 1200'],
             
             // Special contest callsigns for Canary Islands (ED8, EE8, EF8, AM8, AN8, AO8)
-            ['band' => '40m', 'mode' => 'SSB', 'call' => 'ED8ABC', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-07 1200'],
-            ['band' => '20m', 'mode' => 'CW', 'call' => 'EE8DEF', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-07 1300'],
-            ['band' => '80m', 'mode' => 'FM', 'call' => 'EF8GHI', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-07 1400'],
-            ['band' => '17m', 'mode' => 'SSB', 'call' => 'AM8JKL', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-07 1500'],
-            ['band' => '40m', 'mode' => 'CW', 'call' => 'AN8MNO', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-07 1600'],
-            ['band' => '20m', 'mode' => 'SSB', 'call' => 'AO8PQR', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-07 1700'],
+            ['band' => '40m', 'mode' => 'SSB', 'call' => 'ED8ABC', 'qso_date' => '2025-01-07 1200'],
+            ['band' => '20m', 'mode' => 'CW', 'call' => 'EE8DEF', 'qso_date' => '2025-01-07 1300'],
+            ['band' => '80m', 'mode' => 'FM', 'call' => 'EF8GHI', 'qso_date' => '2025-01-07 1400'],
+            ['band' => '17m', 'mode' => 'SSB', 'call' => 'AM8JKL', 'qso_date' => '2025-01-07 1500'],
+            ['band' => '40m', 'mode' => 'CW', 'call' => 'AN8MNO', 'qso_date' => '2025-01-07 1600'],
+            ['band' => '20m', 'mode' => 'SSB', 'call' => 'AO8PQR', 'qso_date' => '2025-01-07 1700'],
         ];
 
         $diplomaService = new DiplomaService();

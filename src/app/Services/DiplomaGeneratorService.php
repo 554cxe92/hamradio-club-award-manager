@@ -55,8 +55,12 @@ class DiplomaGeneratorService
      */
     public function generate(Event $event, $profile, array $qsos): string
     {
-        $conditions = $event->diploma_conditions ?? [];
-        $result     = $this->diploma->checkEligibility($qsos, $conditions);
+        $conditions    = $event->diploma_conditions ?? [];
+        $eventDxccInfo = [];
+        if ($event->home_dxcc && $event->home_continent) {
+            $eventDxccInfo = ['dxcc' => $event->home_dxcc, 'cont' => $event->home_continent];
+        }
+        $result = $this->diploma->checkEligibility($qsos, $conditions, $eventDxccInfo);
 
         if (! $result['eligible']) {
             throw new \RuntimeException('Not eligible: ' . $result['progress']);

@@ -54,7 +54,13 @@ class SearchController extends Controller
             }
 
             $matrix[$band][$mode] = ($matrix[$band][$mode] ?? 0) + 1;
-            $qsoData[] = ['band' => $band, 'mode' => $mode];
+            $qsoData[] = [
+                'band' => $band,
+                'mode' => $mode,
+                'call' => $q->call,
+                'dxcc' => $q->dxcc,
+                'cont' => $q->cont,
+            ];
         }
 
         $count = array_sum(array_map(fn($modes) => array_sum($modes), $matrix));
@@ -63,7 +69,11 @@ class SearchController extends Controller
         $diploma = null;
         $conditions = $event?->diploma_conditions;
         if (is_array($conditions) && count($conditions) > 0) {
-            $diploma = $this->diplomaService->checkEligibility($qsoData, $conditions);
+            $eventDxccInfo = [];
+            if ($event?->home_dxcc && $event?->home_continent) {
+                $eventDxccInfo = ['dxcc' => $event->home_dxcc, 'cont' => $event->home_continent];
+            }
+            $diploma = $this->diplomaService->checkEligibility($qsoData, $conditions, $eventDxccInfo);
         }
 
         return response()->json([

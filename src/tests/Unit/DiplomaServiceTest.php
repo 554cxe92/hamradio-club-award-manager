@@ -292,4 +292,34 @@ class DiplomaServiceTest extends TestCase
         $result = $this->diplomaService->checkEligibility($qsos, $conditions, $eventDxccInfo);
         $this->assertTrue($result['eligible']);
     }
+
+    public function test_checkEligibility_with_modal_saved_operator_criteria(): void
+    {
+        $qsos = [
+            ['band' => '20m', 'mode' => 'SSB', 'dxcc' => 230, 'cont' => 'EU'],
+        ];
+
+        $conditions = [
+            'criteria' => [
+                'sameContinentDifferentDxcc' => [
+                    'minQsos' => 1,
+                    'modes' => [
+                        ['mode' => 'SSB', 'min' => 1],
+                    ],
+                    'bands' => [
+                        ['band' => '20m', 'mode' => 'SSB', 'min' => 1],
+                    ],
+                    'maxPerBandMode' => 1,
+                ],
+            ],
+        ];
+
+        $eventDxccInfo = ['dxcc' => 287, 'cont' => 'EU'];
+
+        $result = $this->diplomaService->checkEligibility($qsos, $conditions, $eventDxccInfo);
+        $this->assertTrue($result['eligible']);
+        $this->assertStringContainsString('1/1 QSOs', $result['progress']);
+        $this->assertStringContainsString('1/1 SSB', $result['progress']);
+        $this->assertStringContainsString('1/1 20m SSB', $result['progress']);
+    }
 }

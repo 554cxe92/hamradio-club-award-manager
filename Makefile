@@ -40,9 +40,11 @@
 #
 # TESTING
 #   make test-db           Create hb9vc_logbook_test database (run once; also called automatically by test targets)
-#   make test              Run all PHPUnit tests (creates test DB if missing)
-#   make test-unit         Run unit tests only (creates test DB if missing)
-#   make test-full         Run unit tests, then feature/integration tests (creates test DB if missing)
+#   make sync-test-db      Copy hb9vc_logbook into hb9vc_logbook_test
+#   make test              Run all PHPUnit tests and restore the test DB snapshot afterward
+#   make test-unit         Run unit tests only and restore the test DB snapshot afterward
+#   make test-full         Run unit tests, then feature/integration tests, and restore the test DB snapshot afterward
+#   make clean-data        Wipe all data from the test DB and recreate an empty schema
 #
 # FONTS
 #   make font NAME=path/to/font.ttf
@@ -87,13 +89,18 @@
 #
 # ─────────────────────────────────────────────────────────────────────────
 
-.PHONY: init up down build logs shell artisan composer migrate migrate-fresh seed tinker test-db test test-unit test-full cty-fetch font tag deploy fresh
+.PHONY: init up down build logs shell artisan composer migrate migrate-fresh seed tinker test-db sync-test-db test-db-backup test-db-restore test-db-schema test test-unit test-full test-dataset clean-data cty-fetch font tag deploy fresh
 
 # Load stack versions from versions.env
 include versions.env
 export
 
 COMPOSE = docker compose --env-file versions.env $(shell [ -f .env ] && echo "--env-file .env")
+GENERATED_TEST_DATASET = /var/www/html/storage/app/test-runs/all-events-dataset.json
+MAIN_DB_NAME ?= hb9vc_logbook
+TEST_DB_NAME = hb9vc_logbook_test
+TEST_DB_SNAPSHOT = /tmp/$(TEST_DB_NAME)-snapshot.sql
+TEST_ENV = env APP_ENV=testing DB_CONNECTION=mysql DB_HOST=db DB_DATABASE=$(TEST_DB_NAME) DB_USERNAME=laravel DB_PASSWORD=secret
 
 # ── Setup ─────────────────────────────────────────────────────────────────────
 init: ## First-time setup: copy .env.example → .env
@@ -178,10 +185,32 @@ composer-install: ## Install all Composer dependencies
 # ── Testing ───────────────────────────────────────────────────────────────────
 test-db: ## Create the hb9vc_logbook_test database (run once after make up)
 	$(COMPOSE) exec db mysql -uroot -prootsecret -e \
-		"CREATE DATABASE IF NOT EXISTS hb9vc_logbook_test; \
-		 GRANT ALL ON hb9vc_logbook_test.* TO 'laravel'@'%'; \
+		"CREATE DATABASE IF NOT EXISTS $(TEST_DB_NAME); \
+		 GRANT ALL ON $(TEST_DB_NAME).* TO 'laravel'@'%'; \
 		 FLUSH PRIVILEGES;"
 	@echo "Test database ready."
+
+sync-test-db: test-db ## Copy the main app DB into the test DB
+	@echo "--- Syncing $(MAIN_DB_NAME) -> $(TEST_DB_NAME) ---"
+	$(COMPOSE) exec db mysql -uroot -prootsecret -e \
+		"DROP DATABASE IF EXISTS $(TEST_DB_NAME); \
+		 CREATE DATABASE $(TEST_DB_NAME); \
+		 GRANT ALL ON $(TEST_DB_NAME).* TO 'laravel'@'%'; \
+		 FLUSH PRIVILEGES;"
+	$(COMPOSE) exec -T db sh -lc 'mysqldump -uroot -prootsecret --single-transaction --routines --triggers $(MAIN_DB_NAME) | mysql -uroot -prootsecret $(TEST_DB_NAME)'
+	@echo "Test database synced from $(MAIN_DB_NAME)."
+
+test-db-backup: test-db ## Snapshot the current test DB so test runs can restore it afterward
+	@echo "--- Backing up test database ($(TEST_DB_NAME)) ---"
+	$(COMPOSE) exec -T db sh -lc 'mysqldump -uroot -prootsecret --databases $(TEST_DB_NAME) > $(TEST_DB_SNAPSHOT)'
+
+test-db-restore: test-db ## Restore the snapped test DB after a test run
+	@echo "--- Restoring test database ($(TEST_DB_NAME)) ---"
+	$(COMPOSE) exec -T db sh -lc 'if [ -f $(TEST_DB_SNAPSHOT) ]; then mysql -uroot -prootsecret < $(TEST_DB_SNAPSHOT); fi'
+
+test-db-schema: test-db ## Ensure the test DB schema exists before dataset generation or tests
+	@echo "--- Ensuring test database schema ($(TEST_DB_NAME)) exists ---"
+	$(COMPOSE) exec app $(TEST_ENV) php artisan migrate --force
 
 cty-fetch: ## Download latest Big CTY.dat and rebuild DxccLookupService::PREFIXES
 	@echo "--- Fetching latest Big CTY.dat ---"
@@ -197,24 +226,57 @@ cty-fetch: ## Download latest Big CTY.dat and rebuild DxccLookupService::PREFIXE
 		mkdir -p /tmp/bigcty_extract && \
 		unzip -o -q /tmp/bigcty.zip -d /tmp/bigcty_extract && \
 		find /tmp/bigcty_extract -iname 'cty.dat' | head -1 | xargs -I{} cp {} src/tests/fixtures/cty.dat && \
+		awk '{ sub(/\r$$/, ""); print }' src/tests/fixtures/cty.dat > src/tests/fixtures/cty.dat.tmp && \
+		mv src/tests/fixtures/cty.dat.tmp src/tests/fixtures/cty.dat && \
 		rm -rf /tmp/bigcty_extract /tmp/bigcty.zip && \
 		echo "  CTY.dat saved to src/tests/fixtures/cty.dat"; \
 	fi
 	@echo "--- Rebuilding DxccLookupService::PREFIXES from CTY.dat ---"
 	$(COMPOSE) exec app php artisan dxcc:build-table
 
-test: test-db cty-fetch ## Run PHPUnit tests (ensures test DB exists and CTY.dat is current)
-	$(COMPOSE) exec app php artisan test
+test-dataset: ## Build a non-destructive aggregate diploma test dataset for all configured events
+	@echo "--- Building generated diploma test dataset from configured events ---"
+	$(COMPOSE) exec app $(TEST_ENV) php artisan event-tests:build-dataset --output=all-events-dataset.json
 
-test-unit: test-db cty-fetch ## Run unit tests only (ensures test DB exists and CTY.dat is current)
-	$(COMPOSE) exec app php artisan test --testsuite=Unit
+test: test-db cty-fetch ## Run PHPUnit tests and restore the test DB afterward
+	@set -e; \
+	$(MAKE) --no-print-directory test-db-backup; \
+	$(MAKE) --no-print-directory test-db-schema; \
+	$(MAKE) --no-print-directory test-dataset; \
+	status=0; \
+	$(COMPOSE) exec app $(TEST_ENV) HAMRADIO_TEST_DATASET=$(GENERATED_TEST_DATASET) php artisan test || status=$$?; \
+	$(MAKE) --no-print-directory test-db-restore; \
+	exit $$status
 
-test-full: test-db cty-fetch ## Run unit tests, then feature/integration tests (ensures test DB exists and CTY.dat is current)
-	@echo "--- Running unit tests ---"
-	$(COMPOSE) exec app php artisan test --testsuite=Unit
-	@echo ""
-	@echo "--- Running feature/integration tests ---"
-	$(COMPOSE) exec app php artisan test --testsuite=Feature
+test-unit: test-db cty-fetch ## Run unit tests only and restore the test DB afterward
+	@set -e; \
+	$(MAKE) --no-print-directory test-db-backup; \
+	$(MAKE) --no-print-directory test-db-schema; \
+	$(MAKE) --no-print-directory test-dataset; \
+	status=0; \
+	$(COMPOSE) exec app $(TEST_ENV) HAMRADIO_TEST_DATASET=$(GENERATED_TEST_DATASET) php artisan test --testsuite=Unit || status=$$?; \
+	$(MAKE) --no-print-directory test-db-restore; \
+	exit $$status
+
+test-full: test-db cty-fetch ## Run unit + feature tests and restore the test DB afterward
+	@set -e; \
+	$(MAKE) --no-print-directory test-db-backup; \
+	$(MAKE) --no-print-directory test-db-schema; \
+	$(MAKE) --no-print-directory test-dataset; \
+	status=0; \
+	echo "--- Running unit tests ---"; \
+	$(COMPOSE) exec app $(TEST_ENV) HAMRADIO_TEST_DATASET=$(GENERATED_TEST_DATASET) php artisan test --testsuite=Unit || status=$$?; \
+	if [ $$status -eq 0 ]; then \
+		echo ""; \
+		echo "--- Running feature/integration tests ---"; \
+		$(COMPOSE) exec app $(TEST_ENV) HAMRADIO_TEST_DATASET=$(GENERATED_TEST_DATASET) php artisan test --testsuite=Feature || status=$$?; \
+	fi; \
+	$(MAKE) --no-print-directory test-db-restore; \
+	exit $$status
+
+clean-data: test-db ## Wipe all data from the test DB and recreate an empty schema
+	@echo "--- Rebuilding empty test database schema ($(TEST_DB_NAME)) ---"
+	$(COMPOSE) exec app $(TEST_ENV) php artisan migrate:fresh --force
 
 # ── Fonts ─────────────────────────────────────────────────────────────────────
 NAME ?=

@@ -89,6 +89,8 @@ class DiplomaService
      */
     public function checkEligibility(array $qsos, array $conditions, array $eventDxccInfo = []): array
     {
+        $conditions = $this->normalizeConditionsPayload($conditions);
+
         // If we have specific criteria sets for different operator types, use them
         if (isset($conditions['criteria']) && is_array($conditions['criteria'])) {
             return $this->checkEligibilityWithOperatorCriteria($qsos, $conditions, $eventDxccInfo);
@@ -165,7 +167,7 @@ class DiplomaService
      */
     private function checkEligibilityWithOperatorCriteria(array $qsos, array $conditions, array $eventDxccInfo = []): array
     {
-        $criteria = $conditions['criteria'];
+        $criteria = $this->normalizeCriteriaSets($conditions['criteria']);
 
         $qsos = $this->enrichQsos($qsos);
 
@@ -232,6 +234,142 @@ class DiplomaService
             'eligible' => $ok,
             'progress' => count($reasons) > 0 ? implode(' · ', $reasons) : 'No conditions set.',
         ];
+    }
+
+    /**
+     * Normalize legacy admin keys to the backend criteria keys used at runtime.
+     *
+     * Legacy keys:
+     * - general                        -> default
+     * - sameContinent                  -> sameContinentDifferentDxcc
+     * - sameDxccDifferentContinent     -> sameDxccSameContinent
+     *
+     * @param array<string, mixed> $criteria
+     * @return array<string, mixed>
+     */
+    private function normalizeCriteriaSets(array $criteria): array
+    {
+        if (!isset($criteria['default']) && isset($criteria['general'])) {
+            $criteria['default'] = $criteria['general'];
+        }
+
+        if (!isset($criteria['sameContinentDifferentDxcc']) && isset($criteria['sameContinent'])) {
+            $criteria['sameContinentDifferentDxcc'] = $criteria['sameContinent'];
+        }
+
+        if (!isset($criteria['sameDxccSameContinent']) && isset($criteria['sameDxccDifferentContinent'])) {
+            $criteria['sameDxccSameContinent'] = $criteria['sameDxccDifferentContinent'];
+        }
+
+        foreach ($criteria as $key => $ruleSet) {
+            if (is_array($ruleSet)) {
+                $criteria[$key] = $this->normalizeRuleSet($ruleSet);
+            }
+        }
+
+        return $criteria;
+    }
+
+    /**
+     * @param  array<string, mixed> $conditions
+     * @return array<string, mixed>
+     */
+    private function normalizeConditionsPayload(array $conditions): array
+    {
+        if (isset($conditions['criteria']) && is_array($conditions['criteria'])) {
+            $conditions['criteria'] = $this->normalizeCriteriaSets($conditions['criteria']);
+            return $conditions;
+        }
+
+        return $this->normalizeRuleSet($conditions);
+    }
+
+    /**
+     * @param  array<string, mixed> $ruleSet
+     * @return array<string, mixed>
+     */
+    private function normalizeRuleSet(array $ruleSet): array
+    {
+        $normalized = [
+            'minQsos' => (int) ($ruleSet['minQsos'] ?? 0),
+            'modes' => $this->normalizeModeRequirements($ruleSet['modes'] ?? []),
+            'bands' => $this->normalizeBandRequirements($ruleSet['bands'] ?? []),
+        ];
+
+        $maxPerBandMode = $ruleSet['countingRules']['maxPerBandMode'] ?? $ruleSet['maxPerBandMode'] ?? null;
+        if ($maxPerBandMode !== null && (int) $maxPerBandMode > 0) {
+            $normalized['countingRules'] = ['maxPerBandMode' => (int) $maxPerBandMode];
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @param  mixed $modes
+     * @return array<string, int>
+     */
+    private function normalizeModeRequirements(mixed $modes): array
+    {
+        if (!is_array($modes)) {
+            return [];
+        }
+
+        $normalized = [];
+        if (array_is_list($modes)) {
+            foreach ($modes as $row) {
+                if (!is_array($row) || empty($row['mode'])) {
+                    continue;
+                }
+
+                $normalized[(string) $row['mode']] = (int) ($row['min'] ?? 0);
+            }
+
+            return $normalized;
+        }
+
+        foreach ($modes as $mode => $required) {
+            $normalized[(string) $mode] = (int) $required;
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @param  mixed $bands
+     * @return array<string, array<string, int>>
+     */
+    private function normalizeBandRequirements(mixed $bands): array
+    {
+        if (!is_array($bands)) {
+            return [];
+        }
+
+        $normalized = [];
+        if (array_is_list($bands)) {
+            foreach ($bands as $row) {
+                if (!is_array($row) || empty($row['band']) || empty($row['mode'])) {
+                    continue;
+                }
+
+                $band = (string) $row['band'];
+                $mode = (string) $row['mode'];
+                $normalized[$band][$mode] = (int) ($row['min'] ?? 0);
+            }
+
+            return $normalized;
+        }
+
+        foreach ($bands as $band => $modes) {
+            if (!is_array($modes)) {
+                continue;
+            }
+
+            foreach ($modes as $mode => $required) {
+                $normalized[(string) $band][(string) $mode] = (int) $required;
+            }
+        }
+
+        return $normalized;
     }
 
     /**

@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AwardAdminController;
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\DiplomaAdminController;
 use App\Http\Controllers\Admin\EventAdminController;
+use App\Http\Controllers\Admin\EventTestController;
 use App\Http\Controllers\Admin\EventUploaderController;
 use App\Http\Controllers\Admin\LogAdminController;
 use App\Http\Controllers\Admin\LoTWController;
@@ -121,6 +122,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post  ('/events',         [EventAdminController::class, 'store'])->name('events.store');
         Route::patch ('/events/{event}', [EventAdminController::class, 'update'])->name('events.update');
         Route::delete('/events/{event}', [EventAdminController::class, 'destroy'])->name('events.destroy');
+        Route::post  ('/events/{event}/test-run', EventTestController::class)->name('events.test-run');
 
         // Authorized uploaders per event
         Route::get   ('/events/{event}/uploaders',        [EventUploaderController::class, 'index'])->name('events.uploaders.index');

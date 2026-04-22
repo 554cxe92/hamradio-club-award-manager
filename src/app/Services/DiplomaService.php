@@ -21,6 +21,7 @@ use App\Models\Qso;
  */
 class DiplomaService
 {
+    public function __construct(private ?DxccLookupService $dxccLookup = null) {}
     private const PHONE_MODES   = ['SSB', 'AM', 'FM'];
     private const CW_MODES      = ['CW'];
 
@@ -165,7 +166,9 @@ class DiplomaService
     private function checkEligibilityWithOperatorCriteria(array $qsos, array $conditions, array $eventDxccInfo = []): array
     {
         $criteria = $conditions['criteria'];
-        
+
+        $qsos = $this->enrichQsos($qsos);
+
         // Classify operators based on their DXCC/continent
         $operatorType = $this->classifyOperator($qsos, $eventDxccInfo);
         
@@ -232,8 +235,35 @@ class DiplomaService
     }
 
     /**
+     * Fill missing dxcc/cont fields on each QSO using DxccLookupService.
+     * QSOs that already have both fields are left unchanged.
+     */
+    private function enrichQsos(array $qsos): array
+    {
+        if (!$this->dxccLookup) {
+            return $qsos;
+        }
+
+        foreach ($qsos as &$qso) {
+            if (empty($qso['dxcc']) || empty($qso['cont'])) {
+                $call = $qso['call'] ?? null;
+                if ($call) {
+                    $data = $this->dxccLookup->lookup((string) $call);
+                    if ($data) {
+                        $qso['dxcc'] = $data['dxcc'];
+                        $qso['cont'] = $data['cont'];
+                    }
+                }
+            }
+        }
+        unset($qso);
+
+        return $qsos;
+    }
+
+    /**
      * Classify operator based on their DXCC/continent relative to event
-     * 
+     *
      * @param array<array{band: string|null, mode: string|null, dxcc?: int, cont?: string}> $qsos
      * @param array $eventDxccInfo Event's home DXCC info (dxcc, cont)
      * @return string

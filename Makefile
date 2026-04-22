@@ -87,7 +87,7 @@
 #
 # ─────────────────────────────────────────────────────────────────────────
 
-.PHONY: init up down build logs shell artisan composer migrate migrate-fresh seed tinker test-db test test-unit test-full font tag deploy fresh
+.PHONY: init up down build logs shell artisan composer migrate migrate-fresh seed tinker test-db test test-unit test-full cty-fetch font tag deploy fresh
 
 # Load stack versions from versions.env
 include versions.env
@@ -183,13 +183,33 @@ test-db: ## Create the hb9vc_logbook_test database (run once after make up)
 		 FLUSH PRIVILEGES;"
 	@echo "Test database ready."
 
-test: test-db ## Run PHPUnit tests (ensures test DB exists first)
+cty-fetch: ## Download latest Big CTY.dat and rebuild DxccLookupService::PREFIXES
+	@echo "--- Fetching latest Big CTY.dat ---"
+	@mkdir -p src/tests/fixtures
+	@LATEST_URL=$$(curl -s --max-time 10 https://www.country-files.com/category/big-cty/ \
+		| grep -oE 'https://www\.country-files\.com/bigcty/download/[0-9]+/bigcty-[0-9]+\.zip' \
+		| sort | tail -1) && \
+	if [ -z "$$LATEST_URL" ]; then \
+		echo "  Warning: could not resolve latest CTY.dat URL — using existing fixture if present."; \
+	else \
+		echo "  Downloading $$LATEST_URL ..." && \
+		curl -sL --max-time 30 "$$LATEST_URL" -o /tmp/bigcty.zip && \
+		mkdir -p /tmp/bigcty_extract && \
+		unzip -o -q /tmp/bigcty.zip -d /tmp/bigcty_extract && \
+		find /tmp/bigcty_extract -iname 'cty.dat' | head -1 | xargs -I{} cp {} src/tests/fixtures/cty.dat && \
+		rm -rf /tmp/bigcty_extract /tmp/bigcty.zip && \
+		echo "  CTY.dat saved to src/tests/fixtures/cty.dat"; \
+	fi
+	@echo "--- Rebuilding DxccLookupService::PREFIXES from CTY.dat ---"
+	$(COMPOSE) exec app php artisan dxcc:build-table
+
+test: test-db cty-fetch ## Run PHPUnit tests (ensures test DB exists and CTY.dat is current)
 	$(COMPOSE) exec app php artisan test
 
-test-unit: test-db ## Run unit tests only (ensures test DB exists first)
+test-unit: test-db cty-fetch ## Run unit tests only (ensures test DB exists and CTY.dat is current)
 	$(COMPOSE) exec app php artisan test --testsuite=Unit
 
-test-full: test-db ## Run unit tests, then feature/integration tests (ensures test DB exists first)
+test-full: test-db cty-fetch ## Run unit tests, then feature/integration tests (ensures test DB exists and CTY.dat is current)
 	@echo "--- Running unit tests ---"
 	$(COMPOSE) exec app php artisan test --testsuite=Unit
 	@echo ""

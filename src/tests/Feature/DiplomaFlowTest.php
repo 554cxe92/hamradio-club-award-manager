@@ -153,8 +153,8 @@ class DiplomaFlowTest extends TestCase
             ['band' => '40m', 'mode' => 'SSB', 'call' => 'W1ABC', 'dxcc' => 230, 'cont' => 'NA', 'qso_date' => '2025-01-05 1300'],
             ['band' => '80m', 'mode' => 'FM', 'call' => 'W1ABC', 'dxcc' => 230, 'cont' => 'NA', 'qso_date' => '2025-01-05 1400'],
             
-            // Canary Islands QSO (should be classified as EU)
-            ['band' => '20m', 'mode' => 'CW', 'call' => 'EA1ABC', 'dxcc' => 223, 'cont' => 'EU', 'qso_date' => '2025-01-06 1200'],
+            // Canary Islands QSO (should be classified as AF - Africa)
+            ['band' => '20m', 'mode' => 'CW', 'call' => 'EA8ABC', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-06 1200'],
         ];
 
         $diplomaService = new DiplomaService();

@@ -153,8 +153,16 @@ class DiplomaFlowTest extends TestCase
             ['band' => '40m', 'mode' => 'SSB', 'call' => 'W1ABC', 'dxcc' => 230, 'cont' => 'NA', 'qso_date' => '2025-01-05 1300'],
             ['band' => '80m', 'mode' => 'FM', 'call' => 'W1ABC', 'dxcc' => 230, 'cont' => 'NA', 'qso_date' => '2025-01-05 1400'],
             
-            // Canary Islands QSO (should be classified as AF - Africa)
+            // Canary Islands QSO (should be classified as AF)
             ['band' => '20m', 'mode' => 'CW', 'call' => 'EA8ABC', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-06 1200'],
+            
+            // Special contest callsigns for Canary Islands (ED8, EE8, EF8, AM8, AN8, AO8)
+            ['band' => '40m', 'mode' => 'SSB', 'call' => 'ED8ABC', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-07 1200'],
+            ['band' => '20m', 'mode' => 'CW', 'call' => 'EE8DEF', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-07 1300'],
+            ['band' => '80m', 'mode' => 'FM', 'call' => 'EF8GHI', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-07 1400'],
+            ['band' => '17m', 'mode' => 'SSB', 'call' => 'AM8JKL', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-07 1500'],
+            ['band' => '40m', 'mode' => 'CW', 'call' => 'AN8MNO', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-07 1600'],
+            ['band' => '20m', 'mode' => 'SSB', 'call' => 'AO8PQR', 'dxcc' => 29, 'cont' => 'AF', 'qso_date' => '2025-01-07 1700'],
         ];
 
         $diplomaService = new DiplomaService();
@@ -164,8 +172,8 @@ class DiplomaFlowTest extends TestCase
 
         $this->assertTrue($result['eligible']);
         // The actual output includes all criteria, not just the count
-        // The full output is: "13/10 QSOs ✓ · 1/1 40m CW ✓ · 1/1 17m CW ✓ · 2/2 80m SSB ✓ · 2/2 20m SSB ✓"
-        $this->assertStringContainsString('13/10 QSOs ✓', $result['progress']);
+        // The full output is: "19/10 QSOs ✓ · 1/1 40m CW ✓ · 1/1 17m CW ✓ · 2/2 80m SSB ✓ · 2/2 20m SSB ✓"
+        $this->assertStringContainsString('19/10 QSOs ✓', $result['progress']);
         $this->assertStringContainsString('1/1 40m CW ✓', $result['progress']);
         $this->assertStringContainsString('1/1 17m CW ✓', $result['progress']);
         $this->assertStringContainsString('2/2 80m SSB ✓', $result['progress']);

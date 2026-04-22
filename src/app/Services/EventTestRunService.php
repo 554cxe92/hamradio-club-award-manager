@@ -47,16 +47,10 @@ class EventTestRunService
             throw new \RuntimeException('Event test runner is only available in TEST mode.');
         }
 
-        $conditions = $this->normalizeConditionsPayload($event->diploma_conditions ?? []);
-        if (!is_array($conditions) || $conditions === []) {
-            throw new \RuntimeException('Configure diploma criteria before running the event test dataset.');
-        }
-
-        $eventDxccInfo = $this->resolveEventDxccInfo($event);
-        $scenarios = $this->buildScenarios($event, $conditions, $eventDxccInfo);
-        if ($scenarios === []) {
-            throw new \RuntimeException('No test scenarios could be generated from the configured diploma criteria.');
-        }
+        $payload = $this->buildDatasetPayload($event, true);
+        $conditions = $payload['conditions'];
+        $eventDxccInfo = $payload['event_dxcc_info'];
+        $scenarios = $payload['scenarios'];
 
         $persisted = DB::transaction(function () use ($event, $scenarios) {
             $this->purgeEventData($event);
@@ -88,7 +82,102 @@ class EventTestRunService
         ];
     }
 
-    private function resolveEventDxccInfo(Event $event): array
+    /**
+     * Build a non-persisted dataset payload for one event.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildDatasetPayload(Event $event, bool $persistResolvedEventDxcc = false): array
+    {
+        $conditions = $this->normalizeConditionsPayload($event->diploma_conditions ?? []);
+        if (!is_array($conditions) || $conditions === []) {
+            throw new \RuntimeException('Configure diploma criteria before running the event test dataset.');
+        }
+
+        $eventDxccInfo = $this->resolveEventDxccInfo($event, $persistResolvedEventDxcc);
+        $scenarios = $this->buildScenarios($event, $conditions, $eventDxccInfo);
+        if ($scenarios === []) {
+            throw new \RuntimeException('No test scenarios could be generated from the configured diploma criteria.');
+        }
+
+        return [
+            'event' => [
+                'id' => $event->id,
+                'callsign' => $event->callsign,
+                'slug' => $event->slug,
+            ],
+            'conditions' => $conditions,
+            'event_dxcc_info' => $eventDxccInfo,
+            'scenarios' => array_map(fn (array $scenario) => [
+                'callsign' => $scenario['callsign'],
+                'label' => $scenario['label'],
+                'criteria_key' => $scenario['criteria_key'],
+                'operator_type' => $scenario['operator_type'],
+                'expected_eligible' => $scenario['expected_eligible'],
+                'qsos' => $scenario['qsos'],
+            ], $scenarios),
+        ];
+    }
+
+    /**
+     * Build an aggregate dataset payload for multiple events without mutating DB data.
+     *
+     * @param  iterable<int, Event> $events
+     * @return array<string, mixed>
+     */
+    public function buildAggregateDatasetPayload(iterable $events): array
+    {
+        $aggregate = [
+            'generated_at' => now()->toIso8601String(),
+            'type' => 'aggregate-event-datasets',
+            'event_count' => 0,
+            'case_count' => 0,
+            'events' => [],
+            'cases' => [],
+        ];
+
+        foreach ($events as $event) {
+            $payload = $this->buildDatasetPayload($event);
+            $scenarioCount = count($payload['scenarios']);
+            $qsoCount = array_sum(array_map(
+                fn (array $scenario) => count($scenario['qsos'] ?? []),
+                $payload['scenarios']
+            ));
+
+            $aggregate['events'][] = [
+                'event' => $payload['event'],
+                'scenario_count' => $scenarioCount,
+                'qso_count' => $qsoCount,
+            ];
+
+            foreach ($payload['scenarios'] as $index => $scenario) {
+                $aggregate['cases'][] = [
+                    'case_id' => sprintf('event-%d-%02d-%s', $payload['event']['id'], $index + 1, strtolower($scenario['callsign'])),
+                    'event' => $payload['event'],
+                    'conditions' => $payload['conditions'],
+                    'event_dxcc_info' => $payload['event_dxcc_info'],
+                    'callsign' => $scenario['callsign'],
+                    'label' => $scenario['label'],
+                    'criteria_key' => $scenario['criteria_key'],
+                    'operator_type' => $scenario['operator_type'],
+                    'expected_eligible' => $scenario['expected_eligible'],
+                    'qsos' => $scenario['qsos'],
+                ];
+            }
+
+            $aggregate['event_count']++;
+            $aggregate['case_count'] += $scenarioCount;
+        }
+
+        return $aggregate;
+    }
+
+    public function writeAggregateDataset(array $payload, string $filename = 'all-events-dataset.json'): string
+    {
+        return $this->writeJsonDataset($filename, $payload);
+    }
+
+    private function resolveEventDxccInfo(Event $event, bool $persist = true): array
     {
         $existing = $event->getHomeDxccInfo();
         if ($existing) {
@@ -100,10 +189,12 @@ class EventTestRunService
             throw new \RuntimeException('The event callsign could not be resolved to a DXCC entity.');
         }
 
-        $event->update([
-            'home_dxcc' => $lookup['dxcc'],
-            'home_continent' => $lookup['cont'],
-        ]);
+        if ($persist) {
+            $event->update([
+                'home_dxcc' => $lookup['dxcc'],
+                'home_continent' => $lookup['cont'],
+            ]);
+        }
 
         return [
             'dxcc' => $lookup['dxcc'],
@@ -822,13 +913,7 @@ class EventTestRunService
         array $scenarios,
         array $persistedScenarios,
     ): string {
-        $dir = storage_path('app/test-runs');
-        if (!is_dir($dir)) {
-            mkdir($dir, 0775, true);
-        }
-
-        $path = $dir . "/event-{$event->id}-dataset.json";
-        file_put_contents($path, json_encode([
+        return $this->writeJsonDataset("event-{$event->id}-dataset.json", [
             'event' => [
                 'id' => $event->id,
                 'callsign' => $event->callsign,
@@ -845,9 +930,7 @@ class EventTestRunService
                 'expected_eligible' => $scenario['expected_eligible'],
                 'qsos' => $scenario['qsos'],
             ], $scenarios),
-        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
-
-        return $path;
+        ]);
     }
 
     /**
@@ -994,5 +1077,21 @@ class EventTestRunService
     {
         $range = max(1, $max - $min + 1);
         return $min + (hexdec(substr(sha1($seed), 0, 8)) % $range);
+    }
+
+    /**
+     * @param  array<string, mixed> $payload
+     */
+    private function writeJsonDataset(string $filename, array $payload): string
+    {
+        $dir = storage_path('app/test-runs');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+
+        $path = $dir . '/' . ltrim($filename, '/');
+        file_put_contents($path, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        return $path;
     }
 }

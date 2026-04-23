@@ -17,8 +17,9 @@
         @endif
     </div>
 
-    {{-- Tab bar --}}
-    <div class="border-b border-gray-200 mb-6">
+    {{-- Tab bar — hidden when an admin-only panel (users/backup/config/tools) is active --}}
+    <div class="border-b border-gray-200 mb-6"
+         x-show="!['users','backup','config','tools'].includes(activeTab)">
         <nav class="-mb-px flex space-x-6 overflow-x-auto">
             <template x-for="tab in tabs" :key="tab.id">
                 <button

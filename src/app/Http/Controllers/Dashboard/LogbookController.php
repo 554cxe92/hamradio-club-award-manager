@@ -52,7 +52,7 @@ class LogbookController extends Controller
             $query->whereHas('log', fn($q) => $q->where('event_id', $filters['event_id']));
         }
         if (! empty($filters['dxcc'])) {
-            $query->where('dxcc', 'like', '%' . trim($filters['dxcc']) . '%');
+            $query->where('dxcc', (int) $filters['dxcc']);
         }
 
         $qsos = $query->paginate(100)->withQueryString();
@@ -72,7 +72,10 @@ class LogbookController extends Controller
             'filters'         => $filters,
             'events'          => $events,
             'missingDxcc'     => $missingDxcc,
-            'dxccList'        => DxccHelper::allEntities(),
+            'dxccList'           => DxccHelper::allEntities(),
+            'filterCountryName'  => isset($filters['dxcc'])
+                ? (DxccHelper::countryName((int) $filters['dxcc']) ?? '')
+                : '',
         ]);
     }
 

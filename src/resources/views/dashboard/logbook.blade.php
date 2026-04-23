@@ -10,7 +10,7 @@
     </div>
 
     {{-- ── Filter bar ────────────────────────────────────────────────────────── --}}
-    <form method="GET" action="{{ route('dashboard.logbook') }}" class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+    <form x-ref="filterForm" method="GET" action="{{ route('dashboard.logbook') }}" class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
         @if(request('profile_id'))
             <input type="hidden" name="profile_id" value="{{ request('profile_id') }}">
         @endif
@@ -60,12 +60,29 @@
                        placeholder="SSB"
                        class="w-16 border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
             </div>
-            {{-- DXCC number (narrow) --}}
-            <div>
-                <label class="block text-xs font-medium text-gray-500 mb-1">DXCC</label>
-                <input type="text" name="dxcc" value="{{ $filters['dxcc'] ?? '' }}"
-                       placeholder="206"
-                       class="w-16 border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
+            {{-- Country autocomplete --}}
+            <div class="relative" @click.outside="filterCountryOpen = false">
+                <label class="block text-xs font-medium text-gray-500 mb-1">{{ __('app.logbook.filterCountry') }}</label>
+                <div class="relative">
+                    <input type="text"
+                           x-model="filterCountryQuery"
+                           @focus="filterCountrySuggest()"
+                           @input="filterCountrySuggest()"
+                           @keydown.escape="filterCountryOpen = false"
+                           placeholder="Switzerland…"
+                           class="w-36 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 pr-6">
+                    <button type="button" x-show="filterDxccNumber" @click="filterCountryClear()"
+                            class="absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 leading-none">&#x2715;</button>
+                </div>
+                <input type="hidden" name="dxcc" :value="filterDxccNumber">
+                <ul x-show="filterCountryOpen && filterCountrySuggestions.length"
+                    class="absolute z-50 bg-white border border-gray-200 rounded shadow-md mt-1 max-h-48 overflow-y-auto w-48 text-sm">
+                    <template x-for="e in filterCountrySuggestions" :key="e.dxcc">
+                        <li @mousedown.prevent="filterCountrySelect(e)"
+                            class="px-3 py-2 cursor-pointer hover:bg-indigo-50"
+                            x-text="e.name"></li>
+                    </template>
+                </ul>
             </div>
             {{-- Clear --}}
             <div class="self-end">
@@ -555,10 +572,45 @@ function logbook() {
         swlEditError:  '',
         swlEdit:       {},
 
-        // Country autocomplete state
+        // Filter bar country autocomplete
+        filterCountryQuery:       '{{ addslashes($filterCountryName) }}',
+        filterDxccNumber:         '{{ $filters['dxcc'] ?? '' }}',
+        filterCountrySuggestions: [],
+        filterCountryOpen:        false,
+
+        // Country autocomplete state (QSO / SWL modals)
         qsoCountrySuggestions:     [],  qsoCountryOpen:     false,
         swlCountrySuggestions:     [],  swlCountryOpen:     false,
         swlEditCountrySuggestions: [],  swlEditCountryOpen: false,
+
+        // ── Filter bar country autocomplete ──────────────────────────────────
+
+        filterCountrySuggest() {
+            const q = this.filterCountryQuery.toLowerCase().trim();
+            if (!q) {
+                this.filterDxccNumber = '';
+                this.filterCountrySuggestions = DXCC_DATA.slice(0, 20);
+                this.filterCountryOpen = true;
+                return;
+            }
+            this.filterDxccNumber = '';
+            this.filterCountrySuggestions = DXCC_DATA.filter(d => d.name.toLowerCase().includes(q)).slice(0, 20);
+            this.filterCountryOpen = this.filterCountrySuggestions.length > 0;
+        },
+
+        filterCountrySelect(entity) {
+            this.filterCountryQuery = entity.name;
+            this.filterDxccNumber   = entity.dxcc;
+            this.filterCountryOpen  = false;
+            this.$nextTick(() => this.$refs.filterForm.submit());
+        },
+
+        filterCountryClear() {
+            this.filterCountryQuery = '';
+            this.filterDxccNumber   = '';
+            this.filterCountryOpen  = false;
+            this.$nextTick(() => this.$refs.filterForm.submit());
+        },
 
         // ── DXCC autocomplete helpers ─────────────────────────────────────────
 

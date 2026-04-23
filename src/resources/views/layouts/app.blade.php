@@ -52,6 +52,11 @@
                             </button>
                             <div x-show="open" x-cloak x-transition
                                  class="absolute left-0 top-full mt-2 bg-white border border-gray-200 rounded-lg shadow-lg z-50 w-52 py-1">
+                                <a href="{{ route('admin.index') }}"
+                                   class="block px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50">
+                                    {{ __('app.header.adminEventManager') }}
+                                </a>
+                                <div class="border-t border-gray-100 my-1 mx-3"></div>
                                 <a href="{{ route('admin.index') }}#users"
                                    class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
                                     {{ __('app.admin.tabUsers') }}

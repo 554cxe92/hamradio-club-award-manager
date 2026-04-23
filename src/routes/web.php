@@ -156,6 +156,9 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get('/stats/operators', [LogAdminController::class, 'operatorStats'])->name('stats.operators');
         Route::get('/stats/activity',  [LogAdminController::class, 'activityStats'])->name('stats.activity');
 
+        // Admin Logbook
+        Route::get('/logbook', [LogAdminController::class, 'adminLogbook'])->name('logbook.index');
+
         // LoTW
         Route::post('/events/{event}/lotw-cert',    [LoTWController::class, 'uploadCert'])->name('events.lotw-cert');
         Route::delete('/events/{event}/lotw-cert', [LoTWController::class, 'deleteCert'])->name('events.lotw-cert-delete');

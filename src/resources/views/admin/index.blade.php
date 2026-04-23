@@ -533,8 +533,8 @@
                             <td class="px-4 py-3 text-gray-700" x-text="log.qsos_count ?? '—'"></td>
                             <td class="px-4 py-3 text-gray-500 text-xs" x-text="log.uploaded_at ? new Date(log.uploaded_at).toLocaleString() : '—'"></td>
                             <td class="px-4 py-3 text-right flex items-center justify-end gap-3">
-                                <a :href="`/dashboard/logbook?profile_id=${log.profile_id}`"
-                                   class="text-indigo-600 hover:underline text-xs font-medium" x-text="t.viewLogbook"></a>
+                                    <a :href="`/dashboard/logbook?profile_id=${log.profile_id}&event_id=${log.event_id}&timestamp=${log.uploaded_at}`"
+                                       class="text-indigo-600 hover:underline text-xs font-medium" x-text="t.showQsos"></a>
                                 <button @click="deleteLog(log)"
                                         class="text-red-600 hover:underline text-xs font-medium" x-text="t.delete"></button>
                             </td>
@@ -2254,6 +2254,78 @@
         </div>
     </div>
 
+    {{-- ── Logbook tab ────────────────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'logbook'" x-cloak>
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <div class="flex flex-wrap gap-4 items-end">
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">Event</label>
+                    <select x-model="adminLogbook.eventId" @change="loadAdminLogbook()"
+                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                        <option value="">All events</option>
+                        @foreach($events as $event)
+                        <option value="{{ $event->id }}">{{ $event->callsign }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">Operator</label>
+                    <select x-model="adminLogbook.userId" @change="loadAdminLogbook()"
+                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                        <option value="">All operators</option>
+                        @foreach($users as $user)
+                            @if($user->callsign())
+                            <option value="{{ $user->id }}">{{ $user->callsign() }}</option>
+                            @endif
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <button @click="loadAdminLogbook()" class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700">
+                        {{ __('app.admin.refresh') }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
+            <table class="min-w-full divide-y divide-gray-200 text-sm">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">Call</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">Band</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">Mode</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">Date / Time</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">Event</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600">Operator</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    <template x-if="adminLogbook.loading">
+                        <tr>
+                            <td colspan="6" class="px-4 py-8 text-center text-gray-400">Loading...</td>
+                        </tr>
+                    </template>
+                    <template x-if="!adminLogbook.loading && adminLogbook.data.length === 0">
+                        <tr>
+                            <td colspan="6" class="px-4 py-8 text-center text-gray-400">No QSOs found.</td>
+                        </tr>
+                    </template>
+                    <template x-for="qso in adminLogbook.data" :key="qso.id">
+                        <tr>
+                            <td class="px-4 py-3 font-mono font-bold text-gray-900" x-text="qso.call"></td>
+                            <td class="px-4 py-3 text-gray-600" x-text="qso.band"></td>
+                            <td class="px-4 py-3 text-gray-600" x-text="qso.mode"></td>
+                            <td class="px-4 py-3 text-gray-600" x-text="qso.qso_date ? qso.qso_date.substring(0, 16) : '—'"></td>
+                            <td class="px-4 py-3 text-gray-600" x-text="qso.event?.callsign || '—'"></td>
+                            <td class="px-4 py-3 text-gray-600" x-text="qso.user?.callsign || '—'"></td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     {{-- ── Email Service tab ──────────────────────────────────────────────────── --}}
     <div x-show="activeTab === 'config'" x-cloak>
         <div class="bg-white border border-gray-200 rounded-lg p-6 space-y-6">
@@ -2411,6 +2483,7 @@ function adminPanel() {
             { id: 'sessions', label: t.tabSessions },
             { id: 'rejected', label: t.tabRejected },
             { id: 'stats',    label: t.tabStats },
+            { id: 'logbook',   label: t.tabLogbook },
             { id: 'backup',   label: t.tabBackup },
             { id: 'config',   label: t.tabConfig },
         ],
@@ -2491,6 +2564,14 @@ function adminPanel() {
         stats: { bands: [], modes: [], totalQsos: 0 },
         statsOperators: [],
         statsActivity: [],
+
+        // ── Admin Logbook
+        adminLogbook: {
+            eventId: '',
+            userId: '',
+            data: [],
+            loading: false,
+        },
 
         // ── Backup
         backupCreating: false,
@@ -3874,6 +3955,23 @@ function adminPanel() {
 
         get statsTotalQsos() {
             return this.stats.totalQsos || 0;
+        },
+
+        // ─── Admin Logbook ───────────────────────────────────────────────
+        async loadAdminLogbook() {
+            this.adminLogbook.loading = true;
+            try {
+                const params = new URLSearchParams();
+                if (this.adminLogbook.eventId) params.set('event_id', this.adminLogbook.eventId);
+                if (this.adminLogbook.userId) params.set('user_id', this.adminLogbook.userId);
+                
+                const data = await this.apiFetch(`/admin/logbook?${params}`);
+                this.adminLogbook.data = data;
+            } catch (e) {
+                console.error('Failed to load admin logbook:', e);
+            } finally {
+                this.adminLogbook.loading = false;
+            }
         },
 
         // ─── Email Service ───────────────────────────────────────────────

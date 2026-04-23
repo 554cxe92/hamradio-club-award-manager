@@ -28,6 +28,39 @@ class LogAdminController extends Controller
         return response()->json($logs);
     }
 
+    public function adminLogbook(Request $request): JsonResponse
+    {
+        $query = Qso::with(['log.profile', 'log.event:id,callsign,slug'])
+            ->join('qso_logs', 'qsos.log_id', '=', 'qso_logs.id')
+            ->orderByDesc('qso_date');
+
+        if ($request->filled('event_id')) {
+            $query->where('qso_logs.event_id', $request->integer('event_id'));
+        }
+
+        if ($request->filled('user_id')) {
+            $query->where('qso_logs.profile_id', $request->integer('user_id'));
+        }
+
+        $qsos = $query->select('qsos.*')
+            ->paginate(50);
+
+        // Format the data to match what the frontend expects
+        $formattedData = $qsos->map(function ($qso) {
+            return [
+                'id' => $qso->id,
+                'call' => $qso->call,
+                'band' => $qso->band,
+                'mode' => $qso->mode,
+                'qso_date' => $qso->qso_date,
+                'event' => $qso->log->event ?? null,
+                'user' => $qso->log->profile ?? null,
+            ];
+        });
+
+        return response()->json($formattedData);
+    }
+
     public function destroy(QsoLog $log): JsonResponse
     {
         // Delete associated ADIF file from storage

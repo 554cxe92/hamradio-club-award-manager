@@ -545,6 +545,12 @@ return [
 
         // Backup tab
         'tabBackup'            => 'Backup',
+        'tabTools'             => 'Strumenti',
+        'dxccUpdateTitle'      => 'Aggiorna database DXCC',
+        'dxccUpdateDesc'       => 'Scarica l\'ultimo Big CTY.dat da country-files.com (AD1C) e ricostruisce la tabella statica dei prefissi DXCC usata per l\'arricchimento dei QSO.',
+        'dxccUpdateBtn'        => 'Aggiorna ora',
+        'dxccUpdating'         => 'Aggiornamento…',
+        'dxccUpdateSource'     => 'Fonte',
         'backupTitle'          => 'Backup e Ripristino',
         'backupSubtitle'       => 'Crea e gestisci i backup del database, dei file caricati e della configurazione.',
         'createBackup'         => 'Crea backup',
@@ -580,7 +586,8 @@ return [
         'confirmEventOverwrite' => 'Questo evento esiste già sul target. Sovrascriverlo (eliminare l\'evento esistente e tutti i suoi dati) e continuare?',
 
         // Email Service tab
-        'tabConfig'            => 'Servizio e-mail',
+        'tabConfig'            => 'Impostazioni e-mail',
+        'tabEmailSettings'     => 'Impostazioni e-mail',
         'configTitle'          => 'Configurazione e-mail',
         'configDesc'           => 'Configura l\'invio delle e-mail dall\'applicazione. Le modifiche hanno effetto immediato.',
         'mailDriver'           => 'Trasporto e-mail',

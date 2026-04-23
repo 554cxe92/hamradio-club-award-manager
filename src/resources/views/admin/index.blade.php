@@ -2281,6 +2281,73 @@
                     </select>
                 </div>
                 <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">Date from</label>
+                    <input type="date" x-model="adminLogbook.dateFrom" @change="loadAdminLogbook()"
+                           class="border border-gray-300 rounded px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">Date to</label>
+                    <input type="date" x-model="adminLogbook.dateTo" @change="loadAdminLogbook()"
+                           class="border border-gray-300 rounded px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">Band</label>
+                    <select x-model="adminLogbook.band" @change="loadAdminLogbook()"
+                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                        <option value="">All bands</option>
+                        <option value="160m">160m</option>
+                        <option value="80m">80m</option>
+                        <option value="60m">60m</option>
+                        <option value="40m">40m</option>
+                        <option value="30m">30m</option>
+                        <option value="20m">20m</option>
+                        <option value="17m">17m</option>
+                        <option value="15m">15m</option>
+                        <option value="12m">12m</option>
+                        <option value="10m">10m</option>
+                        <option value="6m">6m</option>
+                        <option value="2m">2m</option>
+                        <option value="70cm">70cm</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">Mode</label>
+                    <select x-model="adminLogbook.mode" @change="loadAdminLogbook()"
+                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                        <option value="">All modes</option>
+                        <option value="CW">CW</option>
+                        <option value="SSB">SSB</option>
+                        <option value="FT8">FT8</option>
+                        <option value="FT4">FT4</option>
+                        <option value="RTTY">RTTY</option>
+                        <option value="PSK31">PSK31</option>
+                        <option value="AM">AM</option>
+                        <option value="FM">FM</option>
+                    </select>
+                </div>
+                <div class="relative" @click.outside="adminLogbook.dxccOpen = false">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">DXCC Country</label>
+                    <div class="relative">
+                        <input type="text"
+                               x-model="adminLogbook.dxccQuery"
+                               @focus="filterDxccSuggestions()"
+                               @input="filterDxccSuggestions()"
+                               @keydown.escape="adminLogbook.dxccOpen = false"
+                               placeholder="Search country…"
+                               class="border border-gray-300 rounded px-3 py-2 text-sm pr-7 w-48">
+                        <button x-show="adminLogbook.dxccNumber" @click="clearDxcc()"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 leading-none">&#x2715;</button>
+                    </div>
+                    <ul x-show="adminLogbook.dxccOpen && adminLogbook.dxccSuggestions.length > 0"
+                        class="absolute z-50 bg-white border border-gray-200 rounded shadow-md mt-1 max-h-48 overflow-y-auto w-48 text-sm">
+                        <template x-for="entity in adminLogbook.dxccSuggestions" :key="entity.dxcc">
+                            <li @click="selectDxcc(entity)"
+                                class="px-3 py-2 cursor-pointer hover:bg-indigo-50"
+                                x-text="entity.name"></li>
+                        </template>
+                    </ul>
+                </div>
+                <div>
                     <button @click="loadAdminLogbook()" class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700">
                         {{ __('app.admin.refresh') }}
                     </button>
@@ -2453,6 +2520,30 @@
             </div>
         </div>
     </div>
+
+    {{-- ── Tools tab ──────────────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'tools'" x-cloak>
+
+        {{-- DXCC database update --}}
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ __('app.admin.dxccUpdateTitle') }}</h2>
+            <p class="text-sm text-gray-500 mb-4">{{ __('app.admin.dxccUpdateDesc') }}</p>
+            <div class="flex items-center gap-3">
+                <button @click="updateDxcc()" :disabled="dxccUpdate.running"
+                        class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50">
+                    <span x-text="dxccUpdate.running ? '{{ __('app.admin.dxccUpdating') }}' : '{{ __('app.admin.dxccUpdateBtn') }}'"></span>
+                </button>
+            </div>
+            <div x-show="dxccUpdate.message" class="mt-4">
+                <p :class="dxccUpdate.error ? 'text-red-600' : 'text-green-700'"
+                   class="text-sm font-medium" x-text="dxccUpdate.message"></p>
+                <p x-show="dxccUpdate.source" class="text-xs text-gray-400 mt-1">
+                    {{ __('app.admin.dxccUpdateSource') }}: <span x-text="dxccUpdate.source"></span>
+                </p>
+            </div>
+        </div>
+
+    </div>
 </div>
 @endsection
 
@@ -2474,20 +2565,16 @@ function adminPanel() {
         t,
         activeTab: 'events',
         tabs: [
-            { id: 'events', label: t.tabEvents },
-            { id: 'users',  label: t.tabUsers },
-            { id: 'awards', label: t.tabAwards },
-            { id: 'logs',   label: t.tabLogs },
-            { id: 'lotw',    label: t.tabLotw },
-            { id: 'qrz',     label: t.tabQrz },
+            { id: 'events',   label: t.tabEvents },
+            { id: 'awards',   label: t.tabAwards },
+            { id: 'logs',     label: t.tabLogs },
+            { id: 'lotw',     label: t.tabLotw },
+            { id: 'qrz',      label: t.tabQrz },
             { id: 'sessions', label: t.tabSessions },
             { id: 'rejected', label: t.tabRejected },
             { id: 'stats',    label: t.tabStats },
-            { id: 'logbook',   label: t.tabLogbook },
-            { id: 'backup',   label: t.tabBackup },
-            { id: 'config',   label: t.tabConfig },
+            { id: 'logbook',  label: t.tabLogbook },
         ],
-
         // ── New event form
         newEvent: { slug: '', callsign: '', name: '', start_date: '', end_date: '' },
         newEventSlugTouched: false,
@@ -2565,10 +2652,27 @@ function adminPanel() {
         statsOperators: [],
         statsActivity: [],
 
+        // ── Tools
+        dxccUpdate: {
+            running: false,
+            message: '',
+            source: '',
+            error: false,
+        },
+
         // ── Admin Logbook
         adminLogbook: {
             eventId: '',
             userId: '',
+            dateFrom: '',
+            dateTo: '',
+            band: '',
+            mode: '',
+            dxccQuery: '',
+            dxccNumber: null,
+            dxccCountriesList: [],
+            dxccSuggestions: [],
+            dxccOpen: false,
             data: [],
             loading: false,
         },
@@ -2654,6 +2758,16 @@ function adminPanel() {
         _sessionsInitLoaded: false,
 
         init() {
+            const allTabs = ['events','awards','logs','lotw','qrz','sessions','rejected','stats','logbook','users','backup','config','tools'];
+
+            const applyHash = () => {
+                const hash = window.location.hash.slice(1);
+                if (hash && allTabs.includes(hash)) this.activeTab = hash;
+            };
+
+            applyHash();
+            window.addEventListener('hashchange', applyHash);
+
             this.loadLogs();
             this.$watch('newEvent.callsign', value => {
                 if (this.newEventSlugTouched) return;
@@ -2663,6 +2777,10 @@ function adminPanel() {
             });
             // Auto-load sessions when tab is first opened
             this.$watch('activeTab', (tab) => {
+                if (tab === 'logbook' && !this._logbookInitLoaded) {
+                    this._logbookInitLoaded = true;
+                    this.loadDxccCountries();
+                }
                 if (tab === 'sessions' && !this._sessionsInitLoaded) {
                     this._sessionsInitLoaded = true;
                     if (this.sessionsEventIds.length > 0) this.sessionsLoad();
@@ -3964,6 +4082,11 @@ function adminPanel() {
                 const params = new URLSearchParams();
                 if (this.adminLogbook.eventId) params.set('event_id', this.adminLogbook.eventId);
                 if (this.adminLogbook.userId) params.set('user_id', this.adminLogbook.userId);
+                if (this.adminLogbook.dateFrom) params.set('date_from', this.adminLogbook.dateFrom);
+                if (this.adminLogbook.dateTo) params.set('date_to', this.adminLogbook.dateTo);
+                if (this.adminLogbook.band) params.set('band', this.adminLogbook.band);
+                if (this.adminLogbook.mode) params.set('mode', this.adminLogbook.mode);
+                if (this.adminLogbook.dxccNumber) params.set('dxcc', this.adminLogbook.dxccNumber);
                 
                 const data = await this.apiFetch(`/admin/logbook?${params}`);
                 this.adminLogbook.data = data;
@@ -3971,6 +4094,57 @@ function adminPanel() {
                 console.error('Failed to load admin logbook:', e);
             } finally {
                 this.adminLogbook.loading = false;
+            }
+        },
+
+        async loadDxccCountries() {
+            if (this.adminLogbook.dxccCountriesList.length > 0) return;
+            try {
+                this.adminLogbook.dxccCountriesList = await this.apiFetch('{{ route('admin.logbook.dxcc-countries') }}');
+            } catch (e) {
+                console.error('Failed to load DXCC countries:', e);
+            }
+        },
+
+        filterDxccSuggestions() {
+            const q = this.adminLogbook.dxccQuery.toLowerCase().trim();
+            const list = this.adminLogbook.dxccCountriesList;
+            this.adminLogbook.dxccSuggestions = q
+                ? list.filter(e => e.name.toLowerCase().includes(q)).slice(0, 20)
+                : list.slice(0, 20);
+            this.adminLogbook.dxccOpen = true;
+        },
+
+        selectDxcc(entity) {
+            this.adminLogbook.dxccQuery = entity.name;
+            this.adminLogbook.dxccNumber = entity.dxcc;
+            this.adminLogbook.dxccOpen = false;
+            this.loadAdminLogbook();
+        },
+
+        clearDxcc() {
+            this.adminLogbook.dxccQuery = '';
+            this.adminLogbook.dxccNumber = null;
+            this.adminLogbook.dxccOpen = false;
+            this.loadAdminLogbook();
+        },
+
+        // ─── Tools ──────────────────────────────────────────────────────
+        async updateDxcc() {
+            this.dxccUpdate.running = true;
+            this.dxccUpdate.message = '';
+            this.dxccUpdate.source  = '';
+            this.dxccUpdate.error   = false;
+            try {
+                const data = await this.apiFetch('{{ route('admin.dxcc.update') }}', { method: 'POST' });
+                this.dxccUpdate.message = data.message;
+                this.dxccUpdate.source  = data.source ?? '';
+                this.dxccUpdate.error   = false;
+            } catch (e) {
+                this.dxccUpdate.message = e.message;
+                this.dxccUpdate.error   = true;
+            } finally {
+                this.dxccUpdate.running = false;
             }
         },
 

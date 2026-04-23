@@ -205,8 +205,9 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post('/dxcc/update', [DxccUpdateController::class, 'store'])->name('dxcc.update');
 
         // Scheduled tasks
-        Route::get  ('/schedule',         [ScheduleController::class, 'index'])->name('schedule.index');
-        Route::patch('/schedule/{task}',  [ScheduleController::class, 'update'])->name('schedule.update');
+        Route::get  ('/schedule',          [ScheduleController::class, 'index'])->name('schedule.index');
+        Route::patch('/schedule/{task}',   [ScheduleController::class, 'update'])->name('schedule.update');
+        Route::post ('/schedule/{task}/run', [ScheduleController::class, 'run'])->name('schedule.run');
 
         // Global Settings
         Route::get   ('/settings',            [SettingsController::class, 'show'])->name('settings.show');

@@ -2595,6 +2595,23 @@
                         <template x-if="!task.last_status">
                             <span class="text-xs text-gray-400">{{ __('app.admin.scheduleNeverRun') }}</span>
                         </template>
+                        {{-- Run now button --}}
+                        <button @click="scheduleRunNow(task)"
+                                x-show="scheduleEditing !== task.id"
+                                :disabled="scheduleRunningId === task.id"
+                                :title="scheduleRunningId === task.id ? 'Running…' : 'Run now'"
+                                class="p-1.5 rounded text-green-600 hover:text-green-800 hover:bg-green-50 disabled:opacity-40 transition">
+                            <template x-if="scheduleRunningId !== task.id">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                                    <path d="M8 5v14l11-7z"/>
+                                </svg>
+                            </template>
+                            <template x-if="scheduleRunningId === task.id">
+                                <svg class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" stroke-linecap="round"/>
+                                </svg>
+                            </template>
+                        </button>
                         {{-- Edit button --}}
                         <button @click="scheduleStartEdit(task)"
                                 x-show="scheduleEditing !== task.id"
@@ -2844,6 +2861,7 @@ function adminPanel() {
         scheduleEditForm: { frequency: 'daily', time_of_day: '00:00', weekly_day: 1, cron_expression: '', enabled: true },
         scheduleSaving: false,
         scheduleEditError: '',
+        scheduleRunningId: null,
 
         // ── Admin Logbook
         adminLogbook: {
@@ -4369,6 +4387,19 @@ function adminPanel() {
         scheduleCancelEdit() {
             this.scheduleEditing   = null;
             this.scheduleEditError = '';
+        },
+        async scheduleRunNow(task) {
+            this.scheduleRunningId = task.id;
+            try {
+                await this.apiFetch(`/admin/schedule/${task.id}/run`, { method: 'POST' });
+                // Refresh task list to show updated last_status / last_run
+                this.scheduleLoaded = false;
+                await this.loadSchedule();
+            } catch (e) {
+                alert(e.message);
+            } finally {
+                this.scheduleRunningId = null;
+            }
         },
         async scheduleSaveEdit(task) {
             this.scheduleSaving    = true;

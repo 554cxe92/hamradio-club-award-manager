@@ -7,6 +7,7 @@ use App\Models\ScheduledTask;
 use App\Models\ScheduledTaskLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 
 class ScheduleController extends Controller
 {
@@ -66,5 +67,25 @@ class ScheduleController extends Controller
             'human_frequency' => $task->fresh()->humanFrequency(),
             'next_run'        => $task->fresh()->nextRun(),
         ]);
+    }
+
+    public function run(ScheduledTask $task): JsonResponse
+    {
+        // Parse "command:name --option=value" into name + parameter array
+        $parts = preg_split('/\s+/', trim($task->command), 2);
+        $name  = $parts[0];
+        $args  = [];
+
+        if (isset($parts[1])) {
+            preg_match_all('/--(\w[\w-]*)(?:=(\S+))?/', $parts[1], $matches, PREG_SET_ORDER);
+            foreach ($matches as $m) {
+                $args['--' . $m[1]] = $m[2] ?? true;
+            }
+        }
+
+        $exitCode = Artisan::call($name, $args);
+        $output   = trim(Artisan::output());
+
+        return response()->json(['ok' => $exitCode === 0, 'output' => $output ?: null]);
     }
 }

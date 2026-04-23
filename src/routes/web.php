@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\AwardAdminController;
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\DiplomaAdminController;
+use App\Http\Controllers\Admin\DxccUpdateController;
 use App\Http\Controllers\Admin\EventAdminController;
 use App\Http\Controllers\Admin\EventTestController;
 use App\Http\Controllers\Admin\EventUploaderController;
@@ -156,6 +157,10 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get('/stats/operators', [LogAdminController::class, 'operatorStats'])->name('stats.operators');
         Route::get('/stats/activity',  [LogAdminController::class, 'activityStats'])->name('stats.activity');
 
+        // Admin Logbook
+        Route::get('/logbook', [LogAdminController::class, 'adminLogbook'])->name('logbook.index');
+        Route::get('/logbook/dxcc-countries', [LogAdminController::class, 'dxccCountries'])->name('logbook.dxcc-countries');
+
         // LoTW
         Route::post('/events/{event}/lotw-cert',    [LoTWController::class, 'uploadCert'])->name('events.lotw-cert');
         Route::delete('/events/{event}/lotw-cert', [LoTWController::class, 'deleteCert'])->name('events.lotw-cert-delete');
@@ -194,6 +199,9 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get   ('/backup/events/list',        [BackupController::class, 'eventsList'])->name('backup.events.list');
         Route::get   ('/backup/download/{filename}', [BackupController::class, 'download'])->name('backup.download');
         Route::post  ('/backup/delete/{filename}', [BackupController::class, 'delete'])->name('backup.delete');
+
+        // DXCC data update
+        Route::post('/dxcc/update', [DxccUpdateController::class, 'store'])->name('dxcc.update');
 
         // Global Settings
         Route::get   ('/settings',            [SettingsController::class, 'show'])->name('settings.show');

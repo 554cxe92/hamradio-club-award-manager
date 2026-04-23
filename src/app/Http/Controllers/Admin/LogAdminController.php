@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Helpers\DxccHelper;
 use App\Models\Event;
 use App\Models\OperatorSession;
 use App\Models\Profile;
@@ -26,6 +27,66 @@ class LogAdminController extends Controller
         $logs = $query->paginate(50);
 
         return response()->json($logs);
+    }
+
+    public function adminLogbook(Request $request): JsonResponse
+    {
+        $query = Qso::with(['log.profile', 'log.event:id,callsign,slug'])
+            ->join('qso_logs', 'qsos.log_id', '=', 'qso_logs.id')
+            ->orderByDesc('qso_date');
+
+        if ($request->filled('event_id')) {
+            $query->where('qso_logs.event_id', $request->integer('event_id'));
+        }
+
+        if ($request->filled('user_id')) {
+            $query->where('qso_logs.profile_id', $request->integer('user_id'));
+        }
+
+        if ($request->filled('date_from')) {
+            $query->where('qso_date', '>=', $request->date_from);
+        }
+
+        if ($request->filled('date_to')) {
+            $query->where('qso_date', '<=', $request->date_to);
+        }
+
+        if ($request->filled('band')) {
+            $query->where('band', $request->band);
+        }
+
+        if ($request->filled('mode')) {
+            $query->where('mode', $request->mode);
+        }
+
+        if ($request->filled('dxcc')) {
+            $query->where('dxcc', $request->integer('dxcc'));
+        }
+
+        $qsos = $query->select('qsos.*')
+            ->paginate(50);
+
+        // Format the data to match what the frontend expects
+        $formattedData = $qsos->map(function ($qso) {
+            return [
+                'id' => $qso->id,
+                'call' => $qso->call,
+                'band' => $qso->band,
+                'mode' => $qso->mode,
+                'qso_date' => $qso->qso_date,
+                'event' => $qso->log->event ?? null,
+                'user' => $qso->log->profile ?? null,
+            ];
+        });
+
+        return response()->json($formattedData);
+    }
+
+    public function dxccCountries(Request $request): JsonResponse
+    {
+        // Return all available DXCC countries for autocomplete
+        $entities = DxccHelper::allEntities();
+        return response()->json($entities);
     }
 
     public function destroy(QsoLog $log): JsonResponse

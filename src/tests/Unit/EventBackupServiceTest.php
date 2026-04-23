@@ -30,10 +30,11 @@ class EventBackupServiceTest extends TestCase
     {
         // Create test event with related data
         $event = Event::create([
-            'slug' => 'test-event',
-            'name' => 'Test Event',
+            'slug'       => 'test-event',
+            'callsign'   => 'HB9VC/25',
+            'name'       => 'Test Event',
             'start_date' => '2025-01-01 00:00:00',
-            'end_date' => '2025-01-31 23:59:59',
+            'end_date'   => '2025-01-31 23:59:59',
         ]);
 
         $user = User::factory()->create(['role' => 'operator']);
@@ -76,12 +77,13 @@ class EventBackupServiceTest extends TestCase
         // Verify zip contains expected files
         $zip = new \ZipArchive();
         $zip->open($zipPath);
-        $this->assertContains('event.json', $zip->listFiles());
-        $this->assertContains('uploaders.json', $zip->listFiles());
-        $this->assertContains('qsos.json', $zip->listFiles());
-        $this->assertContains('sessions.json', $zip->listFiles());
-        $this->assertContains('manifest.json', $zip->listFiles());
+        $fileList = array_map(fn($i) => $zip->getNameIndex($i), range(0, $zip->numFiles - 1));
         $zip->close();
+        $this->assertContains('event.json', $fileList);
+        $this->assertContains('uploaders.json', $fileList);
+        $this->assertContains('qsos.json', $fileList);
+        $this->assertContains('sessions.json', $fileList);
+        $this->assertContains('manifest.json', $fileList);
         
         // Clean up
         File::delete($zipPath);
@@ -97,10 +99,11 @@ class EventBackupServiceTest extends TestCase
     {
         // Create a backup file first
         $event = Event::create([
-            'slug' => 'test-event',
-            'name' => 'Test Event',
+            'slug'       => 'test-event',
+            'callsign'   => 'HB9VC/25',
+            'name'       => 'Test Event',
             'start_date' => '2025-01-01 00:00:00',
-            'end_date' => '2025-01-31 23:59:59',
+            'end_date'   => '2025-01-31 23:59:59',
         ]);
 
         $user = User::factory()->create(['role' => 'operator']);
@@ -139,10 +142,11 @@ class EventBackupServiceTest extends TestCase
         
         // Create a new event with different slug to test restore
         $newEvent = Event::create([
-            'slug' => 'new-event',
-            'name' => 'New Event',
+            'slug'       => 'new-event',
+            'callsign'   => 'HB9VC/26',
+            'name'       => 'New Event',
             'start_date' => '2025-01-01 00:00:00',
-            'end_date' => '2025-01-31 23:59:59',
+            'end_date'   => '2025-01-31 23:59:59',
         ]);
         
         // Restore the backup (should fail due to slug conflict)
@@ -157,10 +161,11 @@ class EventBackupServiceTest extends TestCase
     {
         // Create a backup file first
         $event = Event::create([
-            'slug' => 'test-event',
-            'name' => 'Test Event',
+            'slug'       => 'test-event',
+            'callsign'   => 'HB9VC/25',
+            'name'       => 'Test Event',
             'start_date' => '2025-01-01 00:00:00',
-            'end_date' => '2025-01-31 23:59:59',
+            'end_date'   => '2025-01-31 23:59:59',
         ]);
 
         $user = User::factory()->create(['role' => 'operator']);

@@ -35,10 +35,11 @@ class UsersBackupServiceTest extends TestCase
         $profile2 = Profile::create(['user_id' => $user2->id, 'callsign' => 'HB9XYZ']);
         
         $event = Event::create([
-            'slug' => 'test-event',
-            'name' => 'Test Event',
+            'slug'       => 'test-event',
+            'callsign'   => 'HB9VC/25',
+            'name'       => 'Test Event',
             'start_date' => '2025-01-01 00:00:00',
-            'end_date' => '2025-01-31 23:59:59',
+            'end_date'   => '2025-01-31 23:59:59',
         ]);
 
         $log = QsoLog::create([
@@ -76,11 +77,12 @@ class UsersBackupServiceTest extends TestCase
         // Verify zip contains expected files
         $zip = new \ZipArchive();
         $zip->open($zipPath);
-        $this->assertContains('users.json', $zip->listFiles());
-        $this->assertContains('qsos.json', $zip->listFiles());
-        $this->assertContains('sessions.json', $zip->listFiles());
-        $this->assertContains('manifest.json', $zip->listFiles());
+        $fileList = array_map(fn($i) => $zip->getNameIndex($i), range(0, $zip->numFiles - 1));
         $zip->close();
+        $this->assertContains('users.json', $fileList);
+        $this->assertContains('qsos.json', $fileList);
+        $this->assertContains('sessions.json', $fileList);
+        $this->assertContains('manifest.json', $fileList);
         
         // Clean up
         File::delete($zipPath);
@@ -96,10 +98,11 @@ class UsersBackupServiceTest extends TestCase
         $profile2 = Profile::create(['user_id' => $user2->id, 'callsign' => 'HB9XYZ']);
         
         $event = Event::create([
-            'slug' => 'test-event',
-            'name' => 'Test Event',
+            'slug'       => 'test-event',
+            'callsign'   => 'HB9VC/25',
+            'name'       => 'Test Event',
             'start_date' => '2025-01-01 00:00:00',
-            'end_date' => '2025-01-31 23:59:59',
+            'end_date'   => '2025-01-31 23:59:59',
         ]);
 
         $log = QsoLog::create([
@@ -154,10 +157,11 @@ class UsersBackupServiceTest extends TestCase
         $profile1 = Profile::create(['user_id' => $user1->id, 'callsign' => 'HB9ABC']);
         
         $event = Event::create([
-            'slug' => 'test-event',
-            'name' => 'Test Event',
+            'slug'       => 'test-event',
+            'callsign'   => 'HB9VC/25',
+            'name'       => 'Test Event',
             'start_date' => '2025-01-01 00:00:00',
-            'end_date' => '2025-01-31 23:59:59',
+            'end_date'   => '2025-01-31 23:59:59',
         ]);
 
         // Export users
@@ -182,10 +186,11 @@ class UsersBackupServiceTest extends TestCase
         $profile = Profile::create(['user_id' => $user->id, 'callsign' => 'HB9ABC']);
         
         $event = Event::create([
-            'slug' => 'test-event',
-            'name' => 'Test Event',
+            'slug'       => 'test-event',
+            'callsign'   => 'HB9VC/25',
+            'name'       => 'Test Event',
             'start_date' => '2025-01-01 00:00:00',
-            'end_date' => '2025-01-31 23:59:59',
+            'end_date'   => '2025-01-31 23:59:59',
         ]);
 
         $log = QsoLog::create([

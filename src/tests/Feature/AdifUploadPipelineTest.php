@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Event;
 use App\Models\EventUploader;
+use App\Models\OperatorSession;
 use App\Models\Profile;
 use App\Models\Qso;
 use App\Models\QsoLog;
@@ -181,6 +182,76 @@ class AdifUploadPipelineTest extends TestCase
         $response->assertJsonPath('imported', 1);
         $this->assertDatabaseHas('qsos',    ['call' => 'G4XYZ']);
         $this->assertDatabaseMissing('qsos', ['call' => 'DK1A']);
+    }
+
+    // ── Operator session timeslot filter ───────────────────────────────────
+
+    public function test_qso_outside_operator_session_is_filtered(): void
+    {
+        Storage::fake('uploads');
+        $user  = $this->makeOperator('HB9ABC');
+        $event = $this->makeEvent();
+        $this->authorizeForEvent($user, $event);
+
+        // Create an operator session
+        OperatorSession::create([
+            'event_id' => $event->id,
+            'user_id' => $user->id,
+            'operator_callsign' => 'HB9ABC',
+            'band' => '20m',
+            'mode' => 'SSB',
+            'started_at' => '2025-01-01 10:00:00',
+            'ended_at' => '2025-01-01 12:00:00',
+        ]);
+
+        $adif = $this->makeAdif([
+            ['call' => 'G4XYZ', 'date' => '20250101', 'time' => '0900'],  // before session → filtered
+            ['call' => 'DK1A',  'date' => '20250101', 'time' => '1300'],  // after session → filtered
+            ['call' => 'HB9VC', 'date' => '20250101', 'time' => '1100'],  // during session → kept
+        ]);
+        $file = UploadedFile::fake()->createWithContent('test.adi', $adif);
+
+        $response = $this->withoutMiddleware()->actingAs($user)
+            ->post(route('dashboard.upload.store'), ['file' => $file, 'event_id' => $event->id]);
+
+        $response->assertStatus(200);
+        $response->assertJsonPath('imported', 1);
+        $response->assertJsonPath('filtered_out_slot', 2);
+        $this->assertDatabaseHas('qsos',    ['call' => 'HB9VC']);
+        $this->assertDatabaseMissing('qsos', ['call' => 'G4XYZ']);
+        $this->assertDatabaseMissing('qsos', ['call' => 'DK1A']);
+    }
+
+    public function test_qso_within_operator_session_is_accepted(): void
+    {
+        Storage::fake('uploads');
+        $user  = $this->makeOperator('HB9ABC');
+        $event = $this->makeEvent();
+        $this->authorizeForEvent($user, $event);
+
+        // Create an operator session
+        OperatorSession::create([
+            'event_id' => $event->id,
+            'user_id' => $user->id,
+            'operator_callsign' => 'HB9ABC',
+            'band' => '20m',
+            'mode' => 'SSB',
+            'started_at' => '2025-01-01 10:00:00',
+            'ended_at' => '2025-01-01 12:00:00',
+        ]);
+
+        $adif = $this->makeAdif([
+            ['call' => 'G4XYZ', 'date' => '20250101', 'time' => '1100'],  // during session → kept
+        ]);
+        $file = UploadedFile::fake()->createWithContent('test.adi', $adif);
+
+        $response = $this->withoutMiddleware()->actingAs($user)
+            ->post(route('dashboard.upload.store'), ['file' => $file, 'event_id' => $event->id]);
+
+        $response->assertStatus(200);
+        $response->assertJsonPath('imported', 1);
+        $response->assertJsonPath('filtered_out_slot', 0);
+        $this->assertDatabaseHas('qsos', ['call' => 'G4XYZ']);
     }
 
     // ── Deduplication ─────────────────────────────────────────────────────────

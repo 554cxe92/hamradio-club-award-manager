@@ -3,49 +3,39 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ScheduledTask;
 use App\Models\ScheduledTaskLog;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class ScheduleController extends Controller
 {
-    /**
-     * Hardcoded schedule metadata mirrors routes/console.php.
-     * Next-run times are approximations; exact scheduling lives in the kernel.
-     */
-    private function scheduledTasks(): array
-    {
-        return [
-            [
-                'command'     => 'dxcc:enrich --limit=500',
-                'description' => 'Enrich QSOs with missing DXCC data',
-                'frequency'   => 'Daily',
-                'next_run'    => now()->addDay()->startOfDay()->toDateTimeString(),
-            ],
-            [
-                'command'     => 'dxcc:update',
-                'description' => 'Download latest CTY.dat and rebuild DXCC prefix table',
-                'frequency'   => 'Weekly (Mon 03:00 UTC)',
-                'next_run'    => $this->nextMonday(),
-            ],
-        ];
-    }
-
     public function index(): JsonResponse
     {
-        $tasks = collect($this->scheduledTasks())->map(function (array $task) {
-            $logs = ScheduledTaskLog::where('command', $task['command'])
+        $tasks = ScheduledTask::orderBy('id')->get()->map(function (ScheduledTask $task) {
+            $logs = ScheduledTaskLog::where('command', $task->command)
                 ->latest()
                 ->limit(5)
                 ->get(['id', 'status', 'output', 'started_at', 'finished_at']);
 
             $last = $logs->first();
 
-            return array_merge($task, [
-                'last_status'    => $last?->status,
-                'last_run'       => $last?->started_at?->toDateTimeString(),
-                'last_output'    => $last?->output,
-                'last_duration'  => $last?->durationSeconds(),
-                'recent_logs'    => $logs->map(fn ($l) => [
+            return [
+                'id'              => $task->id,
+                'command'         => $task->command,
+                'description'     => $task->description,
+                'frequency'       => $task->frequency,
+                'time_of_day'     => $task->time_of_day,
+                'weekly_day'      => $task->weekly_day,
+                'cron_expression' => $task->cron_expression,
+                'enabled'         => $task->enabled,
+                'human_frequency' => $task->humanFrequency(),
+                'next_run'        => $task->nextRun(),
+                'last_status'     => $last?->status,
+                'last_run'        => $last?->started_at?->toDateTimeString(),
+                'last_output'     => $last?->output,
+                'last_duration'   => $last?->durationSeconds(),
+                'recent_logs'     => $logs->map(fn ($l) => [
                     'id'          => $l->id,
                     'status'      => $l->status,
                     'output'      => $l->output,
@@ -53,15 +43,28 @@ class ScheduleController extends Controller
                     'finished_at' => $l->finished_at?->toDateTimeString(),
                     'duration'    => $l->durationSeconds(),
                 ]),
-            ]);
+            ];
         });
 
         return response()->json($tasks);
     }
 
-    private function nextMonday(): string
+    public function update(Request $request, ScheduledTask $task): JsonResponse
     {
-        $dt = now()->next('Monday')->setTime(3, 0);
-        return $dt->toDateTimeString();
+        $data = $request->validate([
+            'frequency'       => 'required|in:everyMinute,hourly,daily,weekly,custom',
+            'time_of_day'     => 'nullable|regex:/^\d{2}:\d{2}$/',
+            'weekly_day'      => 'nullable|integer|min:0|max:6',
+            'cron_expression' => 'nullable|string|max:100',
+            'enabled'         => 'boolean',
+        ]);
+
+        $task->update($data);
+
+        return response()->json([
+            'ok'              => true,
+            'human_frequency' => $task->fresh()->humanFrequency(),
+            'next_run'        => $task->fresh()->nextRun(),
+        ]);
     }
 }

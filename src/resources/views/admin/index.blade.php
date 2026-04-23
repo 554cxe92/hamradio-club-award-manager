@@ -2557,14 +2557,23 @@
         <div x-show="scheduleLoading" class="text-sm text-gray-400 py-4">Loading…</div>
         <div x-show="scheduleError" x-text="scheduleError" class="text-sm text-red-600 py-4"></div>
 
-        <template x-for="task in scheduleTasks" :key="task.command">
+        <template x-for="task in scheduleTasks" :key="task.id">
             <div class="bg-white border border-gray-200 rounded-lg p-5 mb-4">
+
+                {{-- Header row --}}
                 <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <h3 class="font-semibold text-gray-800 font-mono text-sm" x-text="task.command"></h3>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h3 class="font-semibold text-gray-800 font-mono text-sm" x-text="task.command"></h3>
+                            {{-- enabled badge --}}
+                            <template x-if="!task.enabled">
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-gray-100 text-gray-500 uppercase">{{ __('app.admin.scheduleDisabled') }}</span>
+                            </template>
+                        </div>
                         <p class="text-xs text-gray-500 mt-0.5" x-text="task.description"></p>
                     </div>
-                    <div class="text-right shrink-0">
+                    <div class="flex items-center gap-2 shrink-0">
+                        {{-- last-run status badge --}}
                         <template x-if="task.last_status === 'success'">
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">
                                 <span class="w-1.5 h-1.5 rounded-full bg-green-500 inline-block"></span>
@@ -2586,13 +2595,20 @@
                         <template x-if="!task.last_status">
                             <span class="text-xs text-gray-400">{{ __('app.admin.scheduleNeverRun') }}</span>
                         </template>
+                        {{-- Edit button --}}
+                        <button @click="scheduleStartEdit(task)"
+                                x-show="scheduleEditing !== task.id"
+                                class="text-xs text-indigo-600 hover:text-indigo-800 font-medium px-2 py-1 rounded hover:bg-indigo-50 transition">
+                            {{ __('app.admin.scheduleEdit') }}
+                        </button>
                     </div>
                 </div>
 
-                <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                {{-- Info row (read mode) --}}
+                <div x-show="scheduleEditing !== task.id" class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                     <div>
                         <span class="text-gray-400 uppercase tracking-wide font-semibold">{{ __('app.admin.scheduleFrequency') }}</span>
-                        <p class="text-gray-700 mt-0.5" x-text="task.frequency"></p>
+                        <p class="text-gray-700 mt-0.5" x-text="task.human_frequency"></p>
                     </div>
                     <div>
                         <span class="text-gray-400 uppercase tracking-wide font-semibold">{{ __('app.admin.scheduleNextRun') }}</span>
@@ -2608,12 +2624,79 @@
                     </div>
                 </div>
 
-                <template x-if="task.last_output">
+                {{-- Edit form --}}
+                <div x-show="scheduleEditing === task.id" class="mt-4 border-t border-gray-100 pt-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+                        {{-- Frequency select --}}
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleFrequency') }}</label>
+                            <select x-model="scheduleEditForm.frequency"
+                                    class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                                <option value="everyMinute">{{ __('app.admin.scheduleFreqEveryMin') }}</option>
+                                <option value="hourly">{{ __('app.admin.scheduleFreqHourly') }}</option>
+                                <option value="daily">{{ __('app.admin.scheduleFreqDaily') }}</option>
+                                <option value="weekly">{{ __('app.admin.scheduleFreqWeekly') }}</option>
+                                <option value="custom">{{ __('app.admin.scheduleFreqCustom') }}</option>
+                            </select>
+                        </div>
+
+                        {{-- Time of day (daily / weekly) --}}
+                        <div x-show="['daily','weekly'].includes(scheduleEditForm.frequency)">
+                            <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleTimeOfDay') }}</label>
+                            <input type="time" x-model="scheduleEditForm.time_of_day"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+
+                        {{-- Day of week (weekly only) --}}
+                        <div x-show="scheduleEditForm.frequency === 'weekly'">
+                            <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleDayOfWeek') }}</label>
+                            <select x-model.number="scheduleEditForm.weekly_day"
+                                    class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                                @foreach(['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'] as $i => $day)
+                                <option value="{{ $i }}">{{ $day }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        {{-- Custom cron expression --}}
+                        <div x-show="scheduleEditForm.frequency === 'custom'" class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleCronExpr') }}</label>
+                            <input type="text" x-model="scheduleEditForm.cron_expression"
+                                   placeholder="* * * * *"
+                                   class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        </div>
+
+                        {{-- Enabled toggle --}}
+                        <div class="flex items-center gap-3 sm:col-span-2">
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" x-model="scheduleEditForm.enabled" class="sr-only peer">
+                                <div class="w-9 h-5 bg-gray-200 peer-focus:ring-2 peer-focus:ring-indigo-400 rounded-full peer peer-checked:bg-indigo-600 transition after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+                            </label>
+                            <span class="text-sm text-gray-700" x-text="scheduleEditForm.enabled ? '{{ __('app.admin.scheduleEnabled') }}' : '{{ __('app.admin.scheduleDisabled') }}'"></span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 mt-4">
+                        <button @click="scheduleSaveEdit(task)" :disabled="scheduleSaving"
+                                class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition">
+                            <span x-text="scheduleSaving ? '{{ __('app.admin.scheduleSaving') }}' : '{{ __('app.admin.scheduleSave') }}'"></span>
+                        </button>
+                        <button @click="scheduleCancelEdit()"
+                                class="text-sm text-gray-500 hover:text-gray-700 px-3 py-2 rounded hover:bg-gray-100 transition">
+                            {{ __('app.admin.scheduleCancel') }}
+                        </button>
+                        <span x-show="scheduleEditError" x-text="scheduleEditError" class="text-sm text-red-600 ml-2"></span>
+                    </div>
+                </div>
+
+                {{-- Last output --}}
+                <template x-if="task.last_output && scheduleEditing !== task.id">
                     <div class="mt-3 bg-gray-50 rounded p-3 text-xs font-mono text-gray-700 whitespace-pre-wrap break-words" x-text="task.last_output"></div>
                 </template>
 
                 {{-- Recent history --}}
-                <template x-if="task.recent_logs && task.recent_logs.length > 1">
+                <template x-if="task.recent_logs && task.recent_logs.length > 1 && scheduleEditing !== task.id">
                     <div class="mt-4">
                         <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">{{ __('app.admin.scheduleHistory') }}</p>
                         <div class="divide-y divide-gray-100">
@@ -2631,6 +2714,7 @@
                         </div>
                     </div>
                 </template>
+
             </div>
         </template>
     </div>
@@ -2756,6 +2840,10 @@ function adminPanel() {
         scheduleLoading: false,
         scheduleLoaded: false,
         scheduleError: '',
+        scheduleEditing: null,
+        scheduleEditForm: { frequency: 'daily', time_of_day: '00:00', weekly_day: 1, cron_expression: '', enabled: true },
+        scheduleSaving: false,
+        scheduleEditError: '',
 
         // ── Admin Logbook
         adminLogbook: {
@@ -4265,6 +4353,43 @@ function adminPanel() {
                 this.scheduleError = e.message;
             } finally {
                 this.scheduleLoading = false;
+            }
+        },
+        scheduleStartEdit(task) {
+            this.scheduleEditing   = task.id;
+            this.scheduleEditError = '';
+            this.scheduleEditForm  = {
+                frequency:       task.frequency,
+                time_of_day:     task.time_of_day ?? '00:00',
+                weekly_day:      task.weekly_day  ?? 1,
+                cron_expression: task.cron_expression ?? '',
+                enabled:         task.enabled,
+            };
+        },
+        scheduleCancelEdit() {
+            this.scheduleEditing   = null;
+            this.scheduleEditError = '';
+        },
+        async scheduleSaveEdit(task) {
+            this.scheduleSaving    = true;
+            this.scheduleEditError = '';
+            try {
+                const data = await this.apiFetch(`/admin/schedule/${task.id}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify(this.scheduleEditForm),
+                });
+                const idx = this.scheduleTasks.findIndex(t => t.id === task.id);
+                if (idx !== -1) {
+                    Object.assign(this.scheduleTasks[idx], this.scheduleEditForm, {
+                        human_frequency: data.human_frequency,
+                        next_run:        data.next_run,
+                    });
+                }
+                this.scheduleEditing = null;
+            } catch (e) {
+                this.scheduleEditError = e.message;
+            } finally {
+                this.scheduleSaving = false;
             }
         },
 

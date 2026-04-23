@@ -16,3 +16,11 @@ Schedule::command('dxcc:enrich --limit=500')
     ->daily()
     ->withoutOverlapping()
     ->runInBackground();
+
+// Rebuild the static DXCC prefix table from the latest Big CTY.dat (AD1C).
+// DXCC entity changes happen only a few times per year; weekly is more than sufficient.
+Schedule::command('dxcc:update')
+    ->weeklyOn(1, '03:00')   // every Monday at 03:00 UTC
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->onFailure(fn () => \Illuminate\Support\Facades\Log::error('Scheduled dxcc:update failed'));

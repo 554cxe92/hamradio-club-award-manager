@@ -2547,7 +2547,7 @@
     </div>
 
     {{-- ── Scheduled Tasks tab ───────────────────────────────────────────────── --}}
-    <div x-show="activeTab === 'schedule'" x-cloak x-init="$watch('activeTab', v => { if (v === 'schedule' && !scheduleLoaded) loadSchedule(); })">
+    <div x-show="activeTab === 'schedule'" x-cloak>
 
         <div class="mb-4">
             <h2 class="text-xl font-bold text-gray-900">{{ __('app.admin.scheduleTitle') }}</h2>
@@ -2892,7 +2892,16 @@ function adminPanel() {
                 if (tab === 'config' && !this.mailLoaded) {
                     this.loadMailConfig();
                 }
+                if (tab === 'schedule' && !this.scheduleLoaded) {
+                    this.loadSchedule();
+                }
             });
+
+            // Fire immediately for hash-landed tabs that need data
+            if (this.activeTab === 'schedule') this.loadSchedule();
+            if (this.activeTab === 'backup')   { this.loadBackups(); this.loadEventsForBackup(); }
+            if (this.activeTab === 'config')   this.loadMailConfig();
+            if (this.activeTab === 'stats')    this.loadStats();
         },
 
         // ── Backup

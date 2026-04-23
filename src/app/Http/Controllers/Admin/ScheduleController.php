@@ -83,8 +83,14 @@ class ScheduleController extends Controller
             }
         }
 
+        // Create a log entry for this manual run
+        $taskLog = ScheduledTaskLog::start($task->command);
+        
         $exitCode = Artisan::call($name, $args);
         $output   = trim(Artisan::output());
+
+        // Finish the log entry
+        $taskLog->finish($exitCode, $output);
 
         return response()->json(['ok' => $exitCode === 0, 'output' => $output ?: null]);
     }

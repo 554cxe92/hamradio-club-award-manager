@@ -40,6 +40,8 @@ class ScheduledTask extends Model
             'weekly' => now()->next($this->weekdayName())
                             ->setTimeFromTimeString($this->time_of_day ?? '00:00')
                             ->toDateTimeString(),
+            'hourly' => now()->addHour()->toDateTimeString(),
+            'everyMinute' => now()->addMinute()->toDateTimeString(),
             default  => '—',
         };
     }

@@ -2,6 +2,7 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -23,4 +24,4 @@ Schedule::command('dxcc:update')
     ->weeklyOn(1, '03:00')   // every Monday at 03:00 UTC
     ->withoutOverlapping()
     ->runInBackground()
-    ->onFailure(fn () => \Illuminate\Support\Facades\Log::error('Scheduled dxcc:update failed'));
+    ->onFailure(fn () => Log::error('Scheduled dxcc:update failed'));

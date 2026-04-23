@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Qso;
+use App\Models\ScheduledTaskLog;
 use App\Models\SwlEntry;
 use App\Services\DxccLookupService;
 use Illuminate\Console\Command;
@@ -19,6 +20,9 @@ class EnrichDxcc extends Command
     {
         $limit     = (int) $this->option('limit');
         $profileId = $this->option('profile') ? (int) $this->option('profile') : null;
+
+        $cmdLabel = 'dxcc:enrich --limit=' . $limit;
+        $taskLog  = ScheduledTaskLog::start($cmdLabel);
 
         // ── QSOs ─────────────────────────────────────────────────────────────
         $qsoQuery = Qso::whereNull('dxcc')->select(['id', 'call']);
@@ -37,6 +41,7 @@ class EnrichDxcc extends Command
 
         if ($totalQso === 0 && $totalSwl === 0) {
             $this->info('No QSOs or SWL entries with missing DXCC — nothing to do.');
+            $taskLog->finish(self::SUCCESS, 'Nothing to do.');
             return self::SUCCESS;
         }
 
@@ -82,10 +87,12 @@ class EnrichDxcc extends Command
             $profileId, fn($q) => $q->whereHas('qso.log', fn($q2) => $q2->where('profile_id', $profileId))
         )->count();
 
-        $this->info(sprintf(
+        $summary = sprintf(
             'Enriched %d QSO(s) and %d SWL entry/entries. Remaining: %d QSO(s), %d SWL.',
             count($qsoUpdates), count($swlUpdates), $remainingQso, $remainingSwl
-        ));
+        );
+        $this->info($summary);
+        $taskLog->finish(self::SUCCESS, $summary);
 
         return self::SUCCESS;
     }

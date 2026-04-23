@@ -19,7 +19,7 @@
 
     {{-- Tab bar — hidden when an admin-only panel (users/backup/config/tools) is active --}}
     <div class="border-b border-gray-200 mb-6"
-         x-show="!['users','backup','config','tools'].includes(activeTab)">
+         x-show="!['users','backup','config','tools','schedule'].includes(activeTab)">
         <nav class="-mb-px flex space-x-6 overflow-x-auto">
             <template x-for="tab in tabs" :key="tab.id">
                 <button
@@ -2545,6 +2545,96 @@
         </div>
 
     </div>
+
+    {{-- ── Scheduled Tasks tab ───────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'schedule'" x-cloak x-init="$watch('activeTab', v => { if (v === 'schedule' && !scheduleLoaded) loadSchedule(); })">
+
+        <div class="mb-4">
+            <h2 class="text-xl font-bold text-gray-900">{{ __('app.admin.scheduleTitle') }}</h2>
+            <p class="text-sm text-gray-500 mt-1">{{ __('app.admin.scheduleDesc') }}</p>
+        </div>
+
+        <div x-show="scheduleLoading" class="text-sm text-gray-400 py-4">Loading…</div>
+        <div x-show="scheduleError" x-text="scheduleError" class="text-sm text-red-600 py-4"></div>
+
+        <template x-for="task in scheduleTasks" :key="task.command">
+            <div class="bg-white border border-gray-200 rounded-lg p-5 mb-4">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h3 class="font-semibold text-gray-800 font-mono text-sm" x-text="task.command"></h3>
+                        <p class="text-xs text-gray-500 mt-0.5" x-text="task.description"></p>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <template x-if="task.last_status === 'success'">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">
+                                <span class="w-1.5 h-1.5 rounded-full bg-green-500 inline-block"></span>
+                                {{ __('app.admin.scheduleStatusSuccess') }}
+                            </span>
+                        </template>
+                        <template x-if="task.last_status === 'failure'">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">
+                                <span class="w-1.5 h-1.5 rounded-full bg-red-500 inline-block"></span>
+                                {{ __('app.admin.scheduleStatusFailure') }}
+                            </span>
+                        </template>
+                        <template x-if="task.last_status === 'running'">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-700">
+                                <span class="w-1.5 h-1.5 rounded-full bg-yellow-500 inline-block animate-pulse"></span>
+                                {{ __('app.admin.scheduleStatusRunning') }}
+                            </span>
+                        </template>
+                        <template x-if="!task.last_status">
+                            <span class="text-xs text-gray-400">{{ __('app.admin.scheduleNeverRun') }}</span>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div>
+                        <span class="text-gray-400 uppercase tracking-wide font-semibold">{{ __('app.admin.scheduleFrequency') }}</span>
+                        <p class="text-gray-700 mt-0.5" x-text="task.frequency"></p>
+                    </div>
+                    <div>
+                        <span class="text-gray-400 uppercase tracking-wide font-semibold">{{ __('app.admin.scheduleNextRun') }}</span>
+                        <p class="text-gray-700 mt-0.5" x-text="task.next_run"></p>
+                    </div>
+                    <div>
+                        <span class="text-gray-400 uppercase tracking-wide font-semibold">{{ __('app.admin.scheduleLastRun') }}</span>
+                        <p class="text-gray-700 mt-0.5" x-text="task.last_run ?? '—'"></p>
+                    </div>
+                    <div>
+                        <span class="text-gray-400 uppercase tracking-wide font-semibold">{{ __('app.admin.scheduleDuration') }}</span>
+                        <p class="text-gray-700 mt-0.5" x-text="task.last_duration !== null ? task.last_duration + 's' : '—'"></p>
+                    </div>
+                </div>
+
+                <template x-if="task.last_output">
+                    <div class="mt-3 bg-gray-50 rounded p-3 text-xs font-mono text-gray-700 whitespace-pre-wrap break-words" x-text="task.last_output"></div>
+                </template>
+
+                {{-- Recent history --}}
+                <template x-if="task.recent_logs && task.recent_logs.length > 1">
+                    <div class="mt-4">
+                        <p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">{{ __('app.admin.scheduleHistory') }}</p>
+                        <div class="divide-y divide-gray-100">
+                            <template x-for="log in task.recent_logs.slice(1)" :key="log.id">
+                                <div class="flex items-center justify-between py-1.5 text-xs">
+                                    <span x-text="log.started_at ?? '—'" class="text-gray-500 font-mono"></span>
+                                    <span :class="{
+                                        'text-green-600': log.status === 'success',
+                                        'text-red-600':   log.status === 'failure',
+                                        'text-yellow-600':log.status === 'running'
+                                    }" x-text="log.status" class="font-semibold capitalize"></span>
+                                    <span class="text-gray-400" x-text="log.duration !== null ? log.duration + 's' : '—'"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </template>
+    </div>
+
 </div>
 @endsection
 
@@ -2661,6 +2751,12 @@ function adminPanel() {
             error: false,
         },
 
+        // ── Scheduled Tasks
+        scheduleTasks: [],
+        scheduleLoading: false,
+        scheduleLoaded: false,
+        scheduleError: '',
+
         // ── Admin Logbook
         adminLogbook: {
             eventId: '',
@@ -2759,7 +2855,7 @@ function adminPanel() {
         _sessionsInitLoaded: false,
 
         init() {
-            const allTabs = ['events','awards','logs','lotw','qrz','sessions','rejected','stats','logbook','users','backup','config','tools'];
+            const allTabs = ['events','awards','logs','lotw','qrz','sessions','rejected','stats','logbook','users','backup','config','tools','schedule'];
 
             const applyHash = () => {
                 const hash = window.location.hash.slice(1);
@@ -4146,6 +4242,20 @@ function adminPanel() {
                 this.dxccUpdate.error   = true;
             } finally {
                 this.dxccUpdate.running = false;
+            }
+        },
+
+        // ─── Scheduled Tasks ─────────────────────────────────────────────
+        async loadSchedule() {
+            this.scheduleLoading = true;
+            this.scheduleError   = '';
+            try {
+                this.scheduleTasks = await this.apiFetch('{{ route('admin.schedule.index') }}');
+                this.scheduleLoaded = true;
+            } catch (e) {
+                this.scheduleError = e.message;
+            } finally {
+                this.scheduleLoading = false;
             }
         },
 

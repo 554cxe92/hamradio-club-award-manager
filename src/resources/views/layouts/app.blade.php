@@ -75,6 +75,10 @@
                                    class="block px-4 py-2 pl-6 text-sm text-gray-700 hover:bg-gray-50">
                                     {{ __('app.admin.dxccUpdateTitle') }}
                                 </a>
+                                <a href="{{ route('admin.index') }}#schedule"
+                                   class="block px-4 py-2 pl-6 text-sm text-gray-700 hover:bg-gray-50">
+                                    {{ __('app.admin.tabSchedule') }}
+                                </a>
                             </div>
                         </div>
                     @endif

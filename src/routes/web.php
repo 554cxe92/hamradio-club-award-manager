@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AwardAdminController;
 use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\DiplomaAdminController;
 use App\Http\Controllers\Admin\DxccUpdateController;
+use App\Http\Controllers\Admin\ScheduleController;
 use App\Http\Controllers\Admin\EventAdminController;
 use App\Http\Controllers\Admin\EventTestController;
 use App\Http\Controllers\Admin\EventUploaderController;
@@ -202,6 +203,9 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
 
         // DXCC data update
         Route::post('/dxcc/update', [DxccUpdateController::class, 'store'])->name('dxcc.update');
+
+        // Scheduled tasks
+        Route::get('/schedule', [ScheduleController::class, 'index'])->name('schedule.index');
 
         // Global Settings
         Route::get   ('/settings',            [SettingsController::class, 'show'])->name('settings.show');

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ScheduledTaskLog;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -22,6 +23,8 @@ class DxccUpdate extends Command
 
     public function handle(): int
     {
+        $taskLog = ScheduledTaskLog::start('dxcc:update');
+
         $tempZip = sys_get_temp_dir() . '/bigcty_' . uniqid() . '.zip';
         $tempDir = sys_get_temp_dir() . '/bigcty_' . uniqid();
         $ctyPath = storage_path('app/cty.dat');
@@ -33,7 +36,9 @@ class DxccUpdate extends Command
             preg_match(self::CTY_PATTERN, $html, $matches);
 
             if (empty($matches)) {
-                $this->error('Could not resolve the latest Big CTY.dat download URL.');
+                $msg = 'Could not resolve the latest Big CTY.dat download URL.';
+                $this->error($msg);
+                $taskLog->finish(self::FAILURE, $msg);
                 return self::FAILURE;
             }
 
@@ -43,7 +48,9 @@ class DxccUpdate extends Command
             // 2. Download ZIP
             $response = Http::timeout(60)->get($zipUrl);
             if (! $response->successful()) {
-                $this->error("Download failed (HTTP {$response->status()}).");
+                $msg = "Download failed (HTTP {$response->status()}).";
+                $this->error($msg);
+                $taskLog->finish(self::FAILURE, $msg);
                 return self::FAILURE;
             }
 
@@ -52,7 +59,9 @@ class DxccUpdate extends Command
             // 3. Extract cty.dat
             $zip = new \ZipArchive();
             if ($zip->open($tempZip) !== true) {
-                $this->error('Failed to open ZIP archive.');
+                $msg = 'Failed to open ZIP archive.';
+                $this->error($msg);
+                $taskLog->finish(self::FAILURE, $msg);
                 return self::FAILURE;
             }
 
@@ -70,7 +79,9 @@ class DxccUpdate extends Command
             }
 
             if (! $ctySource) {
-                $this->error('cty.dat not found inside the ZIP.');
+                $msg = 'cty.dat not found inside the ZIP.';
+                $this->error($msg);
+                $taskLog->finish(self::FAILURE, $msg);
                 return self::FAILURE;
             }
 
@@ -81,12 +92,15 @@ class DxccUpdate extends Command
             // 5. Rebuild prefix table
             $this->call('dxcc:build-table', ['--cty' => $ctyPath]);
 
+            $successMsg = "CTY.dat updated from {$zipUrl}";
             Log::info('dxcc:update completed successfully', ['source' => $zipUrl]);
+            $taskLog->finish(self::SUCCESS, $successMsg);
             return self::SUCCESS;
 
         } catch (\Throwable $e) {
             $this->error($e->getMessage());
             Log::error('dxcc:update failed', ['error' => $e->getMessage()]);
+            $taskLog->finish(self::FAILURE, $e->getMessage());
             return self::FAILURE;
         } finally {
             if (file_exists($tempZip)) {

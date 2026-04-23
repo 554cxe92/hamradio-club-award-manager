@@ -44,6 +44,7 @@
 #   make test              Run all PHPUnit tests and restore the test DB snapshot afterward
 #   make test-unit         Run unit tests only and restore the test DB snapshot afterward
 #   make test-full         Run unit tests, then feature/integration tests, and restore the test DB snapshot afterward
+#   make test-filter FILTER=ClassName  Run a filtered subset against the test DB (safe alternative to make artisan CMD="test ...")
 #   make clean-data        Wipe all data from the test DB and recreate an empty schema
 #
 # FONTS
@@ -271,6 +272,18 @@ test-full: test-db cty-fetch ## Run unit + feature tests and restore the test DB
 		echo "--- Running feature/integration tests ---"; \
 		$(COMPOSE) exec app $(TEST_ENV) HAMRADIO_TEST_DATASET=$(GENERATED_TEST_DATASET) php artisan test --testsuite=Feature || status=$$?; \
 	fi; \
+	$(MAKE) --no-print-directory test-db-restore; \
+	exit $$status
+
+test-filter: test-db ## Run a filtered subset of tests against the test DB: make test-filter FILTER=ClassName::method
+ifndef FILTER
+	$(error FILTER is required — usage: make test-filter FILTER=ClassName)
+endif
+	@set -e; \
+	$(MAKE) --no-print-directory test-db-backup; \
+	$(MAKE) --no-print-directory test-db-schema; \
+	status=0; \
+	$(COMPOSE) exec app $(TEST_ENV) php artisan test --filter=$(FILTER) || status=$$?; \
 	$(MAKE) --no-print-directory test-db-restore; \
 	exit $$status
 

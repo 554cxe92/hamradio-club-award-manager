@@ -227,13 +227,28 @@ Route::get('/run-schedule', function () {
     if (! $token || request('token') !== $token) {
         abort(403);
     }
-    Artisan::call('schedule:list');
-    $list = Artisan::output();
+    $schedule = app(\Illuminate\Console\Scheduling\Schedule::class);
+    $events   = $schedule->events();
+
+    $eventLines = collect($events)->map(function ($e) {
+        $mutex  = $e->withoutOverlapping
+            ? ($e->mutex->exists($e) ? 'LOCKED' : 'clear')
+            : 'none';
+        $due    = $e->isDue(app()) ? 'YES' : 'NO';
+        return "{$e->command} | due={$due} | mutex={$mutex}";
+    })->implode("\n");
 
     Artisan::call('schedule:run');
     $run = Artisan::output();
 
-    return response("=== schedule:list ===\n{$list}\n=== schedule:run ===\n{$run}", 200)
+    $info = implode("\n", [
+        'time(UTC): ' . now()->toDateTimeString(),
+        'maintenance: ' . (app()->isDownForMaintenance() ? 'YES' : 'no'),
+        'events: ' . count($events),
+        $eventLines,
+    ]);
+
+    return response("=== diagnostics ===\n{$info}\n\n=== schedule:run ===\n{$run}", 200)
         ->header('Content-Type', 'text/plain');
 })->withoutMiddleware([
     \Illuminate\Session\Middleware\StartSession::class,

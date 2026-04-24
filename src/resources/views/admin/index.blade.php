@@ -2754,85 +2754,1734 @@
         return $ev->start_date->lte($now) && !$ev->end_date->lt($now);
     })->pluck('id')->values();
 @endphp
-        <script>
-            function adminPanel() {
-                return {
-                    activeTab: 'events',
-                    tabs: [
-                        { id: 'events', label: '{{ __('app.admin.events') }}' },
-                        { id: 'users', label: '{{ __('app.admin.users') }}' },
-                        { id: 'awards', label: '{{ __('app.admin.awards') }}' },
-                        { id: 'logs', label: '{{ __('app.admin.logs') }}' },
-                        { id: 'lotw', label: '{{ __('app.admin.loTWSync') }}' },
-                        { id: 'qrz', label: '{{ __('app.admin.qrzSync') }}' },
-                        { id: 'backup', label: '{{ __('app.admin.backup') }}' },
-                        { id: 'sessions', label: '{{ __('app.session.title') }}' },
-                        { id: 'schedule', label: '{{ __('app.admin.schedule') }}' },
-                    ],
-                    // ... existing code ...
-                    // New simulation functionality
-                    simulateDiploma() {
-                        if (!this.diplomaModal.eventId) {
-                            alert('Please select an event first');
-                            return;
-                        }
-                        
-                        this.diplomaModal.simulating = true;
-                        
-                        // Create a mock QSO dataset for simulation
-                        const mockQsos = [
-                            { band: '20m', mode: 'SSB' },
-                            { band: '40m', mode: 'CW' },
-                            { band: '10m', mode: 'FM' },
-                            { band: '80m', mode: 'SSB' },
-                            { band: '15m', mode: 'CW' },
-                        ];
-                        
-                        // Create a mock profile
-                        const mockProfile = {
-                            callsign: 'HB9ABC'
-                        };
-                        
-                        // Call the diploma generation endpoint with mock data
-                        fetch(`/admin/events/${this.diplomaModal.eventId}/simulate-diploma`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Accept': 'application/json',
-                                'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
-                            },
-                            body: JSON.stringify({
-                                profile: mockProfile,
-                                qsos: mockQsos
-                            })
-                        })
-                        .then(response => {
-                            if (!response.ok) {
-                                throw new Error('Network response was not ok');
-                            }
-                            return response.blob();
-                        })
-                        .then(blob => {
-                            // Create a download link for the generated PDF
-                            const url = window.URL.createObjectURL(blob);
-                            const a = document.createElement('a');
-                            a.href = url;
-                            a.download = `diploma_simulation_${this.diplomaModal.eventId}.pdf`;
-                            document.body.appendChild(a);
-                            a.click();
-                            window.URL.revokeObjectURL(url);
-                            document.body.removeChild(a);
-                            
-                            this.diplomaModal.simulating = false;
-                            alert('Diploma simulation generated successfully!');
-                        })
-                        .catch(error => {
-                            console.error('Error generating diploma:', error);
-                            this.diplomaModal.simulating = false;
-                            alert('Error generating diploma: ' + error.message);
-                        });
-                    }
+<script>
+function adminPanel() {
+    const t = @js(__('app.admin'));
+    return {
+        t,
+        activeTab: 'events',
+        tabs: [
+            { id: 'events',   label: t.tabEvents },
+            { id: 'awards',   label: t.tabAwards },
+            { id: 'logs',     label: t.tabLogs },
+            { id: 'lotw',     label: t.tabLotw },
+            { id: 'qrz',      label: t.tabQrz },
+            { id: 'sessions', label: t.tabSessions },
+            { id: 'rejected', label: t.tabRejected },
+            { id: 'stats',    label: t.tabStats },
+            { id: 'logbook',  label: t.tabLogbook },
+        ],
+        // ── New event form
+        newEvent: { slug: '', callsign: '', name: '', start_date: '', end_date: '' },
+        newEventSlugTouched: false,
+        eventSaving: false,
+        eventError: '',
+
+        // ── New user form
+        newUser: { callsign: '', password: '', role: 'operator', email: '' },
+        newUserSaving: false,
+        newUserError: '',
+
+        // ── Event test runner
+        eventTest: {
+            running: false,
+            eventId: null,
+            callsign: '',
+            error: '',
+            report: null,
+        },
+
+        // ── Awards
+        awardsEventId: '',
+        awards: [],
+
+        // ── Logs
+        logsEventId: '',
+        logsPage: 1,
+        logs: {},
+
+        // ── LoTW
+        lotwEventId: '',
+        lotwEvCache: null,
+        lotwForm: {},
+        lotwSaving: false,
+        lotwSaveMsg: '',
+        lotwCertUploading: false,
+        lotwCertError: '',
+        lotwSubmitting: false,
+        lotwResult: '',
+        lotwResultOk: false,
+        lotwResultNeutral: false,
+
+        // ── QRZ
+        qrzEventId: '',
+        qrzForm: {},
+        qrzSaving: false,
+        qrzSaveMsg: '',
+        qrzSubmitting: false,
+        qrzResult: '',
+        qrzResultOk: false,
+
+        // ── Sessions
+        _sessionsEventOptions: @js($sessionsEventOptions),
+        sessionsEventIds: @js($sessionsDefaultIds),
+        sessionsData: [],
+        sessionsGanttDays: [],
+        sessionsGanttDayIdx: 0,
+        sessionsGanttBands: [],
+        sessionsGanttNowPct: 0,
+        _sessionsGanttIv: null,
+        _sessionsGanttBarsCache: {},
+
+        // ── Rejected QSOs
+        rejectedFilter: { event_id: '', user_id: '', date_from: '', date_to: '' },
+         rejectedData: { data: [], total: 0 },
+         rejectedSelected: [],
+         rejectedLoading: false,
+         rejectedReassignModal: { open: false, operators: [], targetUserId: '', saving: false },
+
+        // ── Statistics
+        statsEventId: '',
+        statsLoading: false,
+        statsError: '',
+        stats: { bands: [], modes: [], totalQsos: 0 },
+        statsOperators: [],
+        statsActivity: [],
+
+        // ── Tools
+        dxccUpdate: {
+            running: false,
+            message: '',
+            source: '',
+            error: false,
+        },
+
+        // ── Scheduled Tasks
+        scheduleTasks: [],
+        scheduleLoading: false,
+        scheduleLoaded: false,
+        scheduleError: '',
+        scheduleEditing: null,
+        scheduleEditForm: { frequency: 'daily', time_of_day: '00:00', weekly_day: 1, cron_expression: '', enabled: true },
+        scheduleSaving: false,
+        scheduleEditError: '',
+        scheduleRunningId: null,
+
+        // ── Admin Logbook
+        adminLogbook: {
+            eventId: '',
+            userId: '',
+            dateFrom: '',
+            dateTo: '',
+            band: '',
+            mode: '',
+            dxccQuery: '',
+            dxccNumber: null,
+            dxccCountriesList: [],
+            dxccSuggestions: [],
+            dxccOpen: false,
+            data: [],
+            loading: false,
+        },
+
+        // ── Backup
+        backupCreating: false,
+        backupUploading: false,
+        backupLast: null,
+        backups: [],
+        usersBackupCreating: false,
+        usersBackupLast: null,
+        eventBackupCreating: false,
+        eventBackupLast: null,
+        eventBackupId: '',
+        eventsForBackup: [],
+
+        // ── Email Service
+        mailForm: {
+            mail_driver: 'log',
+            mail_host: '', mail_port: 587, mail_encryption: 'tls',
+            mail_username: '', mail_password: '',
+            mail_api_service: '', mail_api_key: '', mail_api_domain: '',
+            mail_from_address: '', mail_from_name: '',
+        },
+        mailSaving: false,
+        mailSaveMsg: '',
+        mailSaveError: '',
+        mailTestTo: '',
+        mailTesting: false,
+        mailTestMsg: '',
+        mailTestOk: false,
+        mailLoaded: false,
+
+        // ── Admin upload modal
+        uploadModal: {
+            open: false,
+            eventId: '',
+            userId: '',
+            forceOperator: false,
+            saving: false,
+            error: '',
+            result: null,
+        },
+
+        // ── Uploaders modal
+        uploadersModal: {
+            open: false, eventId: null, callsign: '', list: [],
+            newCallsign: '', saving: false, error: '', suggestions: [],
+        },
+
+        // ── Diploma template modal
+        diplomaModal: {
+            open: false, eventId: null, callsign: '', hasTemplate: false,
+            saving: false, simulating: false, error: '',
+            fields: [],        // PDF AcroForm field names
+            mapping: [],       // [{pdf_field, system_value, format?, content?}]
+            fieldsLoading: false, fieldsError: '',
+            mappingSaving: false,
+            fonts: [],         // custom uploaded fonts [{slug, label}]
+            fontUploading: false, fontError: '',
+        },
+
+        // ── Diploma criteria modal
+        conditionsModal: {
+            open: false, eventId: null, callsign: '',
+            saving: false, error: '',
+            activeTab: 'general',
+            general: { minQsos: 1, modes: [], bands: [], maxPerBandMode: 0 },
+            sameDxccSameContinent: { enabled: false, minQsos: 0, modes: [], bands: [], maxPerBandMode: 0 },
+            sameContinentDifferentDxcc: { enabled: false, minQsos: 0, modes: [], bands: [], maxPerBandMode: 0 },
+            differentContinent: { enabled: false, minQsos: 0, modes: [], bands: [], maxPerBandMode: 0 },
+        },
+
+        // ── Band/Mode restriction modal
+        bandModeModal: {
+            open: false, eventId: null, callsign: '',
+            bands: ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm'],
+            modes: ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM'],
+            matrix: {},
+            saving: false, error: '',
+        },
+
+        _sessionsInitLoaded: false,
+
+        init() {
+            const allTabs = ['events','awards','logs','lotw','qrz','sessions','rejected','stats','logbook','users','backup','config','tools','schedule'];
+
+            const applyHash = () => {
+                const hash = window.location.hash.slice(1);
+                if (hash && allTabs.includes(hash)) this.activeTab = hash;
+            };
+
+            applyHash();
+            window.addEventListener('hashchange', applyHash);
+
+            this.loadLogs();
+            this.$watch('newEvent.callsign', value => {
+                if (this.newEventSlugTouched) return;
+                this.newEvent.slug = value.toLowerCase()
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-+|-+$/g, '');
+            });
+            // Auto-load sessions when tab is first opened
+            this.$watch('activeTab', (tab) => {
+                if (tab === 'logbook' && !this._logbookInitLoaded) {
+                    this._logbookInitLoaded = true;
+                    this.loadDxccCountries();
                 }
+                if (tab === 'sessions' && !this._sessionsInitLoaded) {
+                    this._sessionsInitLoaded = true;
+                    if (this.sessionsEventIds.length > 0) this.sessionsLoad();
+                }
+                if (tab === 'stats') {
+                    this.loadStats();
+                }
+                if (tab === 'schedule' && !this.scheduleLoaded) {
+                    this.loadSchedule();
+                }
+                if (tab === 'config' && !this.mailLoaded) {
+                    this.loadMailConfig();
+                }
+            });
+
+            // Start live refresh for active sessions
+            this._sessionsGanttIv = setInterval(() => {
+                const d = new Date();
+                this.sessionsGanttNowPct = (d.getUTCHours() + d.getUTCMinutes() / 60) / 24 * 100;
+            }, 60000);
+        },
+
+        async apiFetch(url, options = {}) {
+            const headers = options.headers || {};
+            if (options.body && !(options.body instanceof FormData)) {
+                headers['Content-Type'] = 'application/json';
             }
-        </script>
+            headers['Accept']       = 'application/json';
+            headers['X-CSRF-TOKEN'] = document.querySelector('meta[name=csrf-token]')?.content ?? '';
+
+            const res = await fetch(url, { ...options, headers });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                throw new Error(data.message || 'API Error');
+            }
+            return res.json();
+        },
+
+        async createEvent() {
+            if (this.eventSaving) return;
+            this.eventSaving = true;
+            this.eventError  = '';
+            try {
+                await this.apiFetch('{{ route('admin.events.store') }}', {
+                    method: 'POST',
+                    body: JSON.stringify(this.newEvent),
+                });
+                window.location.reload();
+            } catch (e) {
+                this.eventError = e.message;
+            } finally {
+                this.eventSaving = false;
+            }
+        },
+
+        async runEventTest(eventId, callsign) {
+            this.eventTest.running = true;
+            this.eventTest.eventId = eventId;
+            this.eventTest.callsign = callsign;
+            this.eventTest.error = '';
+            this.eventTest.report = null;
+            try {
+                const data = await this.apiFetch(`/admin/events/${eventId}/test-run`, {
+                    method: 'POST',
+                    body: JSON.stringify({}),
+                });
+                this.eventTest.report = data;
+            } catch (e) {
+                this.eventTest.error = e.message;
+            } finally {
+                this.eventTest.running = false;
+            }
+        },
+
+        async createUser() {
+            if (this.newUserSaving) return;
+            this.newUserSaving = true;
+            this.newUserError  = '';
+            try {
+                await this.apiFetch('{{ route('admin.users.store') }}', {
+                    method: 'POST',
+                    body: JSON.stringify(this.newUser),
+                });
+                window.location.reload();
+            } catch (e) {
+                this.newUserError = e.message;
+            } finally {
+                this.newUserSaving = false;
+            }
+        },
+
+        async updateUserRole(id, role) {
+            try {
+                await this.apiFetch(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify({ role }) });
+            } catch (e) {
+                alert(e.message);
+                window.location.reload();
+            }
+        },
+
+        async sendPasswordReset(id) {
+            if (!confirm('{{ __('app.admin.confirmSendReset') }}')) return;
+            try {
+                const data = await this.apiFetch(`/admin/users/${id}/send-reset`, { method: 'POST' });
+                alert(data.message);
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        async deleteUser(id, callsign) {
+            if (!confirm(t.confirmDeleteUser.replace(':callsign', callsign))) return;
+            try {
+                await this.apiFetch(`/admin/users/${id}`, { method: 'DELETE' });
+                window.location.reload();
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        async loadAwards() {
+            if (!this.awardsEventId) { this.awards = []; return; }
+            try {
+                this.awards = await this.apiFetch(`/admin/events/${this.awardsEventId}/awards`);
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        async deleteAward(award) {
+            if (!confirm(t.confirmDeleteAward.replace(':callsign', award.callsign))) return;
+            try {
+                await this.apiFetch(`/admin/awards/${award.id}`, { method: 'DELETE' });
+                this.awards = this.awards.filter(a => a.id !== award.id);
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        async deleteAwardPdf(award) {
+            if (!confirm(t.confirmDeleteAwardPdf.replace(':callsign', award.callsign))) return;
+            try {
+                await this.apiFetch(`/admin/awards/${award.id}/pdf`, { method: 'DELETE' });
+                award.pdf_path = null;
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        async loadLogs() {
+            const params = new URLSearchParams({ page: this.logsPage });
+            if (this.logsEventId) params.append('event_id', this.logsEventId);
+            try {
+                this.logs = await this.apiFetch(`/admin/logs?${params.toString()}`);
+            } catch (e) {
+                console.error(e);
+            }
+        },
+
+        async deleteLog(log) {
+            if (!confirm(t.confirmDeleteLog.replace(':filename', log.filename))) return;
+            try {
+                await this.apiFetch(`/admin/logs/${log.id}`, { method: 'DELETE' });
+                this.loadLogs();
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        // ─── Diploma template modal ─────────────────────────────────────────────
+
+        async openDiploma(eventId, callsign) {
+            this.diplomaModal = {
+                open: true, eventId, callsign, hasTemplate: false,
+                saving: false, simulating: false, error: '',
+                fields: [], mapping: [],
+                fieldsLoading: true, fieldsError: '', mappingSaving: false,
+                fonts: [], fontUploading: false, fontError: '',
+                // Event-level typography
+                font: '', spacing: '', color: '', offsetX: 0, offsetY: 0,
+            };
+
+            this.loadFonts();
+
+            try {
+                const event = await this.apiFetch(`/admin/events/${eventId}`);
+                const hasTemplate = !!event.diploma_pdf_path;
+                
+                this.diplomaModal.hasTemplate = hasTemplate;
+                this.diplomaModal.font         = event.diploma_font    ?? '';
+                this.diplomaModal.spacing      = event.diploma_font_spacing ?? '';
+                this.diplomaModal.color        = event.diploma_font_color   ?? '';
+                this.diplomaModal.offsetX      = event.diploma_offset_x ?? 0;
+                this.diplomaModal.offsetY      = event.diploma_offset_y ?? 0;
+
+                if (hasTemplate) {
+                    await this.loadDiplomaFields();
+                }
+            } catch (e) {
+                this.diplomaModal.error = 'Failed to load event data: ' + e.message;
+            } finally {
+                this.diplomaModal.fieldsLoading = false;
+            }
+        },
+
+        async loadFonts() {
+            try {
+                const data = await this.apiFetch('/admin/fonts');
+                const saved = this.diplomaModal.font;
+                this.diplomaModal.fonts = data.fonts ?? [];
+                // Re-apply the saved font after options are added to the DOM
+                // so the browser's select element picks up the correct option.
+                if (saved) {
+                    this.diplomaModal.font = '';
+                    this.$nextTick(() => { this.diplomaModal.font = saved; });
+                }
+            } catch (_) {}
+        },
+
+        async uploadFont() {
+            const file = this.$refs.fontFile?.files?.[0];
+            if (!file) return;
+            this.diplomaModal.fontUploading = true;
+            this.diplomaModal.fontError = '';
+            const fd = new FormData();
+            fd.append('font', file);
+            fd.append('_token', document.querySelector('meta[name="csrf-token"]').content);
+            try {
+                const res = await fetch('/admin/fonts', { method: 'POST', body: fd });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error ?? 'Upload failed');
+                this.diplomaModal.fonts.push(data);
+                this.$refs.fontFile.value = '';
+            } catch (e) {
+                this.diplomaModal.fontError = e.message;
+            } finally {
+                this.diplomaModal.fontUploading = false;
+            }
+        },
+
+        async deleteFont(slug) {
+            if (!confirm('{{ __('app.admin.removeFont') }}?')) return;
+            try {
+                await this.apiFetch(`/admin/fonts/${slug}`, { method: 'DELETE' });
+                this.diplomaModal.fonts = this.diplomaModal.fonts.filter(f => f.slug !== slug);
+            } catch (e) {
+                this.diplomaModal.fontError = e.message;
+            }
+        },
+
+        async loadDiplomaFields() {
+            this.diplomaModal.fieldsLoading = true;
+            this.diplomaModal.fieldsError   = '';
+            try {
+                const data = await this.apiFetch(`/admin/events/${this.diplomaModal.eventId}/diploma-fields`);
+                this.diplomaModal.fields  = data.fields  ?? [];
+                this.diplomaModal.mapping = data.mapping ?? [];
+            } catch (e) {
+                this.diplomaModal.fieldsError = e.message;
+            } finally {
+                this.diplomaModal.fieldsLoading = false;
+            }
+        },
+
+        async uploadTemplate() {
+            const file = this.$refs.templateFile?.files?.[0];
+            if (!file) { this.diplomaModal.error = 'Select a file'; return; }
+            this.diplomaModal.saving = true;
+            this.diplomaModal.error  = '';
+            try {
+                const fd = new FormData();
+                fd.append('template', file);
+                fd.append('_token', document.querySelector('meta[name="csrf-token"]').content);
+                const res = await fetch(`/admin/events/${this.diplomaModal.eventId}/diploma-template`, { method: 'POST', body: fd });
+                if (!res.ok) throw new Error((await res.json()).message ?? 'Upload failed');
+                this.diplomaModal.hasTemplate = true;
+                await this.loadDiplomaFields();
+            } catch (e) {
+                this.diplomaModal.error = e.message;
+            } finally {
+                this.diplomaModal.saving = false;
+            }
+        },
+
+        async deleteTemplate() {
+            if (!confirm('{{ __('app.admin.removeTemplate') }}?')) return;
+            try {
+                await this.apiFetch(`/admin/events/${this.diplomaModal.eventId}/diploma-template`, { method: 'DELETE' });
+                this.diplomaModal.hasTemplate = false;
+                this.diplomaModal.fields      = [];
+                this.diplomaModal.mapping     = [];
+            } catch (e) {
+                this.diplomaModal.error = e.message;
+            }
+        },
+
+        async simulateDiploma() {
+            // First save current mapping so the simulation reflects latest changes
+            await this.saveDiplomaMapping();
+
+            this.diplomaModal.simulating = true;
+            this.diplomaModal.error = '';
+            try {
+                const res = await fetch(`/admin/events/${this.diplomaModal.eventId}/diploma-simulate`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
+                    },
+                });
+
+                if (!res.ok) throw new Error((await res.json()).message ?? 'Simulation failed');
+
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `simulation_${this.diplomaModal.callsign}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+            } catch (e) {
+                this.diplomaModal.error = e.message;
+            } finally {
+                this.diplomaModal.simulating = false;
+            }
+        },
+
+        async saveDiplomaMapping() {
+            this.diplomaModal.mappingSaving = true;
+            this.diplomaModal.fieldsError   = '';
+            try {
+                await this.apiFetch(`/admin/events/${this.diplomaModal.eventId}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({
+                        diploma_pdf_mapping: this.diplomaModal.mapping,
+                        diploma_font:        this.diplomaModal.font,
+                        diploma_font_spacing:this.diplomaModal.spacing,
+                        diploma_font_color:  this.diplomaModal.color,
+                        diploma_offset_x:    this.diplomaModal.offsetX,
+                        diploma_offset_y:    this.diplomaModal.offsetY,
+                    }),
+                });
+            } catch (e) {
+                this.diplomaModal.fieldsError = e.message;
+            } finally {
+                this.diplomaModal.mappingSaving = false;
+            }
+        },
+
+        // ─── Diploma criteria modal ─────────────────────────────────────────────
+
+        async openConditions(eventId, callsign) {
+            this.conditionsModal.open = true;
+            this.conditionsModal.callsign = callsign;
+            this.conditionsModal.eventId = eventId;
+            this.conditionsModal.error = null;
+            this.conditionsModal.activeTab = 'general';
+            this.conditionsModal.saving = true;
+
+            try {
+                const event = await this.apiFetch(`/admin/events/${eventId}`);
+                const conditions = event.diploma_conditions || {};
+
+                this.conditionsModal.general = this.criteriaSetToModal(conditions);
+                this.conditionsModal.sameDxccSameContinent = this.criteriaSetToModal(conditions.criteria?.sameDxccSameContinent, !!conditions.criteria?.sameDxccSameContinent);
+                this.conditionsModal.sameContinentDifferentDxcc = this.criteriaSetToModal(conditions.criteria?.sameContinentDifferentDxcc, !!conditions.criteria?.sameContinentDifferentDxcc);
+                this.conditionsModal.differentContinent = this.criteriaSetToModal(conditions.criteria?.differentContinent, !!conditions.criteria?.differentContinent);
+            } catch (e) {
+                this.conditionsModal.error = 'Failed to load conditions: ' + e.message;
+            } finally {
+                this.conditionsModal.saving = false;
+            }
+        },
+
+        criteriaSetToModal(set, enabled = true) {
+            return {
+                enabled,
+                minQsos: set?.min_qsos ?? (enabled ? 1 : 0),
+                modes:   set?.modes    ?? [],
+                bands:   set?.bands    ?? [],
+                maxPerBandMode: set?.max_per_band_mode ?? 0,
+            };
+        },
+
+        async saveConditions() {
+            this.conditionsModal.saving = true;
+            this.conditionsModal.error = null;
+            try {
+                const c = this.conditionsModal;
+                const body = {
+                    min_qsos: c.general.minQsos,
+                    modes:    c.general.modes,
+                    bands:    c.general.bands,
+                    max_per_band_mode: c.general.maxPerBandMode,
+                    criteria: {
+                        sameDxccSameContinent:      c.sameDxccSameContinent.enabled      ? { min_qsos: c.sameDxccSameContinent.minQsos, modes: c.sameDxccSameContinent.modes, bands: c.sameDxccSameContinent.bands, max_per_band_mode: c.sameDxccSameContinent.maxPerBandMode } : null,
+                        sameContinentDifferentDxcc: c.sameContinentDifferentDxcc.enabled ? { min_qsos: c.sameContinentDifferentDxcc.minQsos, modes: c.sameContinentDifferentDxcc.modes, bands: c.sameContinentDifferentDxcc.bands, max_per_band_mode: c.sameContinentDifferentDxcc.maxPerBandMode } : null,
+                        differentContinent:         c.differentContinent.enabled         ? { min_qsos: c.differentContinent.minQsos, modes: c.differentContinent.modes, bands: c.differentContinent.bands, max_per_band_mode: c.differentContinent.maxPerBandMode } : null,
+                    }
+                };
+                await this.apiFetch(`/admin/events/${c.eventId}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ diploma_conditions: body }),
+                });
+                this.conditionsModal.open = false;
+                window.location.reload();
+            } catch (e) {
+                this.conditionsModal.error = e.message;
+            } finally {
+                this.conditionsModal.saving = false;
+            }
+        },
+
+        // ─── Band/Mode restriction modal ────────────────────────────────────────
+
+        async openBandMode(eventId, callsign) {
+            this.bandModeModal.open = true;
+            this.bandModeModal.eventId = eventId;
+            this.bandModeModal.callsign = callsign;
+            this.bandModeModal.error = null;
+            this.bandModeModal.saving = true;
+            try {
+                const event = await this.apiFetch(`/admin/events/${eventId}`);
+                this.bandModeModal.matrix = event.allowed_band_modes || {};
+            } catch (e) {
+                this.bandModeModal.error = e.message;
+            } finally {
+                this.bandModeModal.saving = false;
+            }
+        },
+
+        isBandModeAllowed(band, mode) {
+            return !!(this.bandModeModal.matrix[band] && this.bandModeModal.matrix[band].includes(mode));
+        },
+
+        toggleBandMode(band, mode) {
+            if (!this.bandModeModal.matrix[band]) this.bandModeModal.matrix[band] = [];
+            const idx = this.bandModeModal.matrix[band].indexOf(mode);
+            if (idx === -1) this.bandModeModal.matrix[band].push(mode);
+            else this.bandModeModal.matrix[band].splice(idx, 1);
+        },
+
+        async saveBandMode() {
+            this.bandModeModal.saving = true;
+            try {
+                await this.apiFetch(`/admin/events/${this.bandModeModal.eventId}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ allowed_band_modes: this.bandModeModal.matrix }),
+                });
+                this.bandModeModal.open = false;
+            } catch (e) {
+                this.bandModeModal.error = e.message;
+            } finally {
+                this.bandModeModal.saving = false;
+            }
+        },
+
+        // ─── Planner / Reservations ──────────────────────────────────────────────
+
+        lotwLoadEvent() {
+            if (!this.lotwEvCache) {
+                this.lotwEvCache = @js($events->keyBy('id'));
+            }
+            this.lotwForm = this.lotwEvCache[this.lotwEventId] ? { ...this.lotwEvCache[this.lotwEventId] } : {};
+            this.lotwResult = '';
+            this.lotwResultOk = false;
+            this.lotwResultNeutral = false;
+            this.lotwSaveMsg = '';
+            this.lotwCertError = '';
+        },
+
+        async lotwSaveConfig() {
+            this.lotwSaving = true;
+            this.lotwSaveMsg = '';
+            try {
+                await this.apiFetch(`/admin/events/${this.lotwEventId}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({
+                        lotw_callsign:      this.lotwForm.lotw_callsign,
+                        lotw_username:      this.lotwForm.lotw_username,
+                        lotw_password:      this.lotwForm.lotw_password,
+                        lotw_cert_password: this.lotwForm.lotw_cert_password,
+                    }),
+                });
+                this.lotwSaveMsg = 'Saved.';
+            } catch (e) {
+                alert(e.message);
+            } finally {
+                this.lotwSaving = false;
+            }
+        },
+
+        async lotwUploadCert() {
+            const file = this.$refs.lotwCertFile?.files?.[0];
+            if (!file) { this.lotwCertError = 'Please select a .p12 file.'; return; }
+            this.lotwCertError = '';
+            this.lotwCertUploading = true;
+            try {
+                const form = new FormData();
+                form.append('cert', file);
+                form.append('_token', document.querySelector('meta[name=csrf-token]')?.content ?? '');
+                const res = await fetch(`/admin/events/${this.lotwEventId}/lotw-cert`, { method: 'POST', body: form });
+                if (!res.ok) throw new Error((await res.json()).message ?? 'Upload failed');
+                const data = await res.json();
+                this.lotwForm.lotw_cert_path = data.cert_path;
+                if (this.lotwEvCache?.[this.lotwEventId]) {
+                    this.lotwEvCache[this.lotwEventId].lotw_cert_path = data.cert_path;
+                }
+            } catch (e) {
+                this.lotwCertError = e.message;
+            } finally {
+                this.lotwCertUploading = false;
+            }
+        },
+
+        async lotwDeleteCert() {
+            if (!confirm('{{ __('app.admin.deleteCertConfirm') }}')) return;
+            try {
+                await this.apiFetch(`/admin/events/${this.lotwEventId}/lotw-cert`, { method: 'DELETE', body: '{}' });
+                this.lotwForm.lotw_cert_path = null;
+                if (this.lotwEvCache?.[this.lotwEventId]) {
+                    this.lotwEvCache[this.lotwEventId].lotw_cert_path = null;
+                }
+            } catch (e) {
+                this.lotwCertError = e.message;
+            }
+        },
+
+        async lotwSubmit() {
+            this.lotwSubmitting = true;
+            this.lotwResult = '';
+            this.lotwResultOk = false;
+            this.lotwResultNeutral = false;
+            try {
+                const data = await this.apiFetch(`/admin/events/${this.lotwEventId}/lotw-submit`, { method: 'POST', body: '{}' });
+                if (data.nothing_to_sync) {
+                    this.lotwResult = t.lotwAllSynced;
+                    this.lotwResultNeutral = true;
+                } else {
+                    this.lotwResult = `✓ ${data.submitted} QSO(s) submitted. Synced at ${new Date(data.synced_at).toLocaleString()}`;
+                    this.lotwResultOk = true;
+                    this.lotwForm.lotw_last_sync_at = data.synced_at;
+                }
+            } catch (e) {
+                this.lotwResult = e.message;
+                this.lotwResultOk = false;
+            } finally {
+                this.lotwSubmitting = false;
+            }
+        },
+
+        // ─── QRZ ─────────────────────────────────────────────────────────────────
+
+        qrzLoadEvent() {
+            const ev = @js($events->keyBy('id'));
+            this.qrzForm = ev[this.qrzEventId] ? { ...ev[this.qrzEventId] } : {};
+            this.qrzResult = '';
+            this.qrzSaveMsg = '';
+        },
+
+        async qrzSaveConfig() {
+            this.qrzSaving = true;
+            this.qrzSaveMsg = '';
+            try {
+                await this.apiFetch(`/admin/events/${this.qrzEventId}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ qrz_api_key: this.qrzForm.qrz_api_key }),
+                });
+                this.qrzSaveMsg = 'Saved.';
+            } catch (e) {
+                alert(e.message);
+            } finally {
+                this.qrzSaving = false;
+            }
+        },
+
+        async qrzSubmit() {
+            this.qrzSubmitting = true;
+            this.qrzResult = '';
+            try {
+                const data = await this.apiFetch(`/admin/events/${this.qrzEventId}/qrz-submit`, { method: 'POST', body: '{}' });
+                if (data.nothing_to_sync) {
+                    this.qrzResult = t.qrzAllSynced;
+                } else {
+                    this.qrzResult = `✓ ${data.submitted} QSO(s) submitted. Synced at ${new Date(data.synced_at).toLocaleString()}`;
+                }
+                this.qrzResultOk = true;
+                this.qrzForm.qrz_last_sync_at = data.synced_at;
+            } catch (e) {
+                this.qrzResult = e.message;
+                this.qrzResultOk = false;
+            } finally {
+                this.qrzSubmitting = false;
+            }
+        },
+
+        // ─── Sessions ────────────────────────────────────────────────────────────
+
+        sessionsToggleEvent(id) {
+            const idx = this.sessionsEventIds.indexOf(id);
+            if (idx >= 0) { this.sessionsEventIds.splice(idx, 1); }
+            else { this.sessionsEventIds.push(id); }
+            this.sessionsLoad();
+        },
+        sessionsSelectAll() {
+            this.sessionsEventIds = this._sessionsEventOptions.map(e => e.id);
+            this.sessionsLoad();
+        },
+        sessionsSelectNone() {
+            this.sessionsEventIds = [];
+            this.sessionsData = [];
+            this.sessionsGanttDays = [];
+            this.sessionsGanttBands = [];
+            this._sessionsGanttBarsCache = {};
+        },
+
+        async sessionsLoad() {
+            this.sessionsData = [];
+            this.sessionsGanttDays = [];
+            this.sessionsGanttBands = [];
+            this._sessionsGanttBarsCache = {};
+            if (this.sessionsEventIds.length === 0) return;
+            try {
+                this.sessionsData = await this.apiFetch(`/admin/sessions?event_ids=${this.sessionsEventIds.join(',')}`);
+                this.sessionsRebuildGantt();
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        async sessionsForceEnd(s) {
+            if (!confirm('{{ addslashes(__('app.session.forceEndConfirm')) }}')) return;
+            try {
+                await this.apiFetch(`/admin/sessions/${s.id}/force-end`, { method: 'POST', body: '{}' });
+                await this.sessionsLoad();
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        sessionsLiveDuration(isoStart) {
+            const diff = Math.floor((Date.now() - new Date(isoStart).getTime()) / 1000);
+            const h = String(Math.floor(diff / 3600)).padStart(2, '0');
+            const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
+            return `${h}:${m}`;
+        },
+
+        // ─── Sessions Gantt helpers ──────────────────────────────────────────────
+        _GANTT_IARU: ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m'],
+        _GANTT_COLORS: {
+            CW:'#3b82f6', SSB:'#22c55e', USB:'#4ade80', LSB:'#10b981',
+            FT8:'#9333ea', FT4:'#4f46e5', RTTY:'#f97316', PSK31:'#ec4899',
+            DIGI:'#f43f5e', FM:'#14b8a6', AM:'#eab308',
+        },
+
+        sessionsRebuildGantt() {
+            const daySet = new Set();
+            for (const s of this.sessionsData) {
+                daySet.add(new Date(s.started_at).toISOString().slice(0,10));
+                const end = s.ended_at ? new Date(s.ended_at) : new Date();
+                daySet.add(end.toISOString().slice(0,10));
+            }
+            this.sessionsGanttDays = [...daySet].sort();
+            this.sessionsGanttDayIdx = Math.max(0, this.sessionsGanttDays.length - 1);
+
+            const sessionBands = new Set(this.sessionsData.map(s => s.band));
+            this.sessionsGanttBands = this._GANTT_IARU.filter(b => sessionBands.has(b));
+
+            const d = new Date();
+            this.sessionsGanttNowPct = (d.getUTCHours() + d.getUTCMinutes() / 60) / 24 * 100;
+            this._sessionsGanttBarsCache = {};
+        },
+
+        get sessionsGanttSelectedDay() { return this.sessionsGanttDays[this.sessionsGanttDayIdx] || ''; },
+        get sessionsGanttIsToday() { return this.sessionsGanttSelectedDay === new Date().toISOString().slice(0,10); },
+        get sessionsGanttDateLabel() {
+            if (!this.sessionsGanttSelectedDay) return '';
+            const t = new Date().toISOString().slice(0,10);
+            return this.sessionsGanttSelectedDay === t ? this.sessionsGanttSelectedDay + ' (today)' : this.sessionsGanttSelectedDay;
+        },
+        get sessionsGanttUsedModes() {
+            const s = new Set(this.sessionsData.map(x => x.mode));
+            return [...s].sort().map(m => [m, this._GANTT_COLORS[m] || '#9ca3af']);
+        },
+
+        sessionsGanttBack() {
+            if (this.sessionsGanttDayIdx > 0) { this.sessionsGanttDayIdx--; this._sessionsGanttBarsCache = {}; }
+        },
+        sessionsGanttForward() {
+            if (this.sessionsGanttDayIdx < this.sessionsGanttDays.length - 1) { this.sessionsGanttDayIdx++; this._sessionsGanttBarsCache = {}; }
+        },
+
+        sessionsGanttBars(band) {
+            const key = this.sessionsGanttSelectedDay + ':' + band;
+            if (!this._sessionsGanttBarsCache[key]) this._sessionsGanttBarsCache[key] = this._sessionsComputeBars(band);
+            return this._sessionsGanttBarsCache[key];
+        },
+
+        sessionsGanttLaneCount(band) {
+            const bars = this.sessionsGanttBars(band);
+            if (bars.length === 0) return 1;
+            return Math.max(...bars.map(b => b.lane)) + 1;
+        },
+
+        _sessionsComputeBars(band) {
+            const day = this.sessionsGanttSelectedDay;
+            if (!day) return [];
+            const dayStart = new Date(day + 'T00:00:00Z').getTime();
+            const dayEnd   = dayStart + 86400000;
+            const now      = Date.now();
+
+            const bars = this.sessionsData
+                .filter(s => s.band === band && s.started_at_ms < dayEnd && (s.active ? now : (s.ended_at_ms || now)) > dayStart)
+                .map((s, i) => {
+                    const sEnd = s.active ? now : (s.ended_at_ms || now);
+                    const cs   = Math.max(s.started_at_ms, dayStart);
+                    const ce   = Math.min(sEnd, dayEnd);
+                    const left  = (cs - dayStart) / 86400000 * 100;
+                    const width = Math.max((ce - cs) / 86400000 * 100, 0.4);
+                    const t0 = new Date(s.started_at).toISOString().slice(11,16);
+                    const t1 = s.active ? 'now' : new Date(s.ended_at).toISOString().slice(11,16);
+
+                    return {
+                        key: band + '-' + i + '-' + s.started_at_ms,
+                        left, width, _cs: cs, _ce: ce,
+                        color:   this._GANTT_COLORS[s.mode] || '#9ca3af',
+                        label:   s.mode + ' ' + s.callsign + (s.event_callsign ? ' [' + s.event_callsign + ']' : ''),
+                        tooltip: s.callsign + ' · ' + s.band + ' · ' + s.mode + ' · ' + (s.event_callsign || '') + ' • ' + t0 + '–' + t1 + ' UTC',
+                        active:  s.active,
+                        lane:    0,
+                    };
+                });
+
+            // Assign lanes
+            const lanes = [];
+            for (const bar of bars) {
+                let placed = false;
+                for (let l = 0; l < lanes.length; l++) {
+                    if (bar._cs >= lanes[l]) { bar.lane = l; lanes[l] = bar._ce; placed = true; break; }
+                }
+                if (!placed) { bar.lane = lanes.length; lanes.push(bar._ce); }
+            }
+            return bars;
+        },
+
+        fmtUtc(iso) {
+            if (!iso) return '—';
+            return new Date(iso).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'UTC' });
+        },
+
+        fmtDuration(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+            if (h > 0) return `${h}h ${String(m).padStart(2,'0')}m`;
+            if (m > 0) return `${m}m ${String(s).padStart(2,'0')}s`;
+            return `${s}s`;
+        },
+
+        modeClass(mode) {
+            const map = {
+                CW: 'bg-blue-500', SSB: 'bg-green-500', USB: 'bg-green-400',
+                LSB: 'bg-emerald-500', FT8: 'bg-purple-500', FT4: 'bg-violet-500',
+                RTTY: 'bg-orange-500', PSK31: 'bg-pink-500', DIGI: 'bg-rose-500',
+                FM: 'bg-teal-500', AM: 'bg-yellow-500',
+            };
+            return map[mode] ?? 'bg-gray-400';
+        },
+
+        // ─── Admin Upload ────────────────────────────────────────────────────────
+
+        openUploadModal() {
+            this.uploadModal = {
+                open: true,
+                eventId: this.logsEventId || '',
+                userId: '',
+                forceOperator: false,
+                saving: false,
+                error: '',
+                result: null,
+            };
+        },
+
+        async submitAdminUpload() {
+            const file = this.$refs.adminUploadFile?.files?.[0];
+            const fileInput = this.$refs.adminUploadFile;
+            if (!file) { this.uploadModal.error = 'Please select an ADIF file.'; return; }
+            if (!this.uploadModal.eventId) { this.uploadModal.error = 'Please select an event.'; return; }
+            if (!this.uploadModal.userId) { this.uploadModal.error = 'Please select an operator.'; return; }
+
+            this.uploadModal.error = '';
+            this.uploadModal.saving = true;
+            this.uploadModal.result = null;
+
+            try {
+                const form = new FormData();
+                form.append('file', file);
+                form.append('event_id', this.uploadModal.eventId);
+                form.append('user_id', this.uploadModal.userId);
+                if (this.uploadModal.forceOperator) form.append('force_set_operator', '1');
+                form.append('_token', document.querySelector('meta[name=csrf-token]')?.content ?? '');
+
+                const res = await fetch('{{ route('dashboard.upload.store') }}', {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json' },
+                    body: form,
+                });
+
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Upload failed');
+
+                this.uploadModal.result = data;
+                fileInput.value = ''; // Reset file input
+                this.loadLogs();
+            } catch (e) {
+                this.uploadModal.error = e.message;
+            } finally {
+                this.uploadModal.saving = false;
+            }
+        },
+
+        // ── Rejected QSOs ─────────────────────────────────────────────────
+        async loadRejected() {
+            this.rejectedLoading = true;
+            this.rejectedSelected = [];
+            try {
+                const params = new URLSearchParams();
+                if (this.rejectedFilter.event_id) params.set('event_id', this.rejectedFilter.event_id);
+                if (this.rejectedFilter.user_id)  params.set('user_id', this.rejectedFilter.user_id);
+                if (this.rejectedFilter.date_from) params.set('date_from', this.rejectedFilter.date_from);
+                if (this.rejectedFilter.date_to)   params.set('date_to', this.rejectedFilter.date_to);
+                const res = await fetch(`{{ route('admin.rejected-qsos.index') }}?${params}`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                this.rejectedData = await res.json();
+            } catch (e) {
+                console.error(e);
+            } finally {
+                this.rejectedLoading = false;
+            }
+        },
+
+        get rejectedAllChecked() {
+            return this.rejectedData.data.length > 0 &&
+                   this.rejectedSelected.length === this.rejectedData.data.length;
+        },
+
+        toggleAllRejected() {
+            if (this.rejectedAllChecked) {
+                this.rejectedSelected = [];
+            } else {
+                this.rejectedSelected = this.rejectedData.data.map(r => r.id);
+            }
+        },
+
+        async rejectedValidate() {
+            if (!this.rejectedSelected.length) return;
+            if (!confirm('Move ' + this.rejectedSelected.length + ' QSO(s) to operator logbook?')) return;
+            try {
+                await fetch('{{ route('admin.rejected-qsos.validate') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({ ids: this.rejectedSelected }),
+                });
+                this.loadRejected();
+            } catch (e) { console.error(e); }
+        },
+
+        async rejectedDelete() {
+            if (!this.rejectedSelected.length) return;
+            if (!confirm('Permanently delete ' + this.rejectedSelected.length + ' rejected QSO(s)?')) return;
+            try {
+                await fetch('{{ route('admin.rejected-qsos.destroy') }}', {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({ ids: this.rejectedSelected }),
+                });
+                this.loadRejected();
+            } catch (e) { console.error(e); }
+        },
+
+        async openReassignModal() {
+            if (!this.rejectedSelected.length) return;
+            this.rejectedReassignModal = { open: true, operators: [], targetUserId: '', saving: false };
+            try {
+                const res = await fetch(`{{ route('admin.rejected-qsos.eligible-operators') }}?id=${this.rejectedSelected[0]}`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                this.rejectedReassignModal.operators = await res.json();
+            } catch (e) { console.error(e); }
+        },
+
+        async submitReassign() {
+            if (!this.rejectedReassignModal.targetUserId) return;
+            this.rejectedReassignModal.saving = true;
+            try {
+                await fetch('{{ route('admin.rejected-qsos.reassign') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({
+                        ids: this.rejectedSelected,
+                        user_id: parseInt(this.rejectedReassignModal.targetUserId),
+                    }),
+                });
+                this.rejectedReassignModal.open = false;
+                this.loadRejected();
+            } catch (e) { console.error(e); } finally {
+                this.rejectedReassignModal.saving = false;
+            }
+        },
+
+        // ─── Statistics ────────────────────────────────────────────────────────────
+        async loadStats() {
+            this.statsLoading = true;
+            this.statsError = '';
+            const eventId = this.statsEventId ? `?event_id=${this.statsEventId}` : '';
+            const errors = [];
+
+            const [bandModeRes, operatorsRes, activityRes] = await Promise.allSettled([
+                this.apiFetch('{{ route('admin.stats.band-mode') }}' + eventId),
+                this.apiFetch('{{ route('admin.stats.operators') }}' + eventId),
+                this.apiFetch('{{ route('admin.stats.activity') }}' + eventId)
+            ]);
+
+            if (bandModeRes.status === 'fulfilled') {
+                this.stats = bandModeRes.value;
+            } else {
+                errors.push('band/mode: ' + bandModeRes.reason);
+                console.error('Stats band-mode failed:', bandModeRes.reason);
+            }
+
+            if (operatorsRes.status === 'fulfilled') {
+                this.statsOperators = operatorsRes.value;
+            } else {
+                errors.push('operators: ' + operatorsRes.reason);
+                console.error('Stats operators failed:', operatorsRes.reason);
+            }
+
+            if (activityRes.status === 'fulfilled') {
+                this.statsActivity = activityRes.value;
+            } else {
+                errors.push('activity: ' + activityRes.reason);
+                console.error('Stats activity failed:', activityRes.reason);
+            }
+
+            if (errors.length > 0) {
+                this.statsError = 'Failed to load: ' + errors.join('; ');
+            }
+
+            this.statsLoading = false;
+        },
+
+        get statsTotalQsos() {
+            return this.stats.totalQsos || 0;
+        },
+
+        // ─── Admin Logbook ───────────────────────────────────────────────
+        async loadAdminLogbook() {
+            this.adminLogbook.loading = true;
+            try {
+                const params = new URLSearchParams();
+                if (this.adminLogbook.eventId) params.set('event_id', this.adminLogbook.eventId);
+                if (this.adminLogbook.userId) params.set('user_id', this.adminLogbook.userId);
+                if (this.adminLogbook.dateFrom) params.set('date_from', this.adminLogbook.dateFrom);
+                if (this.adminLogbook.dateTo) params.set('date_to', this.adminLogbook.dateTo);
+                if (this.adminLogbook.band) params.set('band', this.adminLogbook.band);
+                if (this.adminLogbook.mode) params.set('mode', this.adminLogbook.mode);
+                if (this.adminLogbook.dxccNumber) params.set('dxcc', this.adminLogbook.dxccNumber);
+                
+                const data = await this.apiFetch(`/admin/logbook?${params}`);
+                this.adminLogbook.data = data;
+            } catch (e) {
+                console.error('Failed to load admin logbook:', e);
+            } finally {
+                this.adminLogbook.loading = false;
+            }
+        },
+
+        async loadDxccCountries() {
+            if (this.adminLogbook.dxccCountriesList.length > 0) return;
+            try {
+                this.adminLogbook.dxccCountriesList = await this.apiFetch('{{ route('admin.logbook.dxcc-countries') }}');
+            } catch (e) {
+                console.error('Failed to load DXCC countries:', e);
+            }
+        },
+
+        filterDxccSuggestions() {
+            const q = this.adminLogbook.dxccQuery.toLowerCase().trim();
+            const list = this.adminLogbook.dxccCountriesList;
+            this.adminLogbook.dxccSuggestions = q
+                ? list.filter(e => e.name.toLowerCase().includes(q)).slice(0, 20)
+                : list.slice(0, 20);
+            this.adminLogbook.dxccOpen = true;
+        },
+
+        selectDxcc(entity) {
+            this.adminLogbook.dxccQuery = entity.name;
+            this.adminLogbook.dxccNumber = entity.dxcc;
+            this.adminLogbook.dxccOpen = false;
+            this.loadAdminLogbook();
+        },
+
+        clearDxcc() {
+            this.adminLogbook.dxccQuery = '';
+            this.adminLogbook.dxccNumber = null;
+            this.adminLogbook.dxccOpen = false;
+            this.loadAdminLogbook();
+        },
+
+        // ─── Tools ──────────────────────────────────────────────────────
+        async updateDxcc() {
+            this.dxccUpdate.running = true;
+            this.dxccUpdate.message = '';
+            this.dxccUpdate.source  = '';
+            this.dxccUpdate.error   = false;
+            try {
+                const data = await this.apiFetch('{{ route('admin.dxcc.update') }}', { method: 'POST' });
+                this.dxccUpdate.message = data.message;
+                this.dxccUpdate.source  = data.source ?? '';
+                this.dxccUpdate.error   = false;
+            } catch (e) {
+                this.dxccUpdate.message = e.message;
+                this.dxccUpdate.error   = true;
+            } finally {
+                this.dxccUpdate.running = false;
+            }
+        },
+
+        // ─── Scheduled Tasks ─────────────────────────────────────────────
+        async loadSchedule() {
+            this.scheduleLoading = true;
+            this.scheduleError   = '';
+            try {
+                this.scheduleTasks = await this.apiFetch('{{ route('admin.schedule.index') }}');
+                this.scheduleLoaded = true;
+            } catch (e) {
+                this.scheduleError = e.message;
+            } finally {
+                this.scheduleLoading = false;
+            }
+        },
+        scheduleStartEdit(task) {
+            this.scheduleEditing   = task.id;
+            this.scheduleEditError = '';
+            this.scheduleEditForm  = {
+                frequency:       task.frequency,
+                time_of_day:     task.time_of_day ?? '00:00',
+                weekly_day:      task.weekly_day  ?? 1,
+                cron_expression: task.cron_expression ?? '',
+                enabled:         task.enabled,
+            };
+        },
+        scheduleCancelEdit() {
+            this.scheduleEditing   = null;
+            this.scheduleEditError = '';
+        },
+        async scheduleRunNow(task) {
+            this.scheduleRunningId = task.id;
+            try {
+                await this.apiFetch(`/admin/schedule/${task.id}/run`, { method: 'POST' });
+                // Refresh task list to show updated last_status / last_run
+                this.scheduleLoaded = false;
+                await this.loadSchedule();
+            } catch (e) {
+                alert(e.message);
+            } finally {
+                this.scheduleRunningId = null;
+            }
+        },
+        async scheduleSaveEdit(task) {
+            this.scheduleSaving    = true;
+            this.scheduleEditError = '';
+            try {
+                const data = await this.apiFetch(`/admin/schedule/${task.id}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify(this.scheduleEditForm),
+                });
+                const idx = this.scheduleTasks.findIndex(t => t.id === task.id);
+                if (idx !== -1) {
+                    Object.assign(this.scheduleTasks[idx], this.scheduleEditForm, {
+                        human_frequency: data.human_frequency,
+                        next_run:        data.next_run,
+                    });
+                }
+                this.scheduleEditing = null;
+            } catch (e) {
+                this.scheduleEditError = e.message;
+            } finally {
+                this.scheduleSaving = false;
+            }
+        },
+
+        // ─── Email Service ───────────────────────────────────────────────
+
+        async loadMailConfig() {
+            try {
+                const data = await this.apiFetch('{{ route('admin.settings.show') }}');
+                this.mailForm = {
+                    mail_driver:       data.mail_driver ?? 'log',
+                    mail_host:         data.mail_host ?? '',
+                    mail_port:         data.mail_port ?? 587,
+                    mail_encryption:   data.mail_encryption ?? 'tls',
+                    mail_username:     data.mail_username ?? '',
+                    mail_password:     data.mail_password ?? '',
+                    mail_api_service:  data.mail_api_service ?? '',
+                    mail_api_key:      data.mail_api_key ?? '',
+                    mail_api_domain:   data.mail_api_domain ?? '',
+                    mail_from_address: data.mail_from_address ?? '',
+                    mail_from_name:    data.mail_from_name ?? '',
+                };
+                this.mailLoaded = true;
+            } catch (e) {
+                console.error('Failed to load mail config:', e);
+            }
+        },
+
+        async saveMailConfig() {
+            this.mailSaving = true;
+            this.mailSaveMsg = '';
+            this.mailSaveError = '';
+            try {
+                await this.apiFetch('{{ route('admin.settings.update') }}', {
+                    method: 'PATCH',
+                    body: JSON.stringify(this.mailForm),
+                });
+                this.mailSaveMsg = t.saved || 'Saved.';
+            } catch (e) {
+                this.mailSaveError = e.message;
+            } finally {
+                this.mailSaving = false;
+            }
+        },
+
+        async sendTestEmail() {
+            this.mailTesting = true;
+            this.mailTestMsg = '';
+            this.mailTestOk = false;
+            try {
+                const data = await this.apiFetch('{{ route('admin.settings.test-email') }}', {
+                    method: 'POST',
+                    body: JSON.stringify({ to: this.mailTestTo }),
+                });
+                this.mailTestMsg = data.message;
+                this.mailTestOk = true;
+            } catch (e) {
+                this.mailTestMsg = e.message;
+                this.mailTestOk = false;
+            } finally {
+                this.mailTesting = false;
+            }
+        },
+
+        // ─── Backup ──────────────────────────────────────────────────────
+
+        async loadBackups() {
+            try {
+                const data = await this.apiFetch('{{ route('admin.backup.list') }}');
+                this.backups = data.backups;
+            } catch (e) { console.error(e); }
+        },
+
+        async createBackup() {
+            this.backupCreating = true;
+            try {
+                const data = await this.apiFetch('{{ route('admin.backup.create') }}', { method: 'POST' });
+                this.backupLast = data.filename;
+                await this.loadBackups();
+            } catch (e) { alert(e.message); }
+            finally { this.backupCreating = false; }
+        },
+
+        async deleteBackup(filename) {
+            if (!confirm('Delete ' + filename + '?')) return;
+            try {
+                await this.apiFetch('{{ url('admin/backup/delete') }}/' + encodeURIComponent(filename), { method: 'POST' });
+                await this.loadBackups();
+            } catch (e) { alert(e.message); }
+        },
+
+        async createUsersBackup() {
+            this.usersBackupCreating = true;
+            try {
+                const data = await this.apiFetch('{{ route('admin.backup.users.create') }}', { method: 'POST' });
+                this.usersBackupLast = data.filename;
+            } catch (e) { alert(e.message); }
+            finally { this.usersBackupCreating = false; }
+        },
+
+        async createEventBackup() {
+            if (!this.eventBackupId) return;
+            this.eventBackupCreating = true;
+            try {
+                const data = await this.apiFetch('{{ route('admin.backup.events.create') }}', {
+                    method: 'POST',
+                    body: JSON.stringify({ event_id: this.eventBackupId })
+                });
+                this.eventBackupLast = data.filename;
+            } catch (e) { alert(e.message); }
+            finally { this.eventBackupCreating = false; }
+        },
+
+        // ─── Uploaders modal ─────────────────────────────────────────────
+
+        async openUploaders(eventId, callsign) {
+            this.uploadersModal.open = true;
+            this.uploadersModal.eventId = eventId;
+            this.uploadersModal.callsign = callsign;
+            this.uploadersModal.newCallsign = '';
+            this.uploadersModal.error = '';
+            try {
+                this.uploadersModal.list = await this.apiFetch(`/admin/events/${eventId}/uploaders`);
+            } catch (e) {
+                this.uploadersModal.error = e.message;
+            }
+        },
+
+        async addUploader() {
+            const q = this.uploadersModal.newCallsign.trim();
+            if (!q) return;
+            this.uploadersModal.saving = true;
+            this.uploadersModal.error = '';
+            try {
+                const added = await this.apiFetch(
+                    `{{ url('admin/events') }}/${this.uploadersModal.eventId}/uploaders`,
+                    { method: 'POST', body: JSON.stringify({ callsign: q }) }
+                );
+                this.uploadersModal.list.push(added);
+                this.uploadersModal.newCallsign = '';
+                this.uploadersModal.suggestions = [];
+            } catch (e) {
+                this.uploadersModal.error = e.message;
+            } finally {
+                this.uploadersModal.saving = false;
+            }
+        },
+
+        async searchUploaderCallsigns() {
+            const q = this.uploadersModal.newCallsign.trim();
+            if (q.length < 1) { this.uploadersModal.suggestions = []; return; }
+            try {
+                const all = await this.apiFetch(`/admin/users/search?q=${encodeURIComponent(q)}`);
+                const existing = this.uploadersModal.list.map(u => u.callsign);
+                this.uploadersModal.suggestions = all.filter(s => !existing.includes(s));
+            } catch {
+                this.uploadersModal.suggestions = [];
+            }
+        },
+
+        selectUploader(callsign) {
+            this.uploadersModal.newCallsign = callsign;
+            this.uploadersModal.suggestions = [];
+            this.addUploader();
+        },
+
+        async removeUploader(u) {
+            if (!confirm(`${t.remove} ${u.callsign}?`)) return;
+            try {
+                await this.apiFetch(`/admin/uploaders/${u.id}`, { method: 'DELETE' });
+                this.uploadersModal.list = this.uploadersModal.list.filter(x => x.id !== u.id);
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        // ─── Inline event row (called via eventRow() below) ──────────────────────
+
+        confirmDelete(id, callsign) {
+            if (!confirm(t.confirmDeleteEvent.replace(':callsign', callsign))) return;
+            this.apiFetch(`/admin/events/${id}`, { method: 'DELETE' })
+                .then(() => window.location.reload())
+                .catch(e => alert(e.message));
+        },
+
+        // ─── Diploma template modal ─────────────────────────────────────────────
+
+        async openDiploma(eventId, callsign) {
+            this.diplomaModal = {
+                open: true, eventId, callsign, hasTemplate: false,
+                saving: false, simulating: false, error: '',
+                fields: [], mapping: [],
+                fieldsLoading: true, fieldsError: '', mappingSaving: false,
+                fonts: [], fontUploading: false, fontError: '',
+                // Event-level typography
+                font: '', spacing: '', color: '', offsetX: 0, offsetY: 0,
+            };
+
+            this.loadFonts();
+
+            try {
+                const event = await this.apiFetch(`/admin/events/${eventId}`);
+                const hasTemplate = !!event.diploma_pdf_path;
+                
+                this.diplomaModal.hasTemplate = hasTemplate;
+                this.diplomaModal.font         = event.diploma_font    ?? '';
+                this.diplomaModal.spacing      = event.diploma_font_spacing ?? '';
+                this.diplomaModal.color        = event.diploma_font_color   ?? '';
+                this.diplomaModal.offsetX      = event.diploma_offset_x ?? 0;
+                this.diplomaModal.offsetY      = event.diploma_offset_y ?? 0;
+
+                if (hasTemplate) {
+                    await this.loadDiplomaFields();
+                }
+            } catch (e) {
+                this.diplomaModal.error = 'Failed to load event data: ' + e.message;
+            } finally {
+                this.diplomaModal.fieldsLoading = false;
+            }
+        },
+
+        async loadFonts() {
+            try {
+                const data = await this.apiFetch('/admin/fonts');
+                const saved = this.diplomaModal.font;
+                this.diplomaModal.fonts = data.fonts ?? [];
+                // Re-apply the saved font after options are added to the DOM
+                // so the browser's select element picks up the correct option.
+                if (saved) {
+                    this.diplomaModal.font = '';
+                    this.$nextTick(() => { this.diplomaModal.font = saved; });
+                }
+            } catch (_) {}
+        },
+
+        async uploadFont() {
+            const file = this.$refs.fontFile?.files?.[0];
+            if (!file) return;
+            this.diplomaModal.fontUploading = true;
+            this.diplomaModal.fontError = '';
+            const fd = new FormData();
+            fd.append('font', file);
+            fd.append('_token', document.querySelector('meta[name="csrf-token"]').content);
+            try {
+                const res = await fetch('/admin/fonts', { method: 'POST', body: fd });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error ?? 'Upload failed');
+                this.diplomaModal.fonts.push(data);
+                this.$refs.fontFile.value = '';
+            } catch (e) {
+                this.diplomaModal.fontError = e.message;
+            } finally {
+                this.diplomaModal.fontUploading = false;
+            }
+        },
+
+        async deleteFont(slug) {
+            if (!confirm('{{ __('app.admin.removeFont') }}?')) return;
+            try {
+                await this.apiFetch(`/admin/fonts/${slug}`, { method: 'DELETE' });
+                this.diplomaModal.fonts = this.diplomaModal.fonts.filter(f => f.slug !== slug);
+            } catch (e) {
+                this.diplomaModal.fontError = e.message;
+            }
+        },
+
+        async loadDiplomaFields() {
+            this.diplomaModal.fieldsLoading = true;
+            this.diplomaModal.fieldsError   = '';
+            try {
+                const data = await this.apiFetch(`/admin/events/${this.diplomaModal.eventId}/diploma-fields`);
+                this.diplomaModal.fields  = data.fields  ?? [];
+                this.diplomaModal.mapping = data.mapping ?? [];
+            } catch (e) {
+                this.diplomaModal.fieldsError = e.message;
+            } finally {
+                this.diplomaModal.fieldsLoading = false;
+            }
+        },
+
+        async uploadTemplate() {
+            const file = this.$refs.templateFile?.files?.[0];
+            if (!file) { this.diplomaModal.error = 'Select a file'; return; }
+            this.diplomaModal.saving = true;
+            this.diplomaModal.error  = '';
+            try {
+                const fd = new FormData();
+                fd.append('template', file);
+                fd.append('_token', document.querySelector('meta[name="csrf-token"]').content);
+                const res = await fetch(`/admin/events/${this.diplomaModal.eventId}/diploma-template`, { method: 'POST', body: fd });
+                if (!res.ok) throw new Error((await res.json()).message ?? 'Upload failed');
+                this.diplomaModal.hasTemplate = true;
+                await this.loadDiplomaFields();
+            } catch (e) {
+                this.diplomaModal.error = e.message;
+            } finally {
+                this.diplomaModal.saving = false;
+            }
+        },
+
+        async deleteTemplate() {
+            if (!confirm('{{ __('app.admin.removeTemplate') }}?')) return;
+            try {
+                await this.apiFetch(`/admin/events/${this.diplomaModal.eventId}/diploma-template`, { method: 'DELETE' });
+                this.diplomaModal.hasTemplate = false;
+                this.diplomaModal.fields      = [];
+                this.diplomaModal.mapping     = [];
+            } catch (e) {
+                this.diplomaModal.error = e.message;
+            }
+        },
+
+        async simulateDiploma() {
+            // First save current mapping so the simulation reflects latest changes
+            await this.saveDiplomaMapping();
+
+            this.diplomaModal.simulating = true;
+            this.diplomaModal.error = '';
+            try {
+                const res = await fetch(`/admin/events/${this.diplomaModal.eventId}/diploma-simulate`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
+                    },
+                });
+
+                if (!res.ok) throw new Error((await res.json()).message ?? 'Simulation failed');
+
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `simulation_${this.diplomaModal.callsign}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+            } catch (e) {
+                this.diplomaModal.error = e.message;
+            } finally {
+                this.diplomaModal.simulating = false;
+            }
+        },
+
+        async saveDiplomaMapping() {
+            this.diplomaModal.mappingSaving = true;
+            this.diplomaModal.fieldsError   = '';
+            try {
+                await this.apiFetch(`/admin/events/${this.diplomaModal.eventId}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({
+                        diploma_pdf_mapping: this.diplomaModal.mapping,
+                        diploma_font:        this.diplomaModal.font,
+                        diploma_font_spacing:this.diplomaModal.spacing,
+                        diploma_font_color:  this.diplomaModal.color,
+                        diploma_offset_x:    this.diplomaModal.offsetX,
+                        diploma_offset_y:    this.diplomaModal.offsetY,
+                    }),
+                });
+            } catch (e) {
+                this.diplomaModal.fieldsError = e.message;
+            } finally {
+                this.diplomaModal.mappingSaving = false;
+            }
+        },
+    };
+}
+
+function eventRow(id, original) {
+    return {
+        editing: false,
+        saving: false,
+        form: { ...original },
+        resetForm() { this.form = { ...original }; },
+        async save(id) {
+            this.saving = true;
+            try {
+                const data = await fetch(`/admin/events/${id}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
+                    },
+                    body: JSON.stringify(this.form),
+                });
+                if (!data.ok) throw new Error((await data.json()).message ?? 'Error');
+                window.location.reload();
+            } catch (e) {
+                alert(e.message);
+                this.saving = false;
+                this.editing = false;
+            }
+        },
+    };
+}
+</script>
 @endpush

@@ -286,66 +286,93 @@ class DiplomaAdminController extends Controller
      */
     public function uploadFont(Request $request): JsonResponse
     {
-        $request->validate([
-            'font' => ['required', 'file', 'max:5120'], // 5 MB
-        ]);
+        // Capture any stray output (warnings, notices) to prevent breaking JSON response
+        ob_start();
 
-        $file = $request->file('font');
-        $originalName = $file->getClientOriginalName();
-        $ext = strtolower($file->getClientOriginalExtension());
+        try {
+            $request->validate([
+                'font' => ['required', 'file', 'max:5120'], // 5 MB
+            ]);
 
-        if (! in_array($ext, ['ttf', 'otf'], true)) {
-            return response()->json(['error' => 'Only TTF/OTF files are accepted.'], 422);
-        }
+            $file = $request->file('font');
+            $originalName = $file->getClientOriginalName();
+            $ext = strtolower($file->getClientOriginalExtension());
 
-        // Slug: lowercase alphanumeric, derived from filename without extension
-        $slug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', pathinfo($originalName, PATHINFO_FILENAME)));
-        if ($slug === '') {
-            return response()->json(['error' => 'Invalid font filename.'], 422);
-        }
-
-        Storage::disk('uploads')->makeDirectory('fonts');
-        $fontsDir = Storage::disk('uploads')->path('fonts/');
-
-        // Store the TTF file
-        $ttfPath = $fontsDir . $slug . '.' . $ext;
-        file_put_contents($ttfPath, file_get_contents($file->getRealPath()));
-
-        // Convert TTF → FPDF font definition (.php + .z) using MakeFont script.
-        // PHP_BINARY in FPM context points to the php-fpm binary; find the CLI binary instead.
-        $phpCli = null;
-        foreach (['/usr/local/bin/php', '/usr/bin/php', PHP_BINARY] as $candidate) {
-            if (is_executable($candidate) && ! str_contains(basename($candidate), 'fpm')) {
-                $phpCli = $candidate;
-                break;
+            if (! in_array($ext, ['ttf', 'otf'], true)) {
+                ob_end_clean();
+                return response()->json(['error' => 'Only TTF/OTF files are accepted.'], 422);
             }
+
+            // Slug: lowercase alphanumeric, derived from filename without extension
+            $slug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', pathinfo($originalName, PATHINFO_FILENAME)));
+            if ($slug === '') {
+                ob_end_clean();
+                return response()->json(['error' => 'Invalid font filename.'], 422);
+            }
+
+            Storage::disk('uploads')->makeDirectory('fonts');
+            $fontsDir = Storage::disk('uploads')->path('fonts/');
+
+            // Store the TTF file
+            $ttfPath = $fontsDir . $slug . '.' . $ext;
+            file_put_contents($ttfPath, file_get_contents($file->getRealPath()));
+
+            // Convert TTF → FPDF font definition (.php + .z) using MakeFont script.
+            $phpCli = null;
+            // Common paths for PHP CLI on various hosting platforms (including Plesk)
+            $candidates = [
+                PHP_BINARY,
+                PHP_BINARY . '-cli',
+                '/usr/bin/php',
+                '/usr/local/bin/php',
+                '/usr/bin/php8.2',
+                '/usr/bin/php82',
+            ];
+            foreach ($candidates as $candidate) {
+                if ($candidate && @is_executable($candidate) && ! str_contains(basename($candidate), 'fpm')) {
+                    $phpCli = $candidate;
+                    break;
+                }
+            }
+            $phpCli ??= 'php'; // fallback to global 'php'
+
+            $makeFontScript = base_path('vendor/setasign/fpdf/makefont/makefont.php');
+            $scriptDir = dirname($makeFontScript);
+
+            // We use -d include_path to ensure makefont.php can find ttfparser.php even if CWD is different.
+            $proc = proc_open(
+                [$phpCli, '-d', 'include_path=' . $scriptDir, $makeFontScript, $ttfPath],
+                [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+                $pipes,
+                $fontsDir   // CWD — generated .php/.z files are written here
+            );
+
+            if (! is_resource($proc)) {
+                ob_end_clean();
+                return response()->json(['error' => 'Could not start font conversion process. Ensure PHP CLI is available.'], 500);
+            }
+
+            $stdout = stream_get_contents($pipes[1]);
+            $stderr = stream_get_contents($pipes[2]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            $code = proc_close($proc);
+
+            $phpFile = $fontsDir . $slug . '.php';
+            if ($code !== 0 || ! file_exists($phpFile)) {
+                ob_end_clean();
+                $err = trim($stderr ?: $stdout);
+                return response()->json(['error' => 'Font conversion failed: ' . ($err ?: 'Unknown error')], 500);
+            }
+
+            // Clean up any buffered output before returning JSON
+            ob_end_clean();
+            return response()->json(['slug' => $slug, 'label' => $slug]);
+
+        } catch (\Throwable $e) {
+            ob_end_clean();
+            return response()->json(['error' => $e->getMessage()], 500);
         }
-        $phpCli ??= PHP_BINARY; // last resort
-
-        $makeFontScript = base_path('vendor/setasign/fpdf/makefont/makefont.php');
-        $proc = proc_open(
-            [$phpCli, $makeFontScript, $ttfPath],
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
-            $fontsDir   // CWD — generated .php/.z files are written here
-        );
-
-        if (! is_resource($proc)) {
-            return response()->json(['error' => 'Could not start font conversion process.'], 500);
-        }
-
-        $stdout = stream_get_contents($pipes[1]);
-        $stderr = stream_get_contents($pipes[2]);
-        fclose($pipes[1]);
-        fclose($pipes[2]);
-        $code = proc_close($proc);
-
-        $phpFile = $fontsDir . $slug . '.php';
-        if ($code !== 0 || ! file_exists($phpFile)) {
-            return response()->json(['error' => 'Font conversion failed: ' . trim($stderr ?: $stdout)], 500);
-        }
-
-        return response()->json(['slug' => $slug, 'label' => $slug]);
     }
 
     /**

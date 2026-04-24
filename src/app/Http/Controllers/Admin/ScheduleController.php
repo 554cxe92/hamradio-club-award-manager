@@ -52,6 +52,40 @@ class ScheduleController extends Controller
         return response()->json($tasks);
     }
 
+    public function commands(): JsonResponse
+    {
+        $excluded = [
+            '_complete', 'completion', 'help', 'list', 'docs', 'serve',
+            'tinker', 'pail', 'test', 'db', 'invoke-serialized-closure',
+        ];
+        $excludedNamespaces = ['make', 'sail', 'stub', 'vendor', 'install', 'lang'];
+
+        $grouped = collect(Artisan::all())
+            ->filter(function ($command, string $name) use ($excluded, $excludedNamespaces) {
+                if (in_array($name, $excluded, true)) {
+                    return false;
+                }
+                $namespace = str_contains($name, ':') ? explode(':', $name)[0] : null;
+                if ($namespace && in_array($namespace, $excludedNamespaces, true)) {
+                    return false;
+                }
+                return true;
+            })
+            ->mapWithKeys(fn ($cmd, string $name) => [$name => $cmd->getDescription()])
+            ->sortKeys()
+            ->groupBy(fn ($desc, string $name) => str_contains($name, ':') ? explode(':', $name)[0] : '_general');
+
+        $result = $grouped->map(fn ($cmds, string $group) => [
+            'group'    => $group === '_general' ? 'General' : ucfirst($group),
+            'commands' => $cmds->map(fn ($desc, string $name) => [
+                'name'        => $name,
+                'description' => $desc,
+            ])->values(),
+        ])->values();
+
+        return response()->json($result);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([

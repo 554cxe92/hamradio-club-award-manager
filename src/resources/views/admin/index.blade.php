@@ -2574,11 +2574,33 @@
             <h3 class="font-semibold text-gray-800 mb-4">{{ __('app.admin.scheduleNewTask') }}</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
-                {{-- Command --}}
+                {{-- Command dropdown --}}
                 <div class="sm:col-span-2">
                     <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleCommand') }}</label>
-                    <input type="text" x-model="scheduleCreateForm.command"
-                           placeholder="{{ __('app.admin.scheduleCommandHint') }}"
+                    <select x-model="scheduleCreateForm.commandName"
+                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="">{{ __('app.admin.scheduleSelectCommand') }}</option>
+                        <template x-for="group in scheduleCommandGroups" :key="group.group">
+                            <optgroup :label="group.group">
+                                <template x-for="cmd in group.commands" :key="cmd.name">
+                                    <option :value="cmd.name" x-text="cmd.name + (cmd.description ? '  —  ' + cmd.description.substring(0, 55) : '')"></option>
+                                </template>
+                            </optgroup>
+                        </template>
+                    </select>
+                    {{-- description hint for selected command --}}
+                    <template x-if="scheduleCreateForm.commandName">
+                        <p class="mt-1 text-xs text-gray-400 font-mono" x-text="
+                            scheduleCommandGroups.flatMap(g => g.commands).find(c => c.name === scheduleCreateForm.commandName)?.description ?? ''
+                        "></p>
+                    </template>
+                </div>
+
+                {{-- Arguments --}}
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleCommandArgs') }}</label>
+                    <input type="text" x-model="scheduleCreateForm.commandArgs"
+                           placeholder="{{ __('app.admin.scheduleCommandArgsHint') }}"
                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
                 </div>
 
@@ -2999,9 +3021,11 @@ function adminPanel() {
         scheduleEditError: '',
         scheduleRunningId: null,
         scheduleCreating: false,
-        scheduleCreateForm: { command: '', description: '', frequency: 'daily', time_of_day: '00:00', weekly_day: 1, cron_expression: '', enabled: true, without_overlapping: true, run_in_background: false },
+        scheduleCreateForm: { commandName: '', commandArgs: '', description: '', frequency: 'daily', time_of_day: '00:00', weekly_day: 1, cron_expression: '', enabled: true, without_overlapping: true, run_in_background: false },
         scheduleCreateSaving: false,
         scheduleCreateError: '',
+        scheduleCommandGroups: [],
+        scheduleCommandsLoaded: false,
 
         // ── Admin Logbook
         adminLogbook: {
@@ -4247,10 +4271,18 @@ function adminPanel() {
                 this.scheduleSaving = false;
             }
         },
-        scheduleOpenCreate() {
+        async scheduleOpenCreate() {
             this.scheduleCreating    = true;
             this.scheduleCreateError = '';
-            this.scheduleCreateForm  = { command: '', description: '', frequency: 'daily', time_of_day: '00:00', weekly_day: 1, cron_expression: '', enabled: true, without_overlapping: true, run_in_background: false };
+            this.scheduleCreateForm  = { commandName: '', commandArgs: '', description: '', frequency: 'daily', time_of_day: '00:00', weekly_day: 1, cron_expression: '', enabled: true, without_overlapping: true, run_in_background: false };
+            if (!this.scheduleCommandsLoaded) {
+                try {
+                    this.scheduleCommandGroups  = await this.apiFetch('{{ route('admin.schedule.commands') }}');
+                    this.scheduleCommandsLoaded = true;
+                } catch (e) {
+                    this.scheduleCreateError = e.message;
+                }
+            }
         },
         scheduleCancelCreate() {
             this.scheduleCreating    = false;
@@ -4259,10 +4291,12 @@ function adminPanel() {
         async scheduleSubmitCreate() {
             this.scheduleCreateSaving = true;
             this.scheduleCreateError  = '';
+            const args = this.scheduleCreateForm.commandArgs.trim();
+            const command = this.scheduleCreateForm.commandName.trim() + (args ? ' ' + args : '');
             try {
                 const task = await this.apiFetch('{{ route('admin.schedule.store') }}', {
                     method: 'POST',
-                    body: JSON.stringify(this.scheduleCreateForm),
+                    body: JSON.stringify({ ...this.scheduleCreateForm, command }),
                 });
                 this.scheduleTasks.push(task);
                 this.scheduleCreating = false;

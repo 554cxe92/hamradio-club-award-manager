@@ -209,6 +209,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         // Scheduled tasks
         Route::get   ('/schedule',             [ScheduleController::class, 'index'])->name('schedule.index');
         Route::post  ('/schedule',             [ScheduleController::class, 'store'])->name('schedule.store');
+        Route::get   ('/schedule/commands',    [ScheduleController::class, 'commands'])->name('schedule.commands');
         Route::patch ('/schedule/{task}',      [ScheduleController::class, 'update'])->name('schedule.update');
         Route::delete('/schedule/{task}',      [ScheduleController::class, 'destroy'])->name('schedule.destroy');
         Route::post  ('/schedule/{task}/run',  [ScheduleController::class, 'run'])->name('schedule.run');

@@ -227,8 +227,13 @@ Route::get('/run-schedule', function () {
     if (! $token || request('token') !== $token) {
         abort(403);
     }
+    Artisan::call('schedule:list');
+    $list = Artisan::output();
+
     Artisan::call('schedule:run');
-    return response(Artisan::output() ?: 'ok', 200)
+    $run = Artisan::output();
+
+    return response("=== schedule:list ===\n{$list}\n=== schedule:run ===\n{$run}", 200)
         ->header('Content-Type', 'text/plain');
 })->withoutMiddleware([
     \Illuminate\Session\Middleware\StartSession::class,

@@ -73,6 +73,7 @@ mirror --reverse --delete --verbose \
   --exclude-glob tests/ \
   --exclude storage/app/uploads/diplomas \
   --exclude storage/app/uploads/templates \
+  --exclude storage/app/uploads/fonts \
   --exclude storage/app/backups \
   --exclude-glob storage/app/uploads/lotw_cert_* \
   $SRC_DIR/ \

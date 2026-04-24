@@ -348,27 +348,40 @@ class DiplomaAdminController extends Controller
     {
         $makefontDir = base_path('vendor/setasign/fpdf/makefont');
 
+        // Add the makefont directory to include_path before requiring either script.
+        // makefont.php has a bare require('ttfparser.php') at the top; without this,
+        // that require resolves relative to CWD (which we change to $fontsDir later)
+        // and causes a fatal error that bypasses output buffering.
+        $origIncludePath = get_include_path();
+        set_include_path($makefontDir . PATH_SEPARATOR . $origIncludePath);
+
         try {
             require_once $makefontDir . '/ttfparser.php';
 
-            // Pre-check: verify font is embeddable before handing off to MakeFont,
-            // so we can return a proper error instead of letting Error() call exit().
+            // Pre-check embeddability so we can return a proper error instead of
+            // letting makefont's Error()/exit() terminate the request.
             $ttf = new \TTFParser($ttfPath);
             $ttf->Parse();
             if (! $ttf->embeddable) {
                 return 'Font license does not allow embedding.';
             }
+
+            // Require makefont.php while include_path is set correctly so its
+            // internal require('ttfparser.php') resolves to the right file.
+            require_once $makefontDir . '/makefont.php';
         } catch (\Throwable $e) {
+            set_include_path($origIncludePath);
             return 'Font file could not be parsed: ' . $e->getMessage();
         }
 
+        set_include_path($origIncludePath);
+
+        // MakeFont writes output files relative to CWD — chdir to fonts directory.
         $cwd = getcwd();
         chdir($fontsDir);
 
         try {
-            // Suppress any echo'd notices/warnings from makefont internals.
             ob_start();
-            require_once $makefontDir . '/makefont.php';
             MakeFont($ttfPath, 'cp1252', true, true);
             ob_end_clean();
         } catch (\Throwable $e) {

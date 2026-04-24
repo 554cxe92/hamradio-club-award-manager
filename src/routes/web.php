@@ -253,6 +253,14 @@ Route::get('/run-schedule', function () {
         }
     }
 
+    $lines = ['time=' . now()->toDateTimeString(), 'events=' . count($schedule->events())];
+    foreach ($schedule->events() as $event) {
+        $due     = $event->isDue(app()) ? 'due' : 'not-due';
+        $filters = $event->filtersPass(app()) ? 'pass' : 'fail';
+        $mutex   = ($event->withoutOverlapping && $event->mutex->exists($event)) ? 'LOCKED' : 'clear';
+        $lines[] = "{$event->expression} | {$due} | filters={$filters} | mutex={$mutex} | {$event->command}";
+    }
+
     $ran = [];
     foreach ($schedule->dueEvents(app()) as $event) {
         if ($event->filtersPass(app())) {
@@ -260,11 +268,9 @@ Route::get('/run-schedule', function () {
             $ran[] = $event->getSummaryForDisplay();
         }
     }
+    $lines[] = $ran ? 'Ran: ' . implode(', ', $ran) : 'No commands were due.';
 
-    return response(
-        $ran ? 'Ran: ' . implode(', ', $ran) : 'No commands were due.',
-        200
-    )->header('Content-Type', 'text/plain');
+    return response(implode("\n", $lines), 200)->header('Content-Type', 'text/plain');
 })->withoutMiddleware([
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,

@@ -440,6 +440,8 @@ return [
         'noTemplate'           => 'Noch keine Vorlage hochgeladen.',
         'templateHint'         => 'Das PDF muss AcroForm-Felder (ausfüllbare Textfelder) enthalten. Jede PDF-Version wird unterstützt.',
         'upload'               => 'Hochladen',
+        'simulateDiploma'      => 'Vorschau',
+        'simulating'           => 'Erstelle Vorschau...',
         'removeTemplate'       => 'Vorlage entfernen',
         'customFonts'          => 'Benutzerdefinierte Schriften',
         'customFontsDesc'      => 'TTF/OTF-Schriftdateien für die Diplom-Erstellung hochladen. Hochgeladene Schriften erscheinen in der Schriftauswahl unten.',

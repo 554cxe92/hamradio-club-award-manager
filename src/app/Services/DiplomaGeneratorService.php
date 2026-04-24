@@ -102,7 +102,7 @@ class DiplomaGeneratorService
 
     // ─── Internal ───────────────────────────────────────────────────────────────
 
-    private function renderPdf(Event $event, AwardRecord $award): string
+    public function renderPdf(Event $event, AwardRecord $award): string
     {
         $mapping = $event->diploma_pdf_mapping ?? [];
         if (! is_array($mapping) || array_is_list($mapping) === false) {

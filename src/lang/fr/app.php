@@ -440,6 +440,8 @@ return [
         'noTemplate'           => 'Aucun modèle téléchargé.',
         'templateHint'         => 'Le PDF doit contenir des champs AcroForm (zones de texte remplissables). Toute version PDF est acceptée.',
         'upload'               => 'Télécharger',
+        'simulateDiploma'      => 'Aperçu',
+        'simulating'           => 'Génération...',
         'removeTemplate'       => 'Supprimer le modèle',
         'customFonts'          => 'Polices personnalisées',
         'customFontsDesc'      => 'Téléchargez des fichiers de polices TTF/OTF pour le rendu des diplômes. Les polices téléchargées apparaissent dans le sélecteur ci-dessous.',

@@ -214,6 +214,35 @@ class DiplomaAdminController extends Controller
         }
     }
 
+    /**
+     * Simulate an eligible operator and generate a preview diploma (admin).
+     * POST /admin/events/{event}/diploma-simulate
+     */
+    public function simulate(Request $request, Event $event, \App\Services\DiplomaGeneratorService $generator): StreamedResponse
+    {
+        abort_if(! $event->diploma_pdf_path || ! Storage::disk('uploads')->exists($event->diploma_pdf_path), 404, 'Template not found.');
+
+        // Create a dummy award record (not persisted)
+        $award = new AwardRecord([
+            'event_id'  => $event->id,
+            'callsign'  => 'M0OCK',
+            'award_no'  => 1,
+            'mode'      => 'Mixed',
+            'issued_at' => now(),
+        ]);
+        $award->setRelation('event', $event);
+
+        // Render the PDF
+        $filename = $generator->renderPdf($event, $award);
+        $fullPath = Storage::disk('uploads')->path($filename);
+
+        return response()->streamDownload(
+            fn () => print(file_get_contents($fullPath)),
+            'simulation_' . $event->slug . '.pdf',
+            ['Content-Type' => 'application/pdf']
+        );
+    }
+
     /** Fallback: pdftk getDataFields — returns names only, positions all zero. */
     private function readFieldsFallback(string $filePath): array
     {

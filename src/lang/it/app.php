@@ -440,6 +440,8 @@ return [
         'noTemplate'           => 'Nessun modello caricato.',
         'templateHint'         => 'Il PDF deve contenere campi AcroForm (caselle di testo compilabili). Qualsiasi versione PDF è supportata.',
         'upload'               => 'Carica',
+        'simulateDiploma'      => 'Anteprima',
+        'simulating'           => 'Generazione...',
         'removeTemplate'       => 'Rimuovi modello',
         'customFonts'          => 'Font personalizzati',
         'customFontsDesc'      => 'Carica file font TTF/OTF per il rendering dei diplomi. I font caricati appaiono nel selettore sottostante.',

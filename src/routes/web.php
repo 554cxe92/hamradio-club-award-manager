@@ -121,9 +121,10 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get('/', [AdminController::class, 'index'])->name('index');
 
         // Events CRUD
-        Route::post  ('/events',         [EventAdminController::class, 'store'])->name('events.store');
-        Route::patch ('/events/{event}', [EventAdminController::class, 'update'])->name('events.update');
-        Route::delete('/events/{event}', [EventAdminController::class, 'destroy'])->name('events.destroy');
+        Route::get   ('/events/{event}',         [EventAdminController::class, 'show'])->name('events.show');
+        Route::post  ('/events',                 [EventAdminController::class, 'store'])->name('events.store');
+        Route::patch ('/events/{event}',         [EventAdminController::class, 'update'])->name('events.update');
+        Route::delete('/events/{event}',         [EventAdminController::class, 'destroy'])->name('events.destroy');
         Route::post  ('/events/{event}/test-run', EventTestController::class)->name('events.test-run');
 
         // Authorized uploaders per event
@@ -140,6 +141,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post  ('/events/{event}/diploma-template', [DiplomaAdminController::class, 'uploadTemplate'])->name('events.diploma-template.upload');
         Route::delete('/events/{event}/diploma-template', [DiplomaAdminController::class, 'deleteTemplate'])->name('events.diploma-template.delete');
         Route::get   ('/events/{event}/diploma-fields',   [DiplomaAdminController::class, 'getFields'])->name('events.diploma-fields');
+        Route::post  ('/events/{event}/diploma-simulate', [DiplomaAdminController::class, 'simulate'])->name('events.diploma-simulate');
         Route::get   ('/awards/{award}/diploma-pdf',      [DiplomaAdminController::class, 'downloadAwardPdf'])->name('awards.diploma-pdf');
         Route::get   ('/events/{event}/adif',             [DiplomaAdminController::class, 'exportAdif'])->name('events.adif');
 

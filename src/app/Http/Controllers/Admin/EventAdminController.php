@@ -89,6 +89,11 @@ class EventAdminController extends Controller
         return response()->json($event->fresh());
     }
 
+    public function show(Event $event): JsonResponse
+    {
+        return response()->json($event);
+    }
+
     public function destroy(Event $event): JsonResponse
     {
         $event->delete();

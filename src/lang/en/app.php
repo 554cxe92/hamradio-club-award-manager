@@ -454,6 +454,8 @@ return [
         'noTemplate'           => 'No template uploaded yet.',
         'templateHint'         => 'The PDF must contain AcroForm fields (fillable text boxes). Any PDF version is supported.',
         'upload'               => 'Upload',
+        'simulateDiploma'      => 'Preview',
+        'simulating'           => 'Generating...',
         'removeTemplate'       => 'Remove template',
         'customFonts'          => 'Custom Fonts',
         'customFontsDesc'      => 'Upload TTF/OTF font files for use in diploma rendering. Uploaded fonts appear in the font selector below.',

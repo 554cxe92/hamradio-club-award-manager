@@ -223,7 +223,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
 // Set up at cron-job.org: GET https://<domain>/run-schedule?token=<DEPLOY_TOKEN>
 // Protected by the same DEPLOY_TOKEN used for /run-migrate.
 Route::get('/run-schedule', function () {
-    $token = env('DEPLOY_TOKEN');
+    $token = config('app.deploy_token');
     if (! $token || request('token') !== $token) {
         abort(403);
     }
@@ -239,7 +239,7 @@ Route::get('/run-schedule', function () {
 // ── Deploy hook — called by CI after each production FTP upload ───────────
 // Protected by DEPLOY_TOKEN in .env. Never remove this route.
 Route::get('/run-migrate', function () {
-    $token = env('DEPLOY_TOKEN');
+    $token = config('app.deploy_token');
     if (! $token || request('token') !== $token) {
         abort(403);
     }

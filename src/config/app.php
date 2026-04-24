@@ -131,6 +131,8 @@ return [
 
     'mode' => env('APP_MODE', 'TEST'),
 
+    'deploy_token' => env('DEPLOY_TOKEN'),
+
     'maintenance' => [
         'driver' => env('APP_MAINTENANCE_DRIVER', 'file'),
         'store' => env('APP_MAINTENANCE_STORE', 'database'),

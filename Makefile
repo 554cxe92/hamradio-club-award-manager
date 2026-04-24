@@ -311,12 +311,13 @@ font: ## Convert a TTF/OTF to FPDF format. Usage: make font NAME=myfont.ttf
 	" && \
 	docker compose cp app:/tmp/fontconv/$$SLUG.php "$$FONTS_DIR/$$SLUG.php" && \
 	docker compose cp app:/tmp/fontconv/$$SLUG.z "$$FONTS_DIR/$$SLUG.z" && \
+	$(COMPOSE) exec app bash -c "mkdir -p /var/www/html/storage/app/uploads/fonts && cp /tmp/fontconv/$$SLUG.php /var/www/html/storage/app/uploads/fonts/ && cp /tmp/fontconv/$$SLUG.z /var/www/html/storage/app/uploads/fonts/" && \
 	echo "" && \
 	echo "--- Committing font files ---" && \
 	git add "$$FONTS_DIR/$$SLUG.php" "$$FONTS_DIR/$$SLUG.z" && \
 	git commit -m "font: add $$SLUG FPDF font files" && \
 	echo "" && \
-	echo "Done. Font committed to $$(git branch --show-current). It will ship with the next make tag."
+	echo "Done. Font committed to $$(git branch --show-current) and copied into the dev uploads volume."
 
 # ── Release & Deploy ─────────────────────────────────────────────────────────
 BUMP ?= patch

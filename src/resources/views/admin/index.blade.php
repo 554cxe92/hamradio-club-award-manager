@@ -1320,7 +1320,7 @@
             <div class="mt-5 flex justify-end border-t border-gray-100 pt-4">
                 <button @click="simulateDiploma()" :disabled="diplomaModal.simulating"
                         class="px-4 py-2 rounded text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 mr-2">
-                    <span x-text="diplomaModal.simulating ? t.generating : t.simulate"></span>
+                    <span x-text="diplomaModal.simulating ? t.simulating : t.simulateDiploma"></span>
                 </button>
                 <button @click="diplomaModal.open = false"
                         class="px-4 py-2 rounded text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50">

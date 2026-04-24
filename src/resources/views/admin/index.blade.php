@@ -2975,6 +2975,11 @@ function adminPanel() {
             applyHash();
             window.addEventListener('hashchange', applyHash);
 
+            // $watch only fires on changes, not the initial value set by applyHash()
+            if (this.activeTab === 'schedule') this.loadSchedule();
+            if (this.activeTab === 'config')   this.loadMailConfig();
+            if (this.activeTab === 'stats')    this.loadStats();
+
             this.loadLogs();
             this.$watch('newEvent.callsign', value => {
                 if (this.newEventSlugTouched) return;

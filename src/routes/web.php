@@ -244,21 +244,16 @@ Route::get('/run-schedule', function () {
                     'custom'      => $item->cron($task->cron_expression),
                     default       => $item->dailyAt($task->time_of_day ?? '00:00'),
                 };
-                if ($task->without_overlapping) $item->withoutOverlapping();
-                if ($task->run_in_background)   $item->runInBackground();
+                // withoutOverlapping is omitted here: in the web context PHP's
+                // max_execution_time kills long runs before the finally block can
+                // release the mutex, leaving it permanently locked. Serialisation
+                // is provided naturally by cron-job.org's synchronous HTTP calls.
+                if ($task->run_in_background) $item->runInBackground();
             }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('schedule:run failed to load tasks', ['error' => $e->getMessage()]);
             return response('Error: ' . $e->getMessage(), 500)->header('Content-Type', 'text/plain');
         }
-    }
-
-    $lines = ['time=' . now()->toDateTimeString(), 'events=' . count($schedule->events())];
-    foreach ($schedule->events() as $event) {
-        $due     = $event->isDue(app()) ? 'due' : 'not-due';
-        $filters = $event->filtersPass(app()) ? 'pass' : 'fail';
-        $mutex   = ($event->withoutOverlapping && $event->mutex->exists($event)) ? 'LOCKED' : 'clear';
-        $lines[] = "{$event->expression} | {$due} | filters={$filters} | mutex={$mutex} | {$event->command}";
     }
 
     $ran = [];
@@ -268,9 +263,11 @@ Route::get('/run-schedule', function () {
             $ran[] = $event->getSummaryForDisplay();
         }
     }
-    $lines[] = $ran ? 'Ran: ' . implode(', ', $ran) : 'No commands were due.';
 
-    return response(implode("\n", $lines), 200)->header('Content-Type', 'text/plain');
+    return response(
+        $ran ? 'Ran: ' . implode(', ', $ran) : 'No commands were due.',
+        200
+    )->header('Content-Type', 'text/plain');
 })->withoutMiddleware([
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,

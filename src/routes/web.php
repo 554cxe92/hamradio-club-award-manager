@@ -227,9 +227,44 @@ Route::get('/run-schedule', function () {
     if (! $token || request('token') !== $token) {
         abort(403);
     }
-    Artisan::call('schedule:run');
-    return response(Artisan::output() ?: 'ok', 200)
-        ->header('Content-Type', 'text/plain');
+
+    // Artisan::call('schedule:run') from a web request does not bootstrap the
+    // console kernel, so Schedule::events() is always empty. We register tasks
+    // directly from the DB and run due events ourselves.
+    $schedule = app(\Illuminate\Console\Scheduling\Schedule::class);
+
+    if (empty($schedule->events())) {
+        try {
+            foreach (\App\Models\ScheduledTask::where('enabled', true)->get() as $task) {
+                $item = $schedule->command($task->command);
+                match ($task->frequency) {
+                    'everyMinute' => $item->everyMinute(),
+                    'hourly'      => $item->hourly(),
+                    'weekly'      => $item->weeklyOn($task->weekly_day ?? 1, $task->time_of_day ?? '00:00'),
+                    'custom'      => $item->cron($task->cron_expression),
+                    default       => $item->dailyAt($task->time_of_day ?? '00:00'),
+                };
+                if ($task->without_overlapping) $item->withoutOverlapping();
+                if ($task->run_in_background)   $item->runInBackground();
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('schedule:run failed to load tasks', ['error' => $e->getMessage()]);
+            return response('Error: ' . $e->getMessage(), 500)->header('Content-Type', 'text/plain');
+        }
+    }
+
+    $ran = [];
+    foreach ($schedule->dueEvents(app()) as $event) {
+        if ($event->filtersPass(app())) {
+            $event->run(app());
+            $ran[] = $event->getSummaryForDisplay();
+        }
+    }
+
+    return response(
+        $ran ? 'Ran: ' . implode(', ', $ran) : 'No commands were due.',
+        200
+    )->header('Content-Type', 'text/plain');
 })->withoutMiddleware([
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,

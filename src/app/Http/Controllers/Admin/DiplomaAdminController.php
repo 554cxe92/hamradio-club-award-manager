@@ -348,33 +348,35 @@ class DiplomaAdminController extends Controller
     {
         $makefontDir = base_path('vendor/setasign/fpdf/makefont');
 
-        // Add the makefont directory to include_path before requiring either script.
-        // makefont.php has a bare require('ttfparser.php') at the top; without this,
-        // that require resolves relative to CWD (which we change to $fontsDir later)
-        // and causes a fatal error that bypasses output buffering.
+        // Add makefont dir to include_path so makefont.php's internal bare
+        // require('ttfparser.php') resolves to the correct absolute path.
+        // Must happen before chdir() so the relative path doesn't point at $fontsDir.
         $origIncludePath = get_include_path();
         set_include_path($makefontDir . PATH_SEPARATOR . $origIncludePath);
 
-        try {
-            require_once $makefontDir . '/ttfparser.php';
+        // Load only makefont.php — do NOT require ttfparser.php separately first.
+        // makefont.php uses a plain require() (not require_once) for ttfparser.php.
+        // If ttfparser.php is already loaded, that bare require() triggers an
+        // E_COMPILE_ERROR ("Cannot declare class TTFParser") which is uncatchable and
+        // terminates the request with garbage output instead of JSON.
+        // By letting makefont.php load ttfparser.php itself on its first call,
+        // require_once prevents the double-load on subsequent requests in the same worker.
+        require_once $makefontDir . '/makefont.php';
 
-            // Pre-check embeddability so we can return a proper error instead of
-            // letting makefont's Error()/exit() terminate the request.
+        set_include_path($origIncludePath);
+
+        // Pre-check embeddability using the TTFParser loaded by makefont.php.
+        // This avoids makefont's Error()/exit() path for non-embeddable fonts,
+        // which would terminate the request before our JSON response is sent.
+        try {
             $ttf = new \TTFParser($ttfPath);
             $ttf->Parse();
             if (! $ttf->embeddable) {
                 return 'Font license does not allow embedding.';
             }
-
-            // Require makefont.php while include_path is set correctly so its
-            // internal require('ttfparser.php') resolves to the right file.
-            require_once $makefontDir . '/makefont.php';
         } catch (\Throwable $e) {
-            set_include_path($origIncludePath);
             return 'Font file could not be parsed: ' . $e->getMessage();
         }
-
-        set_include_path($origIncludePath);
 
         // MakeFont writes output files relative to CWD — chdir to fonts directory.
         $cwd = getcwd();

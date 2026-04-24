@@ -3243,8 +3243,22 @@ function adminPanel() {
             this.diplomaModal.fieldsError   = '';
             try {
                 const data = await this.apiFetch(`/admin/events/${this.diplomaModal.eventId}/diploma-fields`);
-                this.diplomaModal.fields  = data.fields  ?? [];
-                this.diplomaModal.mapping = data.mapping ?? [];
+                this.diplomaModal.fields = (data.fields ?? []).map(
+                    f => typeof f === 'string' ? {name: f, x: 0, y: 0, w: 0, h: 0} : f
+                );
+                const existing = Array.isArray(data.mapping) && data.mapping.length && data.mapping[0]?.pdf_field
+                    ? data.mapping : [];
+                if (this.diplomaModal.fields.length > 0) {
+                    this.diplomaModal.mapping = this.diplomaModal.fields.map(fieldInfo => {
+                        const found = existing.find(m => m.pdf_field === fieldInfo.name);
+                        const base  = { pdf_field: fieldInfo.name, system_value: '', format: 'd.m.Y', content: '',
+                                        align: 'L', size: '', x: fieldInfo.x, y: fieldInfo.y, w: fieldInfo.w, h: fieldInfo.h };
+                        if (found) return { ...base, ...found, x: fieldInfo.x, y: fieldInfo.y, w: fieldInfo.w, h: fieldInfo.h };
+                        return base;
+                    });
+                } else {
+                    this.diplomaModal.mapping = existing;
+                }
             } catch (e) {
                 this.diplomaModal.fieldsError = e.message;
             } finally {
@@ -4358,8 +4372,22 @@ function adminPanel() {
             this.diplomaModal.fieldsError   = '';
             try {
                 const data = await this.apiFetch(`/admin/events/${this.diplomaModal.eventId}/diploma-fields`);
-                this.diplomaModal.fields  = data.fields  ?? [];
-                this.diplomaModal.mapping = data.mapping ?? [];
+                this.diplomaModal.fields = (data.fields ?? []).map(
+                    f => typeof f === 'string' ? {name: f, x: 0, y: 0, w: 0, h: 0} : f
+                );
+                const existing = Array.isArray(data.mapping) && data.mapping.length && data.mapping[0]?.pdf_field
+                    ? data.mapping : [];
+                if (this.diplomaModal.fields.length > 0) {
+                    this.diplomaModal.mapping = this.diplomaModal.fields.map(fieldInfo => {
+                        const found = existing.find(m => m.pdf_field === fieldInfo.name);
+                        const base  = { pdf_field: fieldInfo.name, system_value: '', format: 'd.m.Y', content: '',
+                                        align: 'L', size: '', x: fieldInfo.x, y: fieldInfo.y, w: fieldInfo.w, h: fieldInfo.h };
+                        if (found) return { ...base, ...found, x: fieldInfo.x, y: fieldInfo.y, w: fieldInfo.w, h: fieldInfo.h };
+                        return base;
+                    });
+                } else {
+                    this.diplomaModal.mapping = existing;
+                }
             } catch (e) {
                 this.diplomaModal.fieldsError = e.message;
             } finally {

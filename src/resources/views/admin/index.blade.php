@@ -2696,6 +2696,24 @@
                             </label>
                             <span class="text-sm text-gray-700" x-text="scheduleEditForm.enabled ? '{{ __('app.admin.scheduleEnabled') }}' : '{{ __('app.admin.scheduleDisabled') }}'"></span>
                         </div>
+
+                        {{-- Without overlapping toggle --}}
+                        <div class="flex items-center gap-3">
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" x-model="scheduleEditForm.without_overlapping" class="sr-only peer">
+                                <div class="w-9 h-5 bg-gray-200 peer-focus:ring-2 peer-focus:ring-indigo-400 rounded-full peer peer-checked:bg-indigo-600 transition after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+                            </label>
+                            <span class="text-sm text-gray-700">{{ __('app.admin.scheduleWithoutOverlapping') }}</span>
+                        </div>
+
+                        {{-- Run in background toggle --}}
+                        <div class="flex items-center gap-3">
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" x-model="scheduleEditForm.run_in_background" class="sr-only peer">
+                                <div class="w-9 h-5 bg-gray-200 peer-focus:ring-2 peer-focus:ring-indigo-400 rounded-full peer peer-checked:bg-indigo-600 transition after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+                            </label>
+                            <span class="text-sm text-gray-700">{{ __('app.admin.scheduleRunInBackground') }}</span>
+                        </div>
                     </div>
 
                     <div class="flex items-center gap-3 mt-4">
@@ -2862,7 +2880,7 @@ function adminPanel() {
         scheduleLoaded: false,
         scheduleError: '',
         scheduleEditing: null,
-        scheduleEditForm: { frequency: 'daily', time_of_day: '00:00', weekly_day: 1, cron_expression: '', enabled: true },
+        scheduleEditForm: { frequency: 'daily', time_of_day: '00:00', weekly_day: 1, cron_expression: '', enabled: true, without_overlapping: true, run_in_background: false },
         scheduleSaving: false,
         scheduleEditError: '',
         scheduleRunningId: null,
@@ -4063,11 +4081,13 @@ function adminPanel() {
             this.scheduleEditing   = task.id;
             this.scheduleEditError = '';
             this.scheduleEditForm  = {
-                frequency:       task.frequency,
-                time_of_day:     task.time_of_day ?? '00:00',
-                weekly_day:      task.weekly_day  ?? 1,
-                cron_expression: task.cron_expression ?? '',
-                enabled:         task.enabled,
+                frequency:           task.frequency,
+                time_of_day:         task.time_of_day ?? '00:00',
+                weekly_day:          task.weekly_day  ?? 1,
+                cron_expression:     task.cron_expression ?? '',
+                enabled:             task.enabled,
+                without_overlapping: task.without_overlapping,
+                run_in_background:   task.run_in_background,
             };
         },
         scheduleCancelEdit() {

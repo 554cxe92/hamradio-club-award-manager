@@ -29,7 +29,9 @@ class ScheduleController extends Controller
                 'time_of_day'     => $task->time_of_day,
                 'weekly_day'      => $task->weekly_day,
                 'cron_expression' => $task->cron_expression,
-                'enabled'         => $task->enabled,
+                'enabled'              => $task->enabled,
+                'without_overlapping'  => $task->without_overlapping,
+                'run_in_background'    => $task->run_in_background,
                 'human_frequency' => $task->humanFrequency(),
                 'next_run'        => $task->nextRun(),
                 'last_status'     => $last?->status,
@@ -57,7 +59,9 @@ class ScheduleController extends Controller
             'time_of_day'     => 'nullable|regex:/^\d{2}:\d{2}$/',
             'weekly_day'      => 'nullable|integer|min:0|max:6',
             'cron_expression' => 'nullable|string|max:100',
-            'enabled'         => 'boolean',
+            'enabled'             => 'boolean',
+            'without_overlapping' => 'boolean',
+            'run_in_background'   => 'boolean',
         ]);
 
         $task->update($data);

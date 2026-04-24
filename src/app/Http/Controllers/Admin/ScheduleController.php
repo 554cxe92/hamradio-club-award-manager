@@ -52,6 +52,43 @@ class ScheduleController extends Controller
         return response()->json($tasks);
     }
 
+    public function store(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'command'         => 'required|string|max:255|unique:scheduled_tasks,command',
+            'description'     => 'required|string|max:255',
+            'frequency'       => 'required|in:everyMinute,hourly,daily,weekly,custom',
+            'time_of_day'     => 'nullable|regex:/^\d{2}:\d{2}$/',
+            'weekly_day'      => 'nullable|integer|min:0|max:6',
+            'cron_expression' => 'nullable|string|max:100',
+            'enabled'             => 'boolean',
+            'without_overlapping' => 'boolean',
+            'run_in_background'   => 'boolean',
+        ]);
+
+        $task = ScheduledTask::create($data);
+
+        return response()->json([
+            'id'              => $task->id,
+            'command'         => $task->command,
+            'description'     => $task->description,
+            'frequency'       => $task->frequency,
+            'time_of_day'     => $task->time_of_day,
+            'weekly_day'      => $task->weekly_day,
+            'cron_expression' => $task->cron_expression,
+            'enabled'              => $task->enabled,
+            'without_overlapping'  => $task->without_overlapping,
+            'run_in_background'    => $task->run_in_background,
+            'human_frequency' => $task->humanFrequency(),
+            'next_run'        => $task->nextRun(),
+            'last_status'     => null,
+            'last_run'        => null,
+            'last_output'     => null,
+            'last_duration'   => null,
+            'recent_logs'     => [],
+        ], 201);
+    }
+
     public function update(Request $request, ScheduledTask $task): JsonResponse
     {
         $data = $request->validate([
@@ -97,5 +134,12 @@ class ScheduleController extends Controller
         $taskLog->finish($exitCode, $output);
 
         return response()->json(['ok' => $exitCode === 0, 'output' => $output ?: null]);
+    }
+
+    public function destroy(ScheduledTask $task): JsonResponse
+    {
+        $task->delete();
+
+        return response()->json(['ok' => true]);
     }
 }

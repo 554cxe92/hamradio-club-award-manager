@@ -71,16 +71,16 @@ class ScheduleController extends Controller
                 }
                 return true;
             })
-            ->mapWithKeys(fn ($cmd, string $name) => [$name => $cmd->getDescription()])
-            ->sortKeys()
-            ->groupBy(fn ($desc, string $name) => str_contains($name, ':') ? explode(':', $name)[0] : '_general');
+            ->map(fn ($cmd, string $name) => [
+                'name'        => $name,
+                'description' => $cmd->getDescription(),
+            ])
+            ->sortBy('name')
+            ->groupBy(fn (array $item) => str_contains($item['name'], ':') ? explode(':', $item['name'])[0] : '_general');
 
         $result = $grouped->map(fn ($cmds, string $group) => [
             'group'    => $group === '_general' ? 'General' : ucfirst($group),
-            'commands' => $cmds->map(fn ($desc, string $name) => [
-                'name'        => $name,
-                'description' => $desc,
-            ])->values(),
+            'commands' => $cmds->values(),
         ])->values();
 
         return response()->json($result);

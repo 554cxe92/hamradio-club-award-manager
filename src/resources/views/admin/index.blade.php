@@ -2577,19 +2577,15 @@
                 {{-- Command dropdown --}}
                 <div class="sm:col-span-2">
                     <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleCommand') }}</label>
-                    <select x-model="scheduleCreateForm.commandName"
+                    <select x-ref="commandSelect"
+                            x-model="scheduleCreateForm.commandName"
                             class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
                         <option value="">{{ __('app.admin.scheduleSelectCommand') }}</option>
-                        <template x-for="cmd in scheduleCommandGroups.flatMap(g => g.commands)" :key="cmd.name">
-                            <option :value="cmd.name" x-text="cmd.name + (cmd.description ? ' — ' + cmd.description : '')"></option>
-                        </template>
                     </select>
                     {{-- description hint for selected command --}}
-                    <template x-if="scheduleCreateForm.commandName">
-                        <p class="mt-1 text-xs text-gray-400 font-mono" x-text="
-                            scheduleCommandGroups.flatMap(g => g.commands).find(c => c.name === scheduleCreateForm.commandName)?.description ?? ''
-                        "></p>
-                    </template>
+                    <p x-show="scheduleCreateForm.commandName"
+                       class="mt-1 text-xs text-gray-400 font-mono"
+                       x-text="scheduleCommandGroups.flatMap(g => g.commands).find(c => c.name === scheduleCreateForm.commandName)?.description ?? ''"></p>
                 </div>
 
                 {{-- Arguments --}}
@@ -4277,7 +4273,25 @@ function adminPanel() {
                     this.scheduleCommandsLoaded = true;
                 } catch (e) {
                     this.scheduleCreateError = e.message;
+                    return;
                 }
+            }
+            await this.$nextTick();
+            this._buildCommandSelect();
+        },
+        _buildCommandSelect() {
+            const select = this.$refs.commandSelect;
+            if (!select) return;
+            // Remove everything after the placeholder option
+            while (select.options.length > 1) select.remove(1);
+            for (const group of this.scheduleCommandGroups) {
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = group.group;
+                for (const cmd of group.commands) {
+                    const opt = new Option(cmd.name + ' — ' + cmd.description, cmd.name);
+                    optgroup.appendChild(opt);
+                }
+                select.appendChild(optgroup);
             }
         },
         scheduleCancelCreate() {

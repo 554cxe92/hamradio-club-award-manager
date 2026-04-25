@@ -1980,6 +1980,7 @@
                             <th class="px-3 py-2">Event</th>
                             <th class="px-3 py-2">Operator</th>
                             <th class="px-3 py-2">Reason</th>
+                            <th class="px-3 py-2">Reassigned to</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
@@ -1999,6 +2000,10 @@
                                 <td class="px-3 py-2">
                                     <span class="px-2 py-0.5 bg-yellow-100 text-yellow-700 text-[10px] font-bold uppercase rounded-full"
                                           x-text="rq.reason.replace('_', ' ')"></span>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded-full"
+                                          x-text="rq.reassignment_timestamp ? 'Yes' : 'No'"></span>
                                 </td>
                             </tr>
                         </template>

@@ -8,6 +8,7 @@ use App\Models\Qso;
 use App\Models\QsoLog;
 use App\Models\RejectedQso;
 use App\Services\DxccLookupService;
+use App\Services\ReassignmentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -200,5 +201,104 @@ class RejectedQsoController extends Controller
         RejectedQso::whereIn('id', $validated['ids'])->delete();
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * Process rejected QSOs automatically based on rules.
+     */
+    public function processRejectedLogs(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'event_id' => 'required|integer|exists:events,id',
+        ]);
+
+        $event = \App\Models\Event::findOrFail($validated['event_id']);
+        $rejectedQsos = RejectedQso::where('event_id', $event->id)->get();
+
+        $reassignmentService = new ReassignmentService();
+        $results = $reassignmentService->processRejectedQsos($event, $rejectedQsos);
+
+        return response()->json(['results' => $results]);
+    }
+
+    /**
+     * Apply automatic reassignments to rejected QSOs.
+     */
+    public function applyReassignments(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'event_id' => 'required|integer|exists:events,id',
+            'ids'      => 'required|array|min:1',
+            'ids.*'    => 'integer|exists:rejected_qsos,id',
+        ]);
+
+        $event = \App\Models\Event::findOrFail($validated['event_id']);
+        $rejectedQsos = RejectedQso::whereIn('id', $validated['ids'])->get();
+
+        $reassignmentService = new ReassignmentService();
+        $results = $reassignmentService->processRejectedQsos($event, $rejectedQsos);
+
+        // Apply the reassignments
+        $imported = 0;
+        foreach ($rejectedQsos as $rq) {
+            // Find the operator who should get this QSO
+            $reassignedTo = null;
+            foreach ($results as $result) {
+                if ($result['id'] == $rq->id) {
+                    $reassignedTo = $result['reassigned_to'];
+                    break;
+                }
+            }
+
+            if ($reassignedTo) {
+                // Find the user by callsign
+                $user = \App\Models\User::whereHas('profile', function ($q) use ($reassignedTo) {
+                    $q->where('callsign', $reassignedTo);
+                })->first();
+
+                if ($user) {
+                    $log = QsoLog::firstOrCreate(
+                        [
+                            'event_id'   => $rq->event_id,
+                            'profile_id' => $user->profile->id,
+                            'filename'   => 'Automatically Reassigned QSO',
+                        ],
+                        [
+                            'storage_path' => 'reassigned',
+                            'uploaded_at'  => now(),
+                        ]
+                    );
+
+                    $dxccLookup = app(DxccLookupService::class);
+                    $dxcc = $dxccLookup->lookup($rq->call);
+
+                    Qso::create([
+                        'log_id'   => $log->id,
+                        'call'     => $rq->call,
+                        'band'     => $rq->band,
+                        'mode'     => $rq->mode,
+                        'submode'  => $rq->submode,
+                        'freq'     => $rq->freq,
+                        'qso_date' => $rq->qso_date,
+                        'rst_sent' => $rq->rst_sent,
+                        'rst_rcvd' => $rq->rst_rcvd,
+                        'dxcc'     => $dxcc['dxcc'] ?? null,
+                        'country'  => $dxcc['country'] ?? null,
+                        'cont'     => $dxcc['cont'] ?? null,
+                        'cqz'      => $dxcc['cqz'] ?? null,
+                        'ituz'     => $dxcc['ituz'] ?? null,
+                    ]);
+
+                    // Update the rejected QSO with reassignment timestamp
+                    $rq->reassignment_timestamp = now();
+                    $rq->save();
+
+                    $rq->delete();
+                    $imported++;
+                }
+            }
+        }
+
+        return response()->json(['ok' => true, 'imported' => $imported]);
     }
 }

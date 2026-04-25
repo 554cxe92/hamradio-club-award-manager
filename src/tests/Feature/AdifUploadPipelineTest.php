@@ -8,6 +8,7 @@ use App\Models\OperatorSession;
 use App\Models\Profile;
 use App\Models\Qso;
 use App\Models\QsoLog;
+use App\Models\RejectedQso;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -252,6 +253,135 @@ class AdifUploadPipelineTest extends TestCase
         $response->assertJsonPath('imported', 1);
         $response->assertJsonPath('filtered_out_slot', 0);
         $this->assertDatabaseHas('qsos', ['call' => 'G4XYZ']);
+    }
+
+    public function test_qso_outside_session_time_is_stored_with_outside_session_reason(): void
+    {
+        Storage::fake('uploads');
+        $user  = $this->makeOperator('HB9ABC');
+        $event = $this->makeEvent();
+        $this->authorizeForEvent($user, $event);
+
+        OperatorSession::create([
+            'event_id'           => $event->id,
+            'user_id'            => $user->id,
+            'operator_callsign'  => 'HB9ABC',
+            'band'               => '20m',
+            'mode'               => 'SSB',
+            'started_at'         => '2025-01-01 10:00:00',
+            'ended_at'           => '2025-01-01 12:00:00',
+        ]);
+
+        // QSO before the session window
+        $adif = $this->makeAdif([['call' => 'G4XYZ', 'date' => '20250101', 'time' => '0900', 'band' => '20M', 'mode' => 'SSB']]);
+        $file = UploadedFile::fake()->createWithContent('test.adi', $adif);
+
+        $this->withoutMiddleware()->actingAs($user)
+            ->post(route('dashboard.upload.store'), ['file' => $file, 'event_id' => $event->id]);
+
+        $this->assertDatabaseMissing('qsos', ['call' => 'G4XYZ']);
+        $this->assertDatabaseHas('rejected_qsos', [
+            'call'   => 'G4XYZ',
+            'reason' => 'outside_session',
+        ]);
+    }
+
+    public function test_qso_within_session_time_but_wrong_band_mode_is_rejected_as_band_mode_conflict(): void
+    {
+        Storage::fake('uploads');
+        $user  = $this->makeOperator('HB9ABC');
+        $event = $this->makeEvent();
+        $this->authorizeForEvent($user, $event);
+
+        // Session is on 20m SSB
+        OperatorSession::create([
+            'event_id'           => $event->id,
+            'user_id'            => $user->id,
+            'operator_callsign'  => 'HB9ABC',
+            'band'               => '20m',
+            'mode'               => 'SSB',
+            'started_at'         => '2025-01-01 10:00:00',
+            'ended_at'           => '2025-01-01 12:00:00',
+        ]);
+
+        // QSO inside the time window but on a different band/mode (40m CW)
+        $adif = $this->makeAdif([['call' => 'G4XYZ', 'date' => '20250101', 'time' => '1100', 'band' => '40M', 'mode' => 'CW']]);
+        $file = UploadedFile::fake()->createWithContent('test.adi', $adif);
+
+        $this->withoutMiddleware()->actingAs($user)
+            ->post(route('dashboard.upload.store'), ['file' => $file, 'event_id' => $event->id]);
+
+        $this->assertDatabaseMissing('qsos', ['call' => 'G4XYZ']);
+        $this->assertDatabaseHas('rejected_qsos', [
+            'call'   => 'G4XYZ',
+            'band'   => '40m',
+            'mode'   => 'CW',
+            'reason' => 'band_mode_conflict',
+        ]);
+    }
+
+    public function test_qso_within_session_time_and_matching_band_mode_is_accepted(): void
+    {
+        Storage::fake('uploads');
+        $user  = $this->makeOperator('HB9ABC');
+        $event = $this->makeEvent();
+        $this->authorizeForEvent($user, $event);
+
+        OperatorSession::create([
+            'event_id'           => $event->id,
+            'user_id'            => $user->id,
+            'operator_callsign'  => 'HB9ABC',
+            'band'               => '40m',
+            'mode'               => 'CW',
+            'started_at'         => '2025-01-01 10:00:00',
+            'ended_at'           => '2025-01-01 12:00:00',
+        ]);
+
+        $adif = $this->makeAdif([['call' => 'G4XYZ', 'date' => '20250101', 'time' => '1100', 'band' => '40M', 'mode' => 'CW']]);
+        $file = UploadedFile::fake()->createWithContent('test.adi', $adif);
+
+        $response = $this->withoutMiddleware()->actingAs($user)
+            ->post(route('dashboard.upload.store'), ['file' => $file, 'event_id' => $event->id]);
+
+        $response->assertJsonPath('imported', 1);
+        $this->assertDatabaseHas('qsos', ['call' => 'G4XYZ', 'band' => '40m', 'mode' => 'CW']);
+        $this->assertDatabaseMissing('rejected_qsos', ['call' => 'G4XYZ']);
+    }
+
+    public function test_operator_with_two_sessions_accepts_qso_matching_either(): void
+    {
+        Storage::fake('uploads');
+        $user  = $this->makeOperator('HB9ABC');
+        $event = $this->makeEvent();
+        $this->authorizeForEvent($user, $event);
+
+        OperatorSession::create([
+            'event_id' => $event->id, 'user_id' => $user->id,
+            'operator_callsign' => 'HB9ABC',
+            'band' => '20m', 'mode' => 'SSB',
+            'started_at' => '2025-01-01 10:00:00', 'ended_at' => '2025-01-01 12:00:00',
+        ]);
+        OperatorSession::create([
+            'event_id' => $event->id, 'user_id' => $user->id,
+            'operator_callsign' => 'HB9ABC',
+            'band' => '40m', 'mode' => 'CW',
+            'started_at' => '2025-01-01 14:00:00', 'ended_at' => '2025-01-01 16:00:00',
+        ]);
+
+        $adif = $this->makeAdif([
+            ['call' => 'G4XYZ', 'date' => '20250101', 'time' => '1100', 'band' => '20M', 'mode' => 'SSB'], // matches session 1
+            ['call' => 'DK1A',  'date' => '20250101', 'time' => '1500', 'band' => '40M', 'mode' => 'CW'],  // matches session 2
+            ['call' => 'F5ABC', 'date' => '20250101', 'time' => '1100', 'band' => '40M', 'mode' => 'CW'],  // time ok, wrong band/mode → conflict
+        ]);
+        $file = UploadedFile::fake()->createWithContent('test.adi', $adif);
+
+        $this->withoutMiddleware()->actingAs($user)
+            ->post(route('dashboard.upload.store'), ['file' => $file, 'event_id' => $event->id]);
+
+        $this->assertDatabaseHas('qsos', ['call' => 'G4XYZ']);
+        $this->assertDatabaseHas('qsos', ['call' => 'DK1A']);
+        $this->assertDatabaseMissing('qsos', ['call' => 'F5ABC']);
+        $this->assertDatabaseHas('rejected_qsos', ['call' => 'F5ABC', 'reason' => 'band_mode_conflict']);
     }
 
     // ── Deduplication ─────────────────────────────────────────────────────────

@@ -181,6 +181,8 @@ return [
         'removed'        => 'Réservation supprimée.',
         'errorOutOfRange'=> 'Le créneau doit être dans la période de l\'événement.',
         'errorOverlap'   => 'Ce créneau chevauche une réservation existante.',
+        'band'           => 'Bande',
+        'mode'           => 'Mode',
     ],
 
     'session' => [
@@ -217,6 +219,14 @@ return [
         'offAir'              => 'OFF AIR',
         'gridsquare'          => 'Locator',
         'invalidGridsquare'   => 'Locator invalide (ex. JN47 ou JN47KM).',
+        'columnEvent'         => 'Événement',
+        'all'                 => 'Tous',
+        'none'                => 'Aucun',
+        'statusRunning'       => 'En cours',
+        'statusEnded'         => 'Terminé',
+        'filterFrom'          => 'Du',
+        'filterTo'            => 'Au',
+        'clearFilter'         => 'Effacer',
     ],
 
     'logbook' => [

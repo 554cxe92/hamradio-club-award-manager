@@ -217,6 +217,14 @@ return [
         'offAir'              => 'OFF AIR',
         'gridsquare'          => 'Gridsquare',
         'invalidGridsquare'   => 'Invalid gridsquare (e.g. JN47 or JN47KM).',
+        'columnEvent'         => 'Event',
+        'all'                 => 'All',
+        'none'                => 'None',
+        'statusRunning'       => 'Running',
+        'statusEnded'         => 'Ended',
+        'filterFrom'          => 'From',
+        'filterTo'            => 'To',
+        'clearFilter'         => 'Clear',
     ],
 
     'cockpit' => [

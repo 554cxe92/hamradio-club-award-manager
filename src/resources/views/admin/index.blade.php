@@ -844,7 +844,23 @@
                         {{ __('app.admin.refresh') }}
                     </button>
                 </div>
-                <div class="flex items-center gap-3 flex-wrap">
+                <div class="flex flex-wrap items-center gap-3">
+                    {{-- Date-range filter --}}
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-sm text-gray-500">{{ __('app.session.filterFrom') }}</span>
+                        <input type="date" x-model="sessionsFilterFrom"
+                               class="border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <span class="text-sm text-gray-500">{{ __('app.session.filterTo') }}</span>
+                        <input type="date" x-model="sessionsFilterTo"
+                               class="border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <button x-show="sessionsFilterFrom || sessionsFilterTo"
+                                @click="sessionsFilterFrom = ''; sessionsFilterTo = ''"
+                                class="text-xs text-gray-400 hover:text-gray-600 underline">
+                            {{ __('app.session.clearFilter') }}
+                        </button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 flex-wrap mt-3">
                     <div class="relative min-w-[320px]" x-data="{ sessDropOpen: false }">
                         <button @click="sessDropOpen = !sessDropOpen" @click.outside="sessDropOpen = false"
                                 class="w-full flex items-center justify-between border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white hover:border-indigo-400 transition">
@@ -859,8 +875,8 @@
                         <div x-show="sessDropOpen" x-cloak x-transition
                              class="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
                             <div class="sticky top-0 bg-gray-50 border-b border-gray-200 px-3 py-2 flex gap-3">
-                                <button @click="sessionsSelectAll()" class="text-xs text-indigo-600 hover:underline font-medium">All</button>
-                                <button @click="sessionsSelectNone()" class="text-xs text-gray-400 hover:underline font-medium">None</button>
+                                <button @click="sessionsSelectAll()" class="text-xs text-indigo-600 hover:underline font-medium">{{ __('app.session.all') }}</button>
+                                <button @click="sessionsSelectNone()" class="text-xs text-gray-400 hover:underline font-medium">{{ __('app.session.none') }}</button>
                             </div>
                             <template x-for="ev in _sessionsEventOptions" :key="ev.id">
                                 <label class="flex items-center gap-2.5 px-3 py-2 hover:bg-gray-50 cursor-pointer text-sm">
@@ -875,7 +891,7 @@
                                           :class="ev.status === 'running'
                                               ? 'bg-green-100 text-green-700'
                                               : 'bg-gray-100 text-gray-500'"
-                                          x-text="ev.status === 'running' ? 'Running' : 'Ended'"></span>
+                                          x-text="ev.status === 'running' ? '{{ __('app.session.statusRunning') }}' : '{{ __('app.session.statusEnded') }}'"></span>
                                 </label>
                             </template>
                         </div>
@@ -921,9 +937,9 @@
                             <thead class="bg-gray-50 border-b border-gray-200">
                                 <tr>
                                     <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnCallsign') }}</th>
-                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.admin.callsign') }} (Event)</th>
-                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.planner.band') }}</th>
-                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.planner.mode') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnEvent') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.band') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.mode') }}</th>
                                     <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnStarted') }}</th>
                                     <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnDuration') }}</th>
                                     <th class="w-20"></th>
@@ -1030,20 +1046,20 @@
             <div class="bg-white border border-gray-200 rounded-lg p-5">
                 <h3 class="text-base font-semibold text-gray-800 mb-3">
                     {{ __('app.session.auditTitle') }}
-                    <span class="font-normal text-gray-400 ml-1" x-text="`(${sessionsData.length})`"></span>
+                    <span class="font-normal text-gray-400 ml-1" x-text="`(${sessionsFiltered.length})`"></span>
                 </h3>
-                <template x-if="sessionsData.length === 0">
+                <template x-if="sessionsFiltered.length === 0">
                     <p class="text-sm text-gray-400">{{ __('app.session.auditNone') }}</p>
                 </template>
-                <template x-if="sessionsData.length > 0">
+                <template x-if="sessionsFiltered.length > 0">
                     <div class="overflow-x-auto rounded border border-gray-200">
                         <table class="w-full text-sm">
                             <thead class="bg-gray-50 border-b border-gray-200">
                                 <tr>
                                     <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnCallsign') }}</th>
-                                    <th class="text-left px-4 py-2 font-medium text-gray-600">Event</th>
-                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.planner.band') }}</th>
-                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.planner.mode') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnEvent') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.band') }}</th>
+                                    <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.mode') }}</th>
                                     <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnStarted') }}</th>
                                     <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnEnded') }}</th>
                                     <th class="text-left px-4 py-2 font-medium text-gray-600">{{ __('app.session.columnDuration') }}</th>
@@ -1051,7 +1067,7 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-100">
-                                <template x-for="s in sessionsData" :key="s.id">
+                                <template x-for="s in sessionsFiltered" :key="s.id">
                                     <tr :class="s.active ? 'bg-green-50' : 'hover:bg-gray-50'">
                                         <td class="px-4 py-2 font-mono font-semibold text-gray-800" x-text="s.callsign"></td>
                                         <td class="px-4 py-2 font-mono text-indigo-700 text-xs" x-text="s.event_callsign || '—'"></td>
@@ -2972,6 +2988,8 @@ function adminPanel() {
         _sessionsEventOptions: @js($sessionsEventOptions),
         sessionsEventIds: @js($sessionsDefaultIds),
         sessionsData: [],
+        sessionsFilterFrom: '',
+        sessionsFilterTo: '',
         sessionsGanttDays: [],
         sessionsGanttDayIdx: 0,
         sessionsGanttBands: [],
@@ -3833,6 +3851,14 @@ function adminPanel() {
             this._sessionsGanttBarsCache = {};
         },
 
+        get sessionsFiltered() {
+            return this.sessionsData.filter(s => {
+                const d = s.started_at.slice(0, 10);
+                if (this.sessionsFilterFrom && d < this.sessionsFilterFrom) return false;
+                if (this.sessionsFilterTo   && d > this.sessionsFilterTo)   return false;
+                return true;
+            });
+        },
         get sessionsGanttSelectedDay() { return this.sessionsGanttDays[this.sessionsGanttDayIdx] || ''; },
         get sessionsGanttIsToday() { return this.sessionsGanttSelectedDay === new Date().toISOString().slice(0,10); },
         get sessionsGanttDateLabel() {

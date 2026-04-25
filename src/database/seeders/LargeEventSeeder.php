@@ -541,8 +541,9 @@ class LargeEventSeeder extends Seeder
     {
         $accepted = \App\Models\Qso::whereHas('log', fn ($q) => $q->where('event_id', $event->id))->count();
         $rejected = \App\Models\RejectedQso::where('event_id', $event->id)->count();
-        $outside  = \App\Models\RejectedQso::where('event_id', $event->id)->where('reason', 'outside_session')->count();
-        $conflict = \App\Models\RejectedQso::where('event_id', $event->id)->where('reason', 'band_mode_conflict')->count();
+        $outside  = \App\Models\RejectedQso::where('event_id', $event->id)->where('reason', \App\Models\RejectedQso::REASON_NO_TIMESLOT)->count();
+        $conflict = \App\Models\RejectedQso::where('event_id', $event->id)->where('reason', \App\Models\RejectedQso::REASON_WRONG_BAND_MODE)->count();
+        $slotConflict = \App\Models\RejectedQso::where('event_id', $event->id)->where('reason', \App\Models\RejectedQso::REASON_SLOT_CONFLICT)->count();
         $sessions = OperatorSession::where('event_id', $event->id)->count();
         $reservs  = ActivityReservation::where('event_id', $event->id)->count();
 
@@ -552,7 +553,7 @@ class LargeEventSeeder extends Seeder
         $this->command?->info('═══════════════════════════════════════════════════════');
         $this->command?->info("  Event      : {$event->callsign}  ({$event->slug})");
         $this->command?->info("  QSOs       : {$accepted} accepted  |  {$rejected} rejected");
-        $this->command?->info("               {$outside} outside_session  |  {$conflict} band_mode_conflict");
+        $this->command?->info("               {$outside} no_timeslot  |  {$conflict} wrong_band_mode  |  {$slotConflict} slot_conflict");
         $this->command?->info("  Sessions   : {$sessions}   Reservations: {$reservs}");
         $this->command?->info('───────────────────────────────────────────────────────');
         $this->command?->info('  Admin login');

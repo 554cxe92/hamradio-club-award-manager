@@ -35,10 +35,8 @@ class ReassignmentService
         ];
 
         try {
-            if ($rejectedQso->reason === 'outside_session') {
+            if ($rejectedQso->reason === \App\Models\RejectedQso::REASON_NO_TIMESLOT) {
                 $result['reassigned_to'] = $this->handleOutsideSession($event, $rejectedQso);
-            } elseif ($rejectedQso->reason === 'band_mode_conflict') {
-                $result['reassigned_to'] = $this->handleBandModeConflict($event, $rejectedQso);
             }
         } catch (\Exception $e) {
             $result['error'] = $e->getMessage();

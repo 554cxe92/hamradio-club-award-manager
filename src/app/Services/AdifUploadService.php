@@ -119,23 +119,30 @@ class AdifUploadService
         $filteredOutDate = $before - count($records);
 
         // ── Filter: live session intervals (On Air → QRT) ─────────────────────
-        // Fetch band and mode so we can distinguish two rejection reasons:
-        //   outside_session   – QSO timestamp not covered by any of the operator's sessions
-        //   band_mode_conflict – timestamp IS covered but QSO band/mode ≠ session band/mode
+        // Reasons:
+        //   VALID_qso_no_timeslot_no_conflict              – outside uploader's sessions, no other operator on that band/mode
+        //   VALID_qso_session_wrong_band_mode              – inside uploader's session window but wrong band/mode
+        //   INVALID_qso_conflict_timeslot_another_operator – outside uploader's sessions, another operator is registered on that band/mode
         $sessions = OperatorSession::where('event_id', $event->id)
             ->where('user_id', $targetUserId)
             ->whereNotNull('ended_at')
             ->get(['started_at', 'ended_at', 'band', 'mode']);
 
+        // Pre-fetch all other operators' sessions once to detect slot conflicts without N+1 queries.
+        $otherSessions = OperatorSession::where('event_id', $event->id)
+            ->where('user_id', '!=', $targetUserId)
+            ->whereNotNull('ended_at')
+            ->with('user.profile:id,user_id,callsign')
+            ->get(['id', 'user_id', 'started_at', 'ended_at', 'band', 'mode']);
+
         $filteredOutSlot = 0;
-        $rejectedRecords = [];   // [['record' => $r, 'reason' => '...']]
+        $rejectedRecords = [];   // [['record' => $r, 'reason' => '...', 'status' => '...', 'comment' => '...']]
         $toReject        = [];   // same structure
 
         // If *any* operator in this event has a completed session, the event uses
         // session tracking and every uploader must have a matching session.
         // An uploader with no registered sessions gets all their QSOs rejected.
-        $eventHasSessions = $sessions->isNotEmpty()
-            || OperatorSession::where('event_id', $event->id)->whereNotNull('ended_at')->exists();
+        $eventHasSessions = $sessions->isNotEmpty() || $otherSessions->isNotEmpty();
 
         if ($eventHasSessions) {
             $before   = count($records);
@@ -164,9 +171,37 @@ class AdifUploadService
                 if ($inMatchingSession) {
                     $accepted[] = $r;
                 } elseif ($inTimeWindow) {
-                    $toReject[] = ['record' => $r, 'reason' => 'band_mode_conflict'];
+                    $toReject[] = [
+                        'record'  => $r,
+                        'reason'  => \App\Models\RejectedQso::REASON_WRONG_BAND_MODE,
+                        'status'  => \App\Models\RejectedQso::STATUS_VALID,
+                        'comment' => 'QSO seems valid',
+                    ];
                 } else {
-                    $toReject[] = ['record' => $r, 'reason' => 'outside_session'];
+                    // Check whether another registered operator owns this band/mode/time slot.
+                    $conflict = $otherSessions->first(fn($s) =>
+                        $s->band === $qsoBand
+                        && $s->mode === $qsoMode
+                        && $dt >= $s->started_at
+                        && $dt <= $s->ended_at
+                    );
+
+                    if ($conflict) {
+                        $conflictCallsign = $conflict->user?->profile?->callsign ?? '?';
+                        $toReject[] = [
+                            'record'  => $r,
+                            'reason'  => \App\Models\RejectedQso::REASON_SLOT_CONFLICT,
+                            'status'  => \App\Models\RejectedQso::STATUS_NOT_VALID,
+                            'comment' => "Conflict with {$conflictCallsign}",
+                        ];
+                    } else {
+                        $toReject[] = [
+                            'record'  => $r,
+                            'reason'  => \App\Models\RejectedQso::REASON_NO_TIMESLOT,
+                            'status'  => \App\Models\RejectedQso::STATUS_VALID,
+                            'comment' => 'QSO seems valid',
+                        ];
+                    }
                 }
             }
             $records = $accepted;
@@ -174,7 +209,8 @@ class AdifUploadService
         }
 
         // Deduplicate against existing qsos / rejected_qsos before persisting
-        foreach ($toReject as ['record' => $r, 'reason' => $reason]) {
+        foreach ($toReject as $item) {
+            ['record' => $r, 'reason' => $reason, 'status' => $status, 'comment' => $comment] = $item;
             if (empty($r['QSO_DATE'])) continue;
             $dt = $this->parser->adifDateToDateTime($r['QSO_DATE'], $r['TIME_ON'] ?? '');
             if (!$dt) continue;
@@ -198,14 +234,15 @@ class AdifUploadService
                 ->exists();
 
             if (!$existsInQsos && !$existsInRejected) {
-                $rejectedRecords[] = ['record' => $r, 'reason' => $reason];
+                $rejectedRecords[] = $item;
             }
         }
 
         // Persist rejected QSOs for admin review
         if (!empty($rejectedRecords)) {
             $rejectedRows = [];
-            foreach ($rejectedRecords as ['record' => $r, 'reason' => $reason]) {
+            foreach ($rejectedRecords as $item) {
+                ['record' => $r, 'reason' => $reason, 'status' => $status, 'comment' => $comment] = $item;
                 ['mode' => $rMode, 'submode' => $rSubmode] =
                     $this->parser->normalizeMode($r['MODE'] ?? null, $r['SUBMODE'] ?? null);
                 $rDt = $this->parser->adifDateToDateTime($r['QSO_DATE'], $r['TIME_ON'] ?? '');
@@ -222,6 +259,8 @@ class AdifUploadService
                     'rst_sent'   => $r['RST_SENT'] ?? null,
                     'rst_rcvd'   => $r['RST_RCVD'] ?? null,
                     'reason'     => $reason,
+                    'status'     => $status,
+                    'comment'    => $comment,
                     'raw_fields' => json_encode($r),
                     'created_at' => now(),
                     'updated_at' => now(),

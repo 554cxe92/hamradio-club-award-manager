@@ -282,7 +282,7 @@ class AdifUploadPipelineTest extends TestCase
         $this->assertDatabaseMissing('qsos', ['call' => 'G4XYZ']);
         $this->assertDatabaseHas('rejected_qsos', [
             'call'   => 'G4XYZ',
-            'reason' => 'outside_session',
+            'reason' => \App\Models\RejectedQso::REASON_NO_TIMESLOT,
         ]);
     }
 
@@ -316,7 +316,7 @@ class AdifUploadPipelineTest extends TestCase
             'call'   => 'G4XYZ',
             'band'   => '40m',
             'mode'   => 'CW',
-            'reason' => 'band_mode_conflict',
+            'reason' => \App\Models\RejectedQso::REASON_WRONG_BAND_MODE,
         ]);
     }
 
@@ -381,7 +381,7 @@ class AdifUploadPipelineTest extends TestCase
         $this->assertDatabaseHas('qsos', ['call' => 'G4XYZ']);
         $this->assertDatabaseHas('qsos', ['call' => 'DK1A']);
         $this->assertDatabaseMissing('qsos', ['call' => 'F5ABC']);
-        $this->assertDatabaseHas('rejected_qsos', ['call' => 'F5ABC', 'reason' => 'band_mode_conflict']);
+        $this->assertDatabaseHas('rejected_qsos', ['call' => 'F5ABC', 'reason' => \App\Models\RejectedQso::REASON_WRONG_BAND_MODE]);
     }
 
     public function test_qso_matches_correct_session_when_two_sessions_overlap_in_time(): void
@@ -457,7 +457,7 @@ class AdifUploadPipelineTest extends TestCase
         $response->assertStatus(200);
         $response->assertJsonPath('imported', 0);
         $this->assertDatabaseMissing('qsos', ['call' => 'G4XYZ']);
-        $this->assertDatabaseHas('rejected_qsos', ['call' => 'G4XYZ', 'reason' => 'outside_session']);
+        $this->assertDatabaseHas('rejected_qsos', ['call' => 'G4XYZ', 'reason' => \App\Models\RejectedQso::REASON_SLOT_CONFLICT]);
     }
 
     // ── Deduplication ─────────────────────────────────────────────────────────

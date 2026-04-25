@@ -1941,11 +1941,12 @@
                            class="border border-gray-300 rounded px-2 py-1.5 text-sm">
                 </div>
                 <div>
-                    <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Reassigned</label>
-                    <select x-model="rejectedFilter.reassigned_only" @change="rejectedPage = 1; loadRejected()"
+                    <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Status</label>
+                    <select x-model="rejectedFilter.status" @change="rejectedPage = 1; loadRejected()"
                             class="border border-gray-300 rounded px-2 py-1.5 text-sm">
                         <option value="">All</option>
-                        <option value="1">Suggested only</option>
+                        <option value="VALID">VALID only</option>
+                        <option value="NOT_VALID">NOT_VALID only</option>
                     </select>
                 </div>
             </div>
@@ -1997,8 +1998,9 @@
                             <th class="px-3 py-2">Date / Time</th>
                             <th class="px-3 py-2">Event</th>
                             <th class="px-3 py-2">Operator</th>
+                            <th class="px-3 py-2">Status</th>
                             <th class="px-3 py-2">Reason</th>
-                            <th class="px-3 py-2">Reassigned to</th>
+                            <th class="px-3 py-2">Comment</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
@@ -2016,15 +2018,19 @@
                                 <td class="px-3 py-2 font-mono text-xs" x-text="rq.event?.callsign || '-'"></td>
                                 <td class="px-3 py-2 font-mono text-xs" x-text="rq.user?.profile?.callsign || '-'"></td>
                                 <td class="px-3 py-2">
+                                    <span :class="rq.status === 'VALID'
+                                            ? 'bg-green-100 text-green-700'
+                                            : rq.status === 'NOT_VALID'
+                                                ? 'bg-red-100 text-red-700'
+                                                : 'bg-gray-100 text-gray-500'"
+                                          class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full"
+                                          x-text="rq.status || '—'"></span>
+                                </td>
+                                <td class="px-3 py-2">
                                     <span class="px-2 py-0.5 bg-yellow-100 text-yellow-700 text-[10px] font-bold uppercase rounded-full"
-                                          x-text="rq.reason.replace('_', ' ')"></span>
+                                          x-text="reasonLabel(rq.reason)"></span>
                                 </td>
-                                <td class="px-3 py-2 font-mono text-xs">
-                                    <span x-show="rq.suggested_callsign"
-                                          class="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded-full"
-                                          x-text="rq.suggested_callsign"></span>
-                                    <span x-show="!rq.suggested_callsign" class="text-gray-300">—</span>
-                                </td>
+                                <td class="px-3 py-2 text-xs text-gray-600" x-text="rq.comment || '—'"></td>
                             </tr>
                         </template>
                     </tbody>
@@ -3053,7 +3059,7 @@ function adminPanel() {
         _sessionsGanttBarsCache: {},
 
         // ── Rejected QSOs
-        rejectedFilter: { event_id: '', user_id: '', date_from: '', date_to: '', reassigned_only: '' },
+        rejectedFilter: { event_id: '', user_id: '', date_from: '', date_to: '', status: '' },
         rejectedData: { data: [], total: 0, current_page: 1, last_page: 1 },
         rejectedPage: 1,
         rejectedSelected: [],
@@ -4095,7 +4101,7 @@ function adminPanel() {
                 if (this.rejectedFilter.user_id)       params.set('user_id',       this.rejectedFilter.user_id);
                 if (this.rejectedFilter.date_from)     params.set('date_from',     this.rejectedFilter.date_from);
                 if (this.rejectedFilter.date_to)       params.set('date_to',       this.rejectedFilter.date_to);
-                if (this.rejectedFilter.reassigned_only) params.set('reassigned_only', '1');
+                if (this.rejectedFilter.status) params.set('status', this.rejectedFilter.status);
                 const res = await fetch(`{{ route('admin.rejected-qsos.index') }}?${params}`, {
                     headers: { 'Accept': 'application/json' },
                 });
@@ -4183,6 +4189,15 @@ function adminPanel() {
             } catch (e) { console.error(e); } finally {
                 this.rejectedReassignModal.saving = false;
             }
+        },
+
+        reasonLabel(reason) {
+            const map = {
+                'VALID_qso_no_timeslot_no_conflict':              'No timeslot',
+                'VALID_qso_session_wrong_band_mode':              'Wrong band/mode',
+                'INVALID_qso_conflict_timeslot_another_operator': 'Slot conflict',
+            };
+            return map[reason] ?? (reason ?? '—').replace(/_/g, ' ');
         },
 
         async processRejectedLogs() {

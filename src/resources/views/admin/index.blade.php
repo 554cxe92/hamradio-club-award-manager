@@ -4150,7 +4150,7 @@ function adminPanel() {
         },
 
         async processRejectedLogs() {
-            if (!this.rejectedSelected.length) return;
+            if (!this.rejectedFilter.event_id) return;
             this.rejectedProcessing = true;
             try {
                 const res = await fetch('{{ route('admin.rejected-qsos.process-rejected-logs') }}', {
@@ -4160,7 +4160,7 @@ function adminPanel() {
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                     },
                     body: JSON.stringify({
-                        event_id: this.rejectedFilter.event_id || 0,
+                        event_id: this.rejectedFilter.event_id,
                     }),
                 });
                 const data = await res.json();
@@ -4172,7 +4172,7 @@ function adminPanel() {
         },
 
         async applyReassignments() {
-            if (!this.rejectedSelected.length) return;
+            if (!this.rejectedSelected.length || !this.rejectedFilter.event_id) return;
             this.rejectedApplying = true;
             try {
                 const res = await fetch('{{ route('admin.rejected-qsos.apply-reassignments') }}', {
@@ -4182,7 +4182,7 @@ function adminPanel() {
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                     },
                     body: JSON.stringify({
-                        event_id: this.rejectedFilter.event_id || 0,
+                        event_id: this.rejectedFilter.event_id,
                         ids: this.rejectedSelected,
                     }),
                 });

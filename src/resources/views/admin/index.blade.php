@@ -2583,7 +2583,7 @@
                         <template x-for="group in scheduleCommandGroups" :key="group.group">
                             <optgroup :label="group.group">
                                 <template x-for="cmd in group.commands" :key="cmd.name">
-                                    <option :value="cmd.name" x-text="cmd.name + (cmd.description ? '  —  ' + cmd.description.substring(0, 55) : '')"></option>
+                                    <option :value="cmd.name" x-text="cmd.name + (cmd.description ? ' — ' + cmd.description : '')"></option>
                                 </template>
                             </optgroup>
                         </template>

@@ -10,7 +10,7 @@ class RejectedQso extends Model
     protected $fillable = [
         'event_id', 'user_id', 'call', 'band', 'mode', 'submode',
         'freq', 'qso_date', 'rst_sent', 'rst_rcvd', 'reason', 'raw_fields',
-        'reassignment_timestamp',
+        'reassignment_timestamp', 'suggested_callsign',
     ];
 
     protected $casts = [

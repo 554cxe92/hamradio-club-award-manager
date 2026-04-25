@@ -237,8 +237,10 @@ class RejectedQsoController extends Controller
             $total  += count($results);
             foreach ($results as $result) {
                 if ($result['reassigned_to']) {
-                    RejectedQso::where('id', $result['id'])
-                        ->update(['reassignment_timestamp' => now()]);
+                    RejectedQso::where('id', $result['id'])->update([
+                        'reassignment_timestamp' => now(),
+                        'suggested_callsign'     => $result['reassigned_to'],
+                    ]);
                     $marked++;
                 }
             }

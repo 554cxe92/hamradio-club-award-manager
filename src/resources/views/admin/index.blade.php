@@ -2011,9 +2011,11 @@
                                     <span class="px-2 py-0.5 bg-yellow-100 text-yellow-700 text-[10px] font-bold uppercase rounded-full"
                                           x-text="rq.reason.replace('_', ' ')"></span>
                                 </td>
-                                <td class="px-3 py-2">
-                                    <span class="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded-full"
-                                          x-text="rq.reassignment_timestamp ? 'Yes' : 'No'"></span>
+                                <td class="px-3 py-2 font-mono text-xs">
+                                    <span x-show="rq.suggested_callsign"
+                                          class="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded-full"
+                                          x-text="rq.suggested_callsign"></span>
+                                    <span x-show="!rq.suggested_callsign" class="text-gray-300">—</span>
                                 </td>
                             </tr>
                         </template>

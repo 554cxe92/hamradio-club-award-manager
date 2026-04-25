@@ -2580,12 +2580,8 @@
                     <select x-model="scheduleCreateForm.commandName"
                             class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
                         <option value="">{{ __('app.admin.scheduleSelectCommand') }}</option>
-                        <template x-for="group in scheduleCommandGroups" :key="group.group">
-                            <optgroup :label="group.group">
-                                <template x-for="cmd in group.commands" :key="cmd.name">
-                                    <option :value="cmd.name" x-text="cmd.name + (cmd.description ? ' — ' + cmd.description : '')"></option>
-                                </template>
-                            </optgroup>
+                        <template x-for="cmd in scheduleCommandGroups.flatMap(g => g.commands)" :key="cmd.name">
+                            <option :value="cmd.name" x-text="cmd.name + (cmd.description ? ' — ' + cmd.description : '')"></option>
                         </template>
                     </select>
                     {{-- description hint for selected command --}}

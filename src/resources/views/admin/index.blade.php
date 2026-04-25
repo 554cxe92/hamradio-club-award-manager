@@ -1959,10 +1959,6 @@
                         class="px-3 py-1 bg-green-600 text-white text-xs font-bold rounded hover:bg-green-700">
                     Validate
                 </button>
-                <button @click="openReassignModal()"
-                        class="px-3 py-1 bg-blue-600 text-white text-xs font-bold rounded hover:bg-blue-700">
-                    Reassign
-                </button>
                 <button @click="rejectedDelete()"
                         class="px-3 py-1 bg-red-600 text-white text-xs font-bold rounded hover:bg-red-700">
                     Delete
@@ -1971,16 +1967,6 @@
 
             {{-- Table --}}
             <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-                <div class="p-4 border-b border-gray-200 flex flex-wrap gap-2">
-                    <button @click="processRejectedLogs()" :disabled="rejectedProcessing"
-                            class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50">
-                        <span x-text="rejectedProcessing ? 'Processing...' : 'Process Rejected Logs'"></span>
-                    </button>
-                    <button @click="applyReassignments()" :disabled="rejectedSelected.length === 0 || rejectedApplying"
-                            class="bg-green-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-green-700 disabled:opacity-50">
-                        <span x-text="rejectedApplying ? 'Applying...' : 'Apply Reassignments'"></span>
-                    </button>
-                </div>
                 <div x-show="rejectedLoading" class="p-8 text-center text-gray-400">Loading...</div>
                 <div x-show="!rejectedLoading && rejectedData.data.length === 0" class="p-8 text-center text-gray-400">
                     No rejected QSOs found.
@@ -2045,51 +2031,6 @@
                                 class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-40">Next</button>
                     </div>
                 </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- ── Reassign modal ────────────────────────────────────────────────────── --}}
-    <div x-show="rejectedReassignModal.open" x-cloak
-         class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
-         @click.self="rejectedReassignModal.open = false">
-        <div class="bg-white rounded-lg shadow-xl w-full max-w-sm p-6 space-y-4">
-            <div class="flex items-center justify-between">
-                <h3 class="text-base font-semibold text-gray-900">Reassign QSOs</h3>
-                <button @click="rejectedReassignModal.open = false" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
-            </div>
-
-            <p class="text-sm text-gray-500">
-                Select an operator who was on air at that time with matching band/mode:
-            </p>
-
-            <div x-show="rejectedReassignModal.operators.length === 0" class="text-sm text-gray-400 italic">
-                No eligible operators found for this time/band/mode.
-            </div>
-
-            <div class="space-y-1">
-                <template x-for="op in rejectedReassignModal.operators" :key="op.user_id">
-                    <label class="flex items-center gap-2 px-3 py-2 border rounded-lg cursor-pointer hover:bg-gray-50"
-                           :class="rejectedReassignModal.targetUserId == op.user_id ? 'border-blue-500 bg-blue-50' : 'border-gray-200'">
-                        <input type="radio" name="reassign_target" :value="op.user_id"
-                               x-model="rejectedReassignModal.targetUserId"
-                               class="text-blue-600">
-                        <span class="font-mono font-bold text-sm" x-text="op.callsign"></span>
-                        <span class="text-[10px] text-gray-400" x-text="op.band.toUpperCase() + ' / ' + op.mode"></span>
-                    </label>
-                </template>
-            </div>
-
-            <div class="flex justify-end gap-3 pt-2">
-                <button @click="rejectedReassignModal.open = false"
-                        class="px-4 py-2 rounded text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50">
-                    Cancel
-                </button>
-                <button @click="submitReassign()"
-                        :disabled="!rejectedReassignModal.targetUserId || rejectedReassignModal.saving"
-                        class="bg-blue-600 text-white px-5 py-2 rounded text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">
-                    <span x-text="rejectedReassignModal.saving ? 'Saving...' : 'Reassign'"></span>
-                </button>
             </div>
         </div>
     </div>
@@ -3064,9 +3005,6 @@ function adminPanel() {
         rejectedPage: 1,
         rejectedSelected: [],
         rejectedLoading: false,
-        rejectedProcessing: false,
-        rejectedApplying: false,
-        rejectedReassignModal: { open: false, operators: [], targetUserId: '', saving: false },
 
         // ── Statistics
         statsEventId: '',
@@ -4158,39 +4096,6 @@ function adminPanel() {
             } catch (e) { console.error(e); }
         },
 
-        async openReassignModal() {
-            if (!this.rejectedSelected.length) return;
-            this.rejectedReassignModal = { open: true, operators: [], targetUserId: '', saving: false };
-            try {
-                const res = await fetch(`{{ route('admin.rejected-qsos.eligible-operators') }}?id=${this.rejectedSelected[0]}`, {
-                    headers: { 'Accept': 'application/json' },
-                });
-                this.rejectedReassignModal.operators = await res.json();
-            } catch (e) { console.error(e); }
-        },
-
-        async submitReassign() {
-            if (!this.rejectedReassignModal.targetUserId) return;
-            this.rejectedReassignModal.saving = true;
-            try {
-                await fetch('{{ route('admin.rejected-qsos.reassign') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    },
-                    body: JSON.stringify({
-                        ids: this.rejectedSelected,
-                        user_id: parseInt(this.rejectedReassignModal.targetUserId),
-                    }),
-                });
-                this.rejectedReassignModal.open = false;
-                this.loadRejected();
-            } catch (e) { console.error(e); } finally {
-                this.rejectedReassignModal.saving = false;
-            }
-        },
-
         reasonLabel(reason) {
             const map = {
                 'VALID_qso_no_timeslot_no_conflict':              'No timeslot',
@@ -4198,50 +4103,6 @@ function adminPanel() {
                 'INVALID_qso_conflict_timeslot_another_operator': 'Slot conflict',
             };
             return map[reason] ?? (reason ?? '—').replace(/_/g, ' ');
-        },
-
-        async processRejectedLogs() {
-            this.rejectedProcessing = true;
-            try {
-                const params = new URLSearchParams();
-                if (this.rejectedFilter.event_id) params.set('event_id', this.rejectedFilter.event_id);
-                if (this.rejectedFilter.user_id)  params.set('user_id',  this.rejectedFilter.user_id);
-                if (this.rejectedFilter.date_from) params.set('date_from', this.rejectedFilter.date_from);
-                if (this.rejectedFilter.date_to)   params.set('date_to',   this.rejectedFilter.date_to);
-                const res = await fetch('{{ route('admin.rejected-qsos.process-rejected-logs') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    },
-                    body: params.toString(),
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.message || 'Failed to process rejected logs');
-                this.loadRejected();
-            } catch (e) { console.error(e); } finally {
-                this.rejectedProcessing = false;
-            }
-        },
-
-        async applyReassignments() {
-            if (!this.rejectedSelected.length) return;
-            this.rejectedApplying = true;
-            try {
-                const res = await fetch('{{ route('admin.rejected-qsos.apply-reassignments') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    },
-                    body: JSON.stringify({ ids: this.rejectedSelected }),
-                });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.message || 'Failed to apply reassignments');
-                this.loadRejected();
-            } catch (e) { console.error(e); } finally {
-                this.rejectedApplying = false;
-            }
         },
 
         // ─── Statistics ────────────────────────────────────────────────────────────

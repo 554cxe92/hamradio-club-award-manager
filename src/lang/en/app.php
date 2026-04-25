@@ -551,6 +551,14 @@ return [
 
         // Statistics tab
         'tabStats'             => 'Statistics',
+        'bandModeStats'        => 'Band & Mode Statistics',
+        'bandDistribution'     => 'Band Distribution',
+        'modeDistribution'     => 'Mode Distribution',
+        'operatorStats'        => 'Operator Performance',
+        'activityStats'        => 'Activity Over Time',
+        'hourlyDistribution'   => 'Hourly Distribution (UTC)',
+        'qsoPerHour'           => 'QSO/h',
+        'onAirHours'           => 'On Air',
         'tabLogbook'           => 'Logbook',
         'tabBackup'            => 'Backup/Restore',
         'tabConfig'            => 'Email Settings',

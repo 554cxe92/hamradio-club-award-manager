@@ -290,7 +290,7 @@ class LargeEventSeeder extends Seeder
                 for ($j = 0; $j < $sessionQsos; $j++) {
                     $qsoSpecs[] = [
                         'call' => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
-                        'ts'   => rand($sessionStart, $sessionEnd),
+                        'ts'   => rand($sessionStart + 60, $sessionEnd - 60),
                         'band' => $band,
                         'mode' => $mode,
                     ];
@@ -351,7 +351,7 @@ class LargeEventSeeder extends Seeder
                 for ($j = 0; $j < $sessionQsos; $j++) {
                     $qsoSpecs[] = [
                         'call' => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
-                        'ts'   => rand($sessionStart, $qsoWindowEnd),
+                        'ts'   => rand($sessionStart + 60, $qsoWindowEnd - 60),
                         'band' => $band,
                         'mode' => $mode,
                     ];
@@ -413,7 +413,7 @@ class LargeEventSeeder extends Seeder
                 for ($j = 0; $j < $sessionQsos; $j++) {
                     $qsoSpecs[] = [
                         'call' => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
-                        'ts'   => rand($sessionStart, $sessionEnd),
+                        'ts'   => rand($sessionStart + 60, $sessionEnd - 60),
                         'band' => $band,
                         'mode' => $mode,
                     ];
@@ -459,7 +459,7 @@ class LargeEventSeeder extends Seeder
 
                     $qsoSpecs[] = [
                         'call' => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
-                        'ts'   => rand($s['start'], $s['end']),
+                        'ts'   => rand($s['start'] + 60, $s['end'] - 60),
                         'band' => $conflictBand,
                         'mode' => $conflictMode,
                     ];

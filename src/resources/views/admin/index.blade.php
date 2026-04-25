@@ -844,23 +844,7 @@
                         {{ __('app.admin.refresh') }}
                     </button>
                 </div>
-                <div class="flex flex-wrap items-center gap-3">
-                    {{-- Date-range filter --}}
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <span class="text-sm text-gray-500">{{ __('app.session.filterFrom') }}</span>
-                        <input type="date" x-model="sessionsFilterFrom"
-                               class="border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
-                        <span class="text-sm text-gray-500">{{ __('app.session.filterTo') }}</span>
-                        <input type="date" x-model="sessionsFilterTo"
-                               class="border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
-                        <button x-show="sessionsFilterFrom || sessionsFilterTo"
-                                @click="sessionsFilterFrom = ''; sessionsFilterTo = ''"
-                                class="text-xs text-gray-400 hover:text-gray-600 underline">
-                            {{ __('app.session.clearFilter') }}
-                        </button>
-                    </div>
-                </div>
-                <div class="flex items-center gap-3 flex-wrap mt-3">
+                <div class="flex items-center gap-3 flex-wrap">
                     <div class="relative min-w-[320px]" x-data="{ sessDropOpen: false }">
                         <button @click="sessDropOpen = !sessDropOpen" @click.outside="sessDropOpen = false"
                                 class="w-full flex items-center justify-between border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white hover:border-indigo-400 transition">
@@ -1044,10 +1028,40 @@
 
             {{-- Section 3: Audit Table --}}
             <div class="bg-white border border-gray-200 rounded-lg p-5">
-                <h3 class="text-base font-semibold text-gray-800 mb-3">
-                    {{ __('app.session.auditTitle') }}
-                    <span class="font-normal text-gray-400 ml-1" x-text="`(${sessionsFiltered.length})`"></span>
-                </h3>
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <h3 class="text-base font-semibold text-gray-800">
+                        {{ __('app.session.auditTitle') }}
+                        <span class="font-normal text-gray-400 ml-1" x-text="`(${sessionsFiltered.length})`"></span>
+                    </h3>
+                    {{-- Inline filters --}}
+                    <div class="flex flex-wrap items-center gap-2 text-sm">
+                        <span class="text-gray-400 text-xs font-medium uppercase tracking-wide">{{ __('app.session.filterFrom') }}</span>
+                        <input type="date" x-model="sessionsFilterFrom"
+                               class="border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <span class="text-gray-400 text-xs font-medium uppercase tracking-wide">{{ __('app.session.filterTo') }}</span>
+                        <input type="date" x-model="sessionsFilterTo"
+                               class="border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <select x-model="sessionsFilterBand"
+                                class="border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                            <option value="">{{ __('app.session.filterAllBands') }}</option>
+                            <template x-for="b in sessionsFilterBands" :key="b">
+                                <option :value="b" x-text="b"></option>
+                            </template>
+                        </select>
+                        <select x-model="sessionsFilterMode"
+                                class="border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                            <option value="">{{ __('app.session.filterAllModes') }}</option>
+                            <template x-for="m in sessionsFilterModes" :key="m">
+                                <option :value="m" x-text="m"></option>
+                            </template>
+                        </select>
+                        <button x-show="sessionsFilterFrom || sessionsFilterTo || sessionsFilterBand || sessionsFilterMode"
+                                @click="sessionsFilterFrom=''; sessionsFilterTo=''; sessionsFilterBand=''; sessionsFilterMode=''"
+                                class="text-xs text-gray-400 hover:text-red-500 transition">
+                            &times; {{ __('app.session.clearFilter') }}
+                        </button>
+                    </div>
+                </div>
                 <template x-if="sessionsFiltered.length === 0">
                     <p class="text-sm text-gray-400">{{ __('app.session.auditNone') }}</p>
                 </template>
@@ -2990,6 +3004,8 @@ function adminPanel() {
         sessionsData: [],
         sessionsFilterFrom: '',
         sessionsFilterTo: '',
+        sessionsFilterBand: '',
+        sessionsFilterMode: '',
         sessionsGanttDays: [],
         sessionsGanttDayIdx: 0,
         sessionsGanttBands: [],
@@ -3856,8 +3872,16 @@ function adminPanel() {
                 const d = s.started_at.slice(0, 10);
                 if (this.sessionsFilterFrom && d < this.sessionsFilterFrom) return false;
                 if (this.sessionsFilterTo   && d > this.sessionsFilterTo)   return false;
+                if (this.sessionsFilterBand && s.band !== this.sessionsFilterBand) return false;
+                if (this.sessionsFilterMode && s.mode !== this.sessionsFilterMode) return false;
                 return true;
             });
+        },
+        get sessionsFilterBands() {
+            return [...new Set(this.sessionsData.map(s => s.band).filter(Boolean))].sort();
+        },
+        get sessionsFilterModes() {
+            return [...new Set(this.sessionsData.map(s => s.mode).filter(Boolean))].sort();
         },
         get sessionsGanttSelectedDay() { return this.sessionsGanttDays[this.sessionsGanttDayIdx] || ''; },
         get sessionsGanttIsToday() { return this.sessionsGanttSelectedDay === new Date().toISOString().slice(0,10); },

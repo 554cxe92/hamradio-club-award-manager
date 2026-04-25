@@ -226,6 +226,8 @@ return [
         'statusEnded'         => 'Terminé',
         'filterFrom'          => 'Du',
         'filterTo'            => 'Au',
+        'filterAllBands'      => 'Toutes les bandes',
+        'filterAllModes'      => 'Tous les modes',
         'clearFilter'         => 'Effacer',
     ],
 

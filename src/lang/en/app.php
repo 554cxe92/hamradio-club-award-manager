@@ -224,6 +224,8 @@ return [
         'statusEnded'         => 'Ended',
         'filterFrom'          => 'From',
         'filterTo'            => 'To',
+        'filterAllBands'      => 'All bands',
+        'filterAllModes'      => 'All modes',
         'clearFilter'         => 'Clear',
     ],
 

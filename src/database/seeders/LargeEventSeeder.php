@@ -9,57 +9,59 @@ use App\Models\Event;
 use App\Models\EventUploader;
 use App\Models\OperatorSession;
 use App\Models\Profile;
-use App\Models\Qso;
-use App\Models\QsoLog;
-use App\Models\RejectedQso;
 use App\Models\User;
+use App\Services\AdifUploadService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 
 /**
  * LargeEventSeeder
  *
- * Seeds a realistic 4-week special event (HB4SPEC) to exercise the full feature
- * surface of the award manager: sessions, reservations, QSOs, rejected QSOs,
- * statistics dashboards, and session-history filters.
+ * Seeds a realistic 4-week special event (HB4SPEC) by running every operator's
+ * log through the real AdifUploadService pipeline. This means session filtering,
+ * band/mode validation, deduplication, DXCC lookup, and rejected-QSO storage all
+ * behave exactly as they do in production.
  *
  * ─── Event ────────────────────────────────────────────────────────────────────
  *   Callsign : HB4SPEC
  *   Slug     : hb4spec-large
  *   Duration : 4 weeks, ended 1 week before the seeder runs
  *
+ * ─── Admin ────────────────────────────────────────────────────────────────────
+ *   Callsign : HB9ADM   Password : Admin1234!   Role : admin
+ *
  * ─── Operator groups ──────────────────────────────────────────────────────────
  *
  * GROUP A — Disciplined (3 operators: HB4AA1, HB4AA2, HB4AA3)
- *   Behaviour  : textbook activations — proper planning, clean logs
  *   Sessions   : 10–14 per operator, 1.5–3 h each, spread evenly over 4 weeks
+ *   ADIF       : QSOs placed within each session window on the correct band/mode
  *   Reservation: covers same window, trimmed ±0–15 min each side
- *   QSOs       : placed uniformly within each session window
- *   Share      : 45 % of accepted QSOs
+ *   Outcome    : all QSOs accepted
  *
  * GROUP B — Forgetful (3 operators: HB4BB1, HB4BB2, HB4BB3)
- *   Behaviour  : real radio time 1–2 h, but admin forgot to click Stop
  *   Sessions   : 8–12 per operator; ended_at = actual_end + 30 min–4 h
- *   Reservation: covers first 60–70 % of the actual radio window only
- *   QSOs       : placed in first 50 % of actual radio window
- *   Share      : 35 % of accepted QSOs
+ *   ADIF       : QSOs in first 50 % of actual radio window (correct band/mode)
+ *   Reservation: covers first 60–70 % of actual radio window
+ *   Outcome    : all QSOs accepted (they fall within the (delayed) session end)
  *
- * GROUP C — Upload-only (4 operators: HB4CC1, HB4CC2, HB4CC3, HB4CC4)
- *   Behaviour  : uploaded a full-event ADIF with no on-air session coverage
+ * GROUP C — Upload-only (4 operators: HB4CC1–HB4CC4)
  *   Sessions   : 2–4 per operator, each 1–2 h (narrow windows, no reservations)
- *   QSOs       : accepted — placed within session windows (20 % of total)
- *               rejected outside_session    — spread randomly over full event
- *               rejected band_mode_conflict — overlap a Group A session's band/mode
+ *   ADIF contains three QSO categories uploaded in one file:
+ *     1. Accepted         — within session window, correct band/mode
+ *     2. outside_session  — timestamps outside any of the operator's sessions
+ *     3. band_mode_conflict — within a session window but wrong band/mode
+ *   The pipeline classifies and stores each category accordingly.
  *
  * ─── Configuration ────────────────────────────────────────────────────────────
- *   SEED_QSOS env var — total accepted QSO count (default 2000)
- *   Passed by make: COMPOSE exec -e SEED_QSOS=$(SEED_QSOS) app php artisan db:seed
+ *   SEED_QSOS env var — total accepted QSO target (default 2000)
  *
  * ─── Idempotency ──────────────────────────────────────────────────────────────
- *   Running twice first deletes all data for slug hb4spec-large, then re-seeds.
+ *   Running twice deletes all hb4spec-large data first, then re-seeds.
+ *   Admin user HB9ADM is upserted (never duplicated).
  *
- * ─── Regenerating this dataset ────────────────────────────────────────────────
+ * ─── Regenerating ─────────────────────────────────────────────────────────────
  *   make seed-large              # 2 000 QSOs (default)
  *   make seed-large SEED_QSOS=500
  */
@@ -68,6 +70,9 @@ class LargeEventSeeder extends Seeder
     private const EVENT_SLUG  = 'hb4spec-large';
     private const EVENT_CALL  = 'HB4SPEC';
     private const USER_DOMAIN = '@hb4spec.example';
+
+    private const ADMIN_CALLSIGN = 'HB9ADM';
+    private const ADMIN_PASSWORD = 'Admin1234!';
 
     private const BANDS = ['80m', '40m', '20m', '15m', '10m', '2m'];
     private const MODES = ['SSB', 'CW', 'FT8', 'FT4'];
@@ -109,14 +114,11 @@ class LargeEventSeeder extends Seeder
     /** Group A session windows, used by Group C for band_mode_conflict generation. */
     private array $groupASessions = [];
 
-    private string $now;
-
     public function run(): void
     {
-        $this->now = now()->toDateTimeString();
-
         $totalQsos = max(100, (int) env('SEED_QSOS', 2000));
 
+        $this->ensureAdmin();
         $this->cleanup();
 
         $event     = $this->createEvent();
@@ -126,17 +128,37 @@ class LargeEventSeeder extends Seeder
         $groupBQsos = (int) round($totalQsos * 0.35);
         $groupCQsos = $totalQsos - $groupAQsos - $groupBQsos;
 
-        $this->seedGroupA($event, $operators['A'], $groupAQsos);
-        $this->seedGroupB($event, $operators['B'], $groupBQsos);
-        $this->seedGroupC($event, $operators['C'], $groupCQsos);
+        $uploadService = app(AdifUploadService::class);
 
-        $this->command?->info(sprintf(
-            'LargeEventSeeder done — %d accepted QSOs, %d rejected QSOs, %d sessions, %d reservations.',
-            Qso::whereHas('log', fn ($q) => $q->where('event_id', $event->id))->count(),
-            RejectedQso::where('event_id', $event->id)->count(),
-            OperatorSession::where('event_id', $event->id)->count(),
-            ActivityReservation::where('event_id', $event->id)->count()
-        ));
+        $this->seedGroupA($event, $operators['A'], $groupAQsos, $uploadService);
+        $this->seedGroupB($event, $operators['B'], $groupBQsos, $uploadService);
+        $this->seedGroupC($event, $operators['C'], $groupCQsos, $uploadService);
+
+        $this->printSummary($event);
+    }
+
+    // ── Admin ─────────────────────────────────────────────────────────────────
+
+    private function ensureAdmin(): void
+    {
+        $user = User::whereHas('profile', fn ($q) => $q->where('callsign', self::ADMIN_CALLSIGN))->first();
+
+        if (!$user) {
+            $user = User::create([
+                'name'                 => 'Admin',
+                'email'                => strtolower(self::ADMIN_CALLSIGN) . self::USER_DOMAIN,
+                'password'             => Hash::make(self::ADMIN_PASSWORD),
+                'role'                 => 'admin',
+                'must_change_password' => false,
+            ]);
+            Profile::create(['user_id' => $user->id, 'callsign' => self::ADMIN_CALLSIGN]);
+        } else {
+            $user->update([
+                'password'             => Hash::make(self::ADMIN_PASSWORD),
+                'role'                 => 'admin',
+                'must_change_password' => false,
+            ]);
+        }
     }
 
     // ── Teardown ─────────────────────────────────────────────────────────────
@@ -145,19 +167,21 @@ class LargeEventSeeder extends Seeder
     {
         $event = Event::where('slug', self::EVENT_SLUG)->first();
         if ($event) {
-            RejectedQso::where('event_id', $event->id)->delete();
+            \App\Models\RejectedQso::where('event_id', $event->id)->delete();
             ActivityReservation::where('event_id', $event->id)->delete();
             OperatorSession::where('event_id', $event->id)->delete();
             EventUploader::where('event_id', $event->id)->delete();
 
-            $logIds = QsoLog::where('event_id', $event->id)->pluck('id');
-            Qso::whereIn('log_id', $logIds)->delete();
-            QsoLog::where('event_id', $event->id)->delete();
+            $logIds = \App\Models\QsoLog::where('event_id', $event->id)->pluck('id');
+            \App\Models\Qso::whereIn('log_id', $logIds)->delete();
+            \App\Models\QsoLog::where('event_id', $event->id)->delete();
 
             $event->delete();
         }
 
-        $userIds = User::where('email', 'like', '%' . self::USER_DOMAIN)->pluck('id');
+        $userIds = User::where('email', 'like', '%' . self::USER_DOMAIN)
+            ->whereDoesntHave('profile', fn ($q) => $q->where('callsign', self::ADMIN_CALLSIGN))
+            ->pluck('id');
         Profile::whereIn('user_id', $userIds)->delete();
         User::whereIn('id', $userIds)->delete();
     }
@@ -187,7 +211,12 @@ class LargeEventSeeder extends Seeder
             foreach ($opList as $opData) {
                 $user = User::firstOrCreate(
                     ['email' => strtolower($opData['callsign']) . self::USER_DOMAIN],
-                    ['name' => $opData['name'], 'password' => Hash::make('Operator1234!'), 'role' => 'operator']
+                    [
+                        'name'                 => $opData['name'],
+                        'password'             => Hash::make('Operator1234!'),
+                        'role'                 => 'operator',
+                        'must_change_password' => false,
+                    ]
                 );
                 $profile = Profile::firstOrCreate(
                     ['user_id' => $user->id],
@@ -203,30 +232,29 @@ class LargeEventSeeder extends Seeder
     // ── Group seeders ────────────────────────────────────────────────────────
 
     /**
-     * Group A: disciplined operators with proper sessions and reservations.
-     * Sessions spaced evenly, reservations match the session window,
-     * QSOs distributed uniformly within each session.
+     * Group A: disciplined operators.
+     * Sessions are evenly spaced; QSOs fall within each session on the correct band/mode.
+     * All QSOs should be accepted by the pipeline.
      */
-    private function seedGroupA(Event $event, array $operators, int $totalQsos): void
+    private function seedGroupA(Event $event, array $operators, int $totalQsos, AdifUploadService $svc): void
     {
         $qosPerOp   = (int) ceil($totalQsos / count($operators));
         $eventStart = $event->start_date->timestamp;
         $eventEnd   = $event->end_date->timestamp;
 
         foreach ($operators as $op) {
-            $log          = $this->createLog($event, $op['profile']);
             $sessionCount = rand(10, 14);
             $slotSize     = (int) (($eventEnd - $eventStart) / $sessionCount);
 
-            $basePerSession  = (int) floor($qosPerOp / $sessionCount);
-            $extraSessions   = $qosPerOp - $basePerSession * $sessionCount;
-            $qsoRows         = [];
+            $basePerSession = (int) floor($qosPerOp / $sessionCount);
+            $extraSessions  = $qosPerOp - $basePerSession * $sessionCount;
+            $qsoSpecs       = [];
 
             for ($i = 0; $i < $sessionCount; $i++) {
                 $slotStart = $eventStart + $i * $slotSize;
 
                 $sessionStart    = $slotStart + rand(0, (int) ($slotSize * 0.70));
-                $sessionDuration = rand(5_400, 10_800); // 1.5–3 h
+                $sessionDuration = rand(5_400, 10_800);
                 $sessionEnd      = min($sessionStart + $sessionDuration, $eventEnd);
 
                 $band = self::BANDS[array_rand(self::BANDS)];
@@ -249,7 +277,6 @@ class LargeEventSeeder extends Seeder
                     'end'   => $sessionEnd,
                 ];
 
-                // Reservation: same window, trimmed 0–15 min each side
                 $maxTrim = (int) min(900, ($sessionEnd - $sessionStart) / 4);
                 $trim    = rand(0, $maxTrim);
                 ActivityReservation::create([
@@ -261,47 +288,40 @@ class LargeEventSeeder extends Seeder
 
                 $sessionQsos = $basePerSession + ($i < $extraSessions ? 1 : 0);
                 for ($j = 0; $j < $sessionQsos; $j++) {
-                    $qsoRows[] = $this->makeQsoRow($log->id, $band, $mode, rand($sessionStart, $sessionEnd));
-                    if (count($qsoRows) >= 500) {
-                        Qso::insert($qsoRows);
-                        $qsoRows = [];
-                    }
+                    $qsoSpecs[] = [
+                        'call' => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
+                        'ts'   => rand($sessionStart, $sessionEnd),
+                        'band' => $band,
+                        'mode' => $mode,
+                    ];
                 }
             }
 
-            if (!empty($qsoRows)) {
-                Qso::insert($qsoRows);
-            }
+            $this->uploadAdif($event, $op, $qsoSpecs, $svc);
         }
     }
 
     /**
-     * Group B: forgetful operators — session end is delayed by admin,
-     * reservations are shorter than the real radio window,
-     * QSOs cluster in the first half of actual radio time.
+     * Group B: forgetful operators — session end is delayed, QSOs cluster in first 50% of real window.
+     * All QSOs should be accepted (they fall within the delayed session end).
      */
-    private function seedGroupB(Event $event, array $operators, int $totalQsos): void
+    private function seedGroupB(Event $event, array $operators, int $totalQsos, AdifUploadService $svc): void
     {
         $qosPerOp   = (int) ceil($totalQsos / count($operators));
         $eventStart = $event->start_date->timestamp;
         $eventEnd   = $event->end_date->timestamp;
 
         foreach ($operators as $op) {
-            $log          = $this->createLog($event, $op['profile']);
-            $sessionCount = rand(8, 12);
-            $slotSize     = (int) (($eventEnd - $eventStart) / $sessionCount);
-
+            $sessionCount   = rand(8, 12);
+            $slotSize       = (int) (($eventEnd - $eventStart) / $sessionCount);
             $basePerSession = (int) floor($qosPerOp / $sessionCount);
             $extraSessions  = $qosPerOp - $basePerSession * $sessionCount;
-            $qsoRows        = [];
+            $qsoSpecs       = [];
 
             for ($i = 0; $i < $sessionCount; $i++) {
-                $slotStart = $eventStart + $i * $slotSize;
-
+                $slotStart    = $eventStart + $i * $slotSize;
                 $sessionStart = $slotStart + rand(0, (int) ($slotSize * 0.70));
-                // Actual radio window: 1–2 h
                 $radioEnd     = $sessionStart + rand(3_600, 7_200);
-                // Admin delayed the end: +30 min–4 h after real radio end
                 $delayedEnd   = min($radioEnd + rand(1_800, 14_400), $eventEnd);
 
                 $band = self::BANDS[array_rand(self::BANDS)];
@@ -317,7 +337,6 @@ class LargeEventSeeder extends Seeder
                     'ended_at'          => date('Y-m-d H:i:s', $delayedEnd),
                 ]);
 
-                // Reservation: covers first 60–70 % of actual radio window
                 $resFraction = rand(60, 70) / 100;
                 $resEnd      = $sessionStart + (int) (($radioEnd - $sessionStart) * $resFraction);
                 ActivityReservation::create([
@@ -327,43 +346,40 @@ class LargeEventSeeder extends Seeder
                     'end_time'   => date('Y-m-d H:i:s', $resEnd),
                 ]);
 
-                // QSOs in first 50 % of actual radio window
                 $qsoWindowEnd = $sessionStart + (int) (($radioEnd - $sessionStart) * 0.5);
                 $sessionQsos  = $basePerSession + ($i < $extraSessions ? 1 : 0);
                 for ($j = 0; $j < $sessionQsos; $j++) {
-                    $qsoRows[] = $this->makeQsoRow($log->id, $band, $mode, rand($sessionStart, $qsoWindowEnd));
-                    if (count($qsoRows) >= 500) {
-                        Qso::insert($qsoRows);
-                        $qsoRows = [];
-                    }
+                    $qsoSpecs[] = [
+                        'call' => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
+                        'ts'   => rand($sessionStart, $qsoWindowEnd),
+                        'band' => $band,
+                        'mode' => $mode,
+                    ];
                 }
             }
 
-            if (!empty($qsoRows)) {
-                Qso::insert($qsoRows);
-            }
+            $this->uploadAdif($event, $op, $qsoSpecs, $svc);
         }
     }
 
     /**
-     * Group C: upload-only operators with minimal session coverage.
-     * Accepted QSOs sit within their narrow session windows.
-     * Rejected QSOs are generated for two failure modes:
-     *   outside_session    — timestamps that fall outside any session
-     *   band_mode_conflict — timestamps that overlap a Group A session's band+mode
+     * Group C: upload-only operators with narrow sessions.
+     * One ADIF per operator contains three categories:
+     *   - accepted QSOs (within session, correct band/mode)
+     *   - outside_session QSOs (timestamps outside any session)
+     *   - band_mode_conflict QSOs (within session window but wrong band/mode)
+     * The pipeline classifies each category correctly.
      */
-    private function seedGroupC(Event $event, array $operators, int $totalQsos): void
+    private function seedGroupC(Event $event, array $operators, int $totalQsos, AdifUploadService $svc): void
     {
         $qosPerOp   = (int) ceil($totalQsos / count($operators));
         $eventStart = $event->start_date->timestamp;
         $eventEnd   = $event->end_date->timestamp;
 
         foreach ($operators as $op) {
-            $log          = $this->createLog($event, $op['profile']);
             $sessionCount = rand(2, 4);
-
-            $sessions    = [];
-            $acceptedRows = [];
+            $sessions     = [];
+            $qsoSpecs     = [];
 
             $basePerSession = (int) floor($qosPerOp / $sessionCount);
             $extraSessions  = $qosPerOp - $basePerSession * $sessionCount;
@@ -371,7 +387,6 @@ class LargeEventSeeder extends Seeder
             for ($i = 0; $i < $sessionCount; $i++) {
                 $sessionStart = $eventStart + rand(0, $eventEnd - $eventStart - 7_200);
                 $sessionEnd   = min($sessionStart + rand(3_600, 7_200), $eventEnd);
-                $sessions[]   = ['start' => $sessionStart, 'end' => $sessionEnd];
 
                 $band = self::BANDS[array_rand(self::BANDS)];
                 $mode = self::MODES[array_rand(self::MODES)];
@@ -386,24 +401,31 @@ class LargeEventSeeder extends Seeder
                     'ended_at'          => date('Y-m-d H:i:s', $sessionEnd),
                 ]);
 
+                $sessions[] = [
+                    'start' => $sessionStart,
+                    'end'   => $sessionEnd,
+                    'band'  => $band,
+                    'mode'  => $mode,
+                ];
+
+                // Accepted: correct band/mode within the session window
                 $sessionQsos = $basePerSession + ($i < $extraSessions ? 1 : 0);
                 for ($j = 0; $j < $sessionQsos; $j++) {
-                    $acceptedRows[] = $this->makeQsoRow($log->id, $band, $mode, rand($sessionStart, $sessionEnd));
-                    if (count($acceptedRows) >= 500) {
-                        Qso::insert($acceptedRows);
-                        $acceptedRows = [];
-                    }
+                    $qsoSpecs[] = [
+                        'call' => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
+                        'ts'   => rand($sessionStart, $sessionEnd),
+                        'band' => $band,
+                        'mode' => $mode,
+                    ];
                 }
             }
 
-            if (!empty($acceptedRows)) {
-                Qso::insert($acceptedRows);
-            }
-
-            // Rejected: outside_session — random timestamps, keep only those outside sessions
-            $rejectedRows = [];
+            // outside_session: timestamps that fall outside every session window
             $outsideSamples = (int) ($qosPerOp * 1.5);
-            for ($j = 0; $j < $outsideSamples; $j++) {
+            $added          = 0;
+            $attempts       = 0;
+            while ($added < $outsideSamples && $attempts < $outsideSamples * 5) {
+                $attempts++;
                 $ts        = rand($eventStart, $eventEnd);
                 $inSession = false;
                 foreach ($sessions as $s) {
@@ -413,101 +435,131 @@ class LargeEventSeeder extends Seeder
                     }
                 }
                 if (!$inSession) {
-                    $band         = self::BANDS[array_rand(self::BANDS)];
-                    $mode         = self::MODES[array_rand(self::MODES)];
-                    $rejectedRows[] = $this->makeRejectedRow($event->id, $op['user']->id, $band, $mode, $ts, 'outside_session');
-                    if (count($rejectedRows) >= 500) {
-                        RejectedQso::insert($rejectedRows);
-                        $rejectedRows = [];
-                    }
+                    $qsoSpecs[] = [
+                        'call' => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
+                        'ts'   => $ts,
+                        'band' => self::BANDS[array_rand(self::BANDS)],
+                        'mode' => self::MODES[array_rand(self::MODES)],
+                    ];
+                    $added++;
                 }
             }
 
-            // Rejected: band_mode_conflict — overlap a Group A session with same band+mode
-            if (!empty($this->groupASessions)) {
-                $conflictCount = (int) ($qosPerOp * 0.5);
-                for ($j = 0; $j < $conflictCount; $j++) {
-                    $gaSess = $this->groupASessions[array_rand($this->groupASessions)];
-                    if ($gaSess['end'] > $gaSess['start']) {
-                        $ts             = rand($gaSess['start'], $gaSess['end']);
-                        $rejectedRows[] = $this->makeRejectedRow(
-                            $event->id, $op['user']->id,
-                            $gaSess['band'], $gaSess['mode'],
-                            $ts, 'band_mode_conflict'
-                        );
-                        if (count($rejectedRows) >= 500) {
-                            RejectedQso::insert($rejectedRows);
-                            $rejectedRows = [];
-                        }
-                    }
+            // band_mode_conflict: within a session window but wrong band/mode
+            // Pick a different band/mode than what the session uses for that window.
+            $conflictCount = (int) ($qosPerOp * 0.5);
+            foreach (array_slice($sessions, 0, min($conflictCount, count($sessions))) as $s) {
+                $perSession = (int) ceil($conflictCount / count($sessions));
+                for ($j = 0; $j < $perSession; $j++) {
+                    // Choose a band/mode that does NOT match this session
+                    do {
+                        $conflictBand = self::BANDS[array_rand(self::BANDS)];
+                        $conflictMode = self::MODES[array_rand(self::MODES)];
+                    } while ($conflictBand === $s['band'] && $conflictMode === $s['mode']);
+
+                    $qsoSpecs[] = [
+                        'call' => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
+                        'ts'   => rand($s['start'], $s['end']),
+                        'band' => $conflictBand,
+                        'mode' => $conflictMode,
+                    ];
                 }
             }
 
-            if (!empty($rejectedRows)) {
-                RejectedQso::insert($rejectedRows);
-            }
+            $this->uploadAdif($event, $op, $qsoSpecs, $svc);
         }
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────────
+    // ── Pipeline upload ───────────────────────────────────────────────────────
 
-    private function createLog(Event $event, Profile $profile): QsoLog
+    /**
+     * Build an ADIF string from $qsoSpecs, write it to a temp file,
+     * and push it through the real AdifUploadService pipeline.
+     *
+     * @param array $qsoSpecs  Each entry: ['call', 'ts' (unix), 'band', 'mode']
+     */
+    private function uploadAdif(Event $event, array $op, array $qsoSpecs, AdifUploadService $svc): void
     {
-        return QsoLog::create([
-            'event_id'     => $event->id,
-            'profile_id'   => $profile->id,
-            'filename'     => "large_seed_{$profile->callsign}.adi",
-            'storage_path' => "large_seed_{$profile->callsign}.adi",
-            'uploaded_at'  => $this->now,
-        ]);
+        if (empty($qsoSpecs)) {
+            return;
+        }
+
+        $callsign = $op['profile']->callsign;
+        $adif     = $this->buildAdif($event->callsign, $callsign, $qsoSpecs);
+
+        $tmpPath = tempnam(sys_get_temp_dir(), 'adif_seed_');
+        file_put_contents($tmpPath, $adif);
+
+        try {
+            $file = new UploadedFile($tmpPath, "{$callsign}_seed.adi", 'text/plain', null, true);
+            $result = $svc->process($file, $event, $op['profile'], $op['user']->id);
+            $this->command?->line(sprintf(
+                '  %s: %d accepted, %d duplicates, %d filtered_out',
+                $callsign,
+                $result['imported']     ?? 0,
+                $result['duplicates']   ?? 0,
+                $result['filtered_out'] ?? 0,
+            ));
+        } catch (\RuntimeException $e) {
+            $this->command?->warn("  {$callsign}: {$e->getMessage()}");
+        } finally {
+            @unlink($tmpPath);
+        }
     }
 
-    private function makeQsoRow(int $logId, string $band, string $mode, int $ts): array
+    /**
+     * Build a minimal ADIF string from a list of QSO specs.
+     */
+    private function buildAdif(string $stationCallsign, string $operatorCallsign, array $qsoSpecs): string
     {
-        return [
-            'log_id'     => $logId,
-            'call'       => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
-            'band'       => $band,
-            'mode'       => $mode,
-            'freq'       => $this->bandToFreq($band),
-            'qso_date'   => date('Y-m-d H:i:s', $ts),
-            'rst_sent'   => $mode === 'CW' ? '599' : '59',
-            'rst_rcvd'   => $mode === 'CW' ? '599' : '59',
-            'created_at' => $this->now,
-            'updated_at' => $this->now,
-        ];
+        $records = '';
+        foreach ($qsoSpecs as $q) {
+            $call = $q['call'];
+            $date = date('Ymd', $q['ts']);
+            $time = date('Hi', $q['ts']);
+            $band = strtoupper($q['band']);  // ADIF convention, pipeline lowercases it
+            $mode = $q['mode'];
+            $rst  = $mode === 'CW' ? '599' : '59';
+
+            $records .= "<CALL:" . strlen($call) . ">{$call}"
+                . "<QSO_DATE:8>{$date}"
+                . "<TIME_ON:4>{$time}"
+                . "<BAND:" . strlen($band) . ">{$band}"
+                . "<MODE:" . strlen($mode) . ">{$mode}"
+                . "<STATION_CALLSIGN:" . strlen($stationCallsign) . ">{$stationCallsign}"
+                . "<OPERATOR:" . strlen($operatorCallsign) . ">{$operatorCallsign}"
+                . "<RST_SENT:" . strlen($rst) . ">{$rst}"
+                . "<RST_RCVD:" . strlen($rst) . ">{$rst}"
+                . "<EOR>\n";
+        }
+        return "<ADIF_VER:5>3.1.4\n<EOH>\n" . $records;
     }
 
-    private function makeRejectedRow(int $eventId, int $userId, string $band, string $mode, int $ts, string $reason): array
-    {
-        return [
-            'event_id'   => $eventId,
-            'user_id'    => $userId,
-            'call'       => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
-            'band'       => $band,
-            'mode'       => $mode,
-            'submode'    => null,
-            'freq'       => $this->bandToFreq($band),
-            'qso_date'   => date('Y-m-d H:i:s', $ts),
-            'rst_sent'   => $mode === 'CW' ? '599' : '59',
-            'rst_rcvd'   => $mode === 'CW' ? '599' : '59',
-            'reason'     => $reason,
-            'raw_fields' => json_encode(['band' => $band, 'mode' => $mode]),
-            'created_at' => $this->now,
-            'updated_at' => $this->now,
-        ];
-    }
+    // ── Summary ───────────────────────────────────────────────────────────────
 
-    private function bandToFreq(string $band): float
+    private function printSummary(Event $event): void
     {
-        return match ($band) {
-            '80m'   => 3.573  + rand(0, 100) / 1000,
-            '40m'   => 7.074  + rand(0, 100) / 1000,
-            '20m'   => 14.074 + rand(0, 100) / 1000,
-            '15m'   => 21.074 + rand(0, 100) / 1000,
-            '10m'   => 28.074 + rand(0, 100) / 1000,
-            '2m'    => 144.174 + rand(0, 100) / 1000,
-            default => 14.074,
-        };
+        $accepted = \App\Models\Qso::whereHas('log', fn ($q) => $q->where('event_id', $event->id))->count();
+        $rejected = \App\Models\RejectedQso::where('event_id', $event->id)->count();
+        $outside  = \App\Models\RejectedQso::where('event_id', $event->id)->where('reason', 'outside_session')->count();
+        $conflict = \App\Models\RejectedQso::where('event_id', $event->id)->where('reason', 'band_mode_conflict')->count();
+        $sessions = OperatorSession::where('event_id', $event->id)->count();
+        $reservs  = ActivityReservation::where('event_id', $event->id)->count();
+
+        $this->command?->newLine();
+        $this->command?->info('═══════════════════════════════════════════════════════');
+        $this->command?->info('  LargeEventSeeder complete');
+        $this->command?->info('═══════════════════════════════════════════════════════');
+        $this->command?->info("  Event      : {$event->callsign}  ({$event->slug})");
+        $this->command?->info("  QSOs       : {$accepted} accepted  |  {$rejected} rejected");
+        $this->command?->info("               {$outside} outside_session  |  {$conflict} band_mode_conflict");
+        $this->command?->info("  Sessions   : {$sessions}   Reservations: {$reservs}");
+        $this->command?->info('───────────────────────────────────────────────────────');
+        $this->command?->info('  Admin login');
+        $this->command?->info('  Callsign : ' . self::ADMIN_CALLSIGN);
+        $this->command?->info('  Password : ' . self::ADMIN_PASSWORD);
+        $this->command?->info('  URL      : http://localhost:8090/login');
+        $this->command?->info('═══════════════════════════════════════════════════════');
+        $this->command?->newLine();
     }
 }

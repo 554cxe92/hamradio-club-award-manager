@@ -1036,10 +1036,10 @@
                     {{-- Inline filters --}}
                     <div class="flex flex-wrap items-center gap-2 text-sm">
                         <span class="text-gray-400 text-xs font-medium uppercase tracking-wide">{{ __('app.session.filterFrom') }}</span>
-                        <input type="date" x-model="sessionsFilterFrom"
+                        <input type="datetime-local" x-model="sessionsFilterFrom"
                                class="border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
                         <span class="text-gray-400 text-xs font-medium uppercase tracking-wide">{{ __('app.session.filterTo') }}</span>
-                        <input type="date" x-model="sessionsFilterTo"
+                        <input type="datetime-local" x-model="sessionsFilterTo"
                                class="border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
                         <select x-model="sessionsFilterBand"
                                 class="border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
@@ -3868,10 +3868,12 @@ function adminPanel() {
         },
 
         get sessionsFiltered() {
+            const from = this.sessionsFilterFrom ? new Date(this.sessionsFilterFrom + ':00Z').getTime() : null;
+            const to   = this.sessionsFilterTo   ? new Date(this.sessionsFilterTo   + ':00Z').getTime() : null;
             return this.sessionsData.filter(s => {
-                const d = s.started_at.slice(0, 10);
-                if (this.sessionsFilterFrom && d < this.sessionsFilterFrom) return false;
-                if (this.sessionsFilterTo   && d > this.sessionsFilterTo)   return false;
+                const t = new Date(s.started_at).getTime();
+                if (from && t < from) return false;
+                if (to   && t > to)   return false;
                 if (this.sessionsFilterBand && s.band !== this.sessionsFilterBand) return false;
                 if (this.sessionsFilterMode && s.mode !== this.sessionsFilterMode) return false;
                 return true;

@@ -423,6 +423,43 @@ class AdifUploadPipelineTest extends TestCase
         $this->assertDatabaseMissing('rejected_qsos', ['call' => 'DK1A']);
     }
 
+    public function test_uploader_with_no_sessions_is_rejected_when_event_has_sessions(): void
+    {
+        // Operator B has no sessions; operator A does have a session on the event.
+        // Even though B's QSO timestamp falls inside A's session window, B has no
+        // matching session so the QSO must be stored as outside_session, not imported.
+        Storage::fake('uploads');
+        $operatorA = $this->makeOperator('HB9AAA');
+        $operatorB = $this->makeOperator('HB9BBB');
+        $event = $this->makeEvent();
+        $this->authorizeForEvent($operatorA, $event);
+        $this->authorizeForEvent($operatorB, $event);
+
+        // Only operator A has a registered session
+        OperatorSession::create([
+            'event_id' => $event->id, 'user_id' => $operatorA->id,
+            'operator_callsign' => 'HB9AAA',
+            'band' => '20m', 'mode' => 'SSB',
+            'started_at' => '2025-01-01 10:00:00', 'ended_at' => '2025-01-01 12:00:00',
+        ]);
+
+        // Operator B uploads a QSO whose timestamp falls inside A's session
+        $adif = $this->makeAdif(
+            [['call' => 'G4XYZ', 'date' => '20250101', 'time' => '1100', 'band' => '20M', 'mode' => 'SSB']],
+            'HB9VC',
+            'HB9BBB'
+        );
+        $file = UploadedFile::fake()->createWithContent('test.adi', $adif);
+
+        $response = $this->withoutMiddleware()->actingAs($operatorB)
+            ->post(route('dashboard.upload.store'), ['file' => $file, 'event_id' => $event->id]);
+
+        $response->assertStatus(200);
+        $response->assertJsonPath('imported', 0);
+        $this->assertDatabaseMissing('qsos', ['call' => 'G4XYZ']);
+        $this->assertDatabaseHas('rejected_qsos', ['call' => 'G4XYZ', 'reason' => 'outside_session']);
+    }
+
     // ── Deduplication ─────────────────────────────────────────────────────────
 
     public function test_duplicate_qso_is_not_imported_twice(): void

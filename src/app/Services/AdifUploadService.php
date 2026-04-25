@@ -131,7 +131,13 @@ class AdifUploadService
         $rejectedRecords = [];   // [['record' => $r, 'reason' => '...']]
         $toReject        = [];   // same structure
 
-        if ($sessions->isNotEmpty()) {
+        // If *any* operator in this event has a completed session, the event uses
+        // session tracking and every uploader must have a matching session.
+        // An uploader with no registered sessions gets all their QSOs rejected.
+        $eventHasSessions = $sessions->isNotEmpty()
+            || OperatorSession::where('event_id', $event->id)->whereNotNull('ended_at')->exists();
+
+        if ($eventHasSessions) {
             $before   = count($records);
             $accepted = [];
             foreach ($records as $r) {

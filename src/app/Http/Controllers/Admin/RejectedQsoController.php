@@ -204,7 +204,8 @@ class RejectedQsoController extends Controller
     }
 
     /**
-     * Process rejected QSOs automatically based on rules.
+     * Analyse all rejected QSOs for an event and mark which ones have a suggested operator.
+     * Sets reassignment_timestamp on matched records so the table reflects the suggestion.
      */
     public function processRejectedLogs(Request $request): JsonResponse
     {
@@ -212,13 +213,22 @@ class RejectedQsoController extends Controller
             'event_id' => 'required|integer|exists:events,id',
         ]);
 
-        $event = \App\Models\Event::findOrFail($validated['event_id']);
+        $event        = \App\Models\Event::findOrFail($validated['event_id']);
         $rejectedQsos = RejectedQso::where('event_id', $event->id)->get();
 
-        $reassignmentService = new ReassignmentService();
-        $results = $reassignmentService->processRejectedQsos($event, $rejectedQsos);
+        $service = new ReassignmentService();
+        $results = $service->processRejectedQsos($event, $rejectedQsos);
 
-        return response()->json(['results' => $results]);
+        $marked = 0;
+        foreach ($results as $result) {
+            if ($result['reassigned_to']) {
+                RejectedQso::where('id', $result['id'])
+                    ->update(['reassignment_timestamp' => now()]);
+                $marked++;
+            }
+        }
+
+        return response()->json(['ok' => true, 'marked' => $marked, 'total' => count($results)]);
     }
 
     /**

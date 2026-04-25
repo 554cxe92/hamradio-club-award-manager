@@ -1963,11 +1963,11 @@
             {{-- Table --}}
             <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                 <div class="p-4 border-b border-gray-200 flex flex-wrap gap-2">
-                    <button @click="processRejectedLogs()" :disabled="rejectedSelected.length === 0 || rejectedProcessing"
+                    <button @click="processRejectedLogs()" :disabled="!rejectedFilter.event_id || rejectedProcessing"
                             class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50">
                         <span x-text="rejectedProcessing ? 'Processing...' : 'Process Rejected Logs'"></span>
                     </button>
-                    <button @click="applyReassignments()" :disabled="rejectedSelected.length === 0 || rejectedApplying"
+                    <button @click="applyReassignments()" :disabled="rejectedSelected.length === 0 || !rejectedFilter.event_id || rejectedApplying"
                             class="bg-green-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-green-700 disabled:opacity-50">
                         <span x-text="rejectedApplying ? 'Applying...' : 'Apply Reassignments'"></span>
                     </button>
@@ -3030,10 +3030,12 @@ function adminPanel() {
 
         // ── Rejected QSOs
         rejectedFilter: { event_id: '', user_id: '', date_from: '', date_to: '' },
-         rejectedData: { data: [], total: 0 },
-         rejectedSelected: [],
-         rejectedLoading: false,
-         rejectedReassignModal: { open: false, operators: [], targetUserId: '', saving: false },
+        rejectedData: { data: [], total: 0 },
+        rejectedSelected: [],
+        rejectedLoading: false,
+        rejectedProcessing: false,
+        rejectedApplying: false,
+        rejectedReassignModal: { open: false, operators: [], targetUserId: '', saving: false },
 
         // ── Statistics
         statsEventId: '',

@@ -1910,7 +1910,7 @@
             <div class="flex flex-wrap gap-3 items-end">
                 <div>
                     <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Event</label>
-                    <select x-model="rejectedFilter.event_id" @change="loadRejected()"
+                    <select x-model="rejectedFilter.event_id" @change="rejectedPage = 1; loadRejected()"
                             class="border border-gray-300 rounded px-2 py-1.5 text-sm">
                         <option value="">All events</option>
                         @foreach($events as $ev)
@@ -1920,7 +1920,7 @@
                 </div>
                 <div>
                     <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Operator</label>
-                    <select x-model="rejectedFilter.user_id" @change="loadRejected()"
+                    <select x-model="rejectedFilter.user_id" @change="rejectedPage = 1; loadRejected()"
                             class="border border-gray-300 rounded px-2 py-1.5 text-sm">
                         <option value="">All operators</option>
                         @foreach($users as $u)
@@ -1932,13 +1932,21 @@
                 </div>
                 <div>
                     <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Date from</label>
-                    <input type="date" x-model="rejectedFilter.date_from" @change="loadRejected()"
+                    <input type="date" x-model="rejectedFilter.date_from" @change="rejectedPage = 1; loadRejected()"
                            class="border border-gray-300 rounded px-2 py-1.5 text-sm">
                 </div>
                 <div>
                     <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Date to</label>
-                    <input type="date" x-model="rejectedFilter.date_to" @change="loadRejected()"
+                    <input type="date" x-model="rejectedFilter.date_to" @change="rejectedPage = 1; loadRejected()"
                            class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Reassigned</label>
+                    <select x-model="rejectedFilter.reassigned_only" @change="rejectedPage = 1; loadRejected()"
+                            class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                        <option value="">All</option>
+                        <option value="1">Suggested only</option>
+                    </select>
                 </div>
             </div>
 
@@ -2021,11 +2029,16 @@
                         </template>
                     </tbody>
                 </table>
-            </div>
-
-            {{-- Pagination info --}}
-            <div x-show="rejectedData.total > 0" class="text-xs text-gray-400">
-                Showing <span x-text="rejectedData.data.length"></span> of <span x-text="rejectedData.total"></span> rejected QSOs
+                {{-- Pagination --}}
+                <div x-show="rejectedData.last_page > 1" class="px-4 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-sm text-gray-600">
+                    <span>Page <span x-text="rejectedData.current_page"></span> of <span x-text="rejectedData.last_page"></span> &mdash; <span x-text="rejectedData.total"></span> total</span>
+                    <div class="flex gap-2">
+                        <button @click="rejectedPage--; loadRejected()" :disabled="rejectedData.current_page <= 1"
+                                class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-40">Prev</button>
+                        <button @click="rejectedPage++; loadRejected()" :disabled="rejectedData.current_page >= rejectedData.last_page"
+                                class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-40">Next</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -3031,8 +3044,9 @@ function adminPanel() {
         _sessionsGanttBarsCache: {},
 
         // ── Rejected QSOs
-        rejectedFilter: { event_id: '', user_id: '', date_from: '', date_to: '' },
-        rejectedData: { data: [], total: 0 },
+        rejectedFilter: { event_id: '', user_id: '', date_from: '', date_to: '', reassigned_only: '' },
+        rejectedData: { data: [], total: 0, current_page: 1, last_page: 1 },
+        rejectedPage: 1,
         rejectedSelected: [],
         rejectedLoading: false,
         rejectedProcessing: false,
@@ -4057,11 +4071,12 @@ function adminPanel() {
             this.rejectedLoading = true;
             this.rejectedSelected = [];
             try {
-                const params = new URLSearchParams();
-                if (this.rejectedFilter.event_id) params.set('event_id', this.rejectedFilter.event_id);
-                if (this.rejectedFilter.user_id)  params.set('user_id', this.rejectedFilter.user_id);
-                if (this.rejectedFilter.date_from) params.set('date_from', this.rejectedFilter.date_from);
-                if (this.rejectedFilter.date_to)   params.set('date_to', this.rejectedFilter.date_to);
+                const params = new URLSearchParams({ page: this.rejectedPage });
+                if (this.rejectedFilter.event_id)      params.set('event_id',      this.rejectedFilter.event_id);
+                if (this.rejectedFilter.user_id)       params.set('user_id',       this.rejectedFilter.user_id);
+                if (this.rejectedFilter.date_from)     params.set('date_from',     this.rejectedFilter.date_from);
+                if (this.rejectedFilter.date_to)       params.set('date_to',       this.rejectedFilter.date_to);
+                if (this.rejectedFilter.reassigned_only) params.set('reassigned_only', '1');
                 const res = await fetch(`{{ route('admin.rejected-qsos.index') }}?${params}`, {
                     headers: { 'Accept': 'application/json' },
                 });

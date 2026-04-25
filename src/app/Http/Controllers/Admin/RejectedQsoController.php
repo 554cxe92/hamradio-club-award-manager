@@ -34,6 +34,9 @@ class RejectedQsoController extends Controller
         if ($request->filled('date_to')) {
             $query->where('qso_date', '<=', $request->date_to . ' 23:59:59');
         }
+        if ($request->filled('reassigned_only')) {
+            $query->whereNotNull('suggested_callsign');
+        }
 
         $items = $query->paginate(50);
 

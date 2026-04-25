@@ -188,6 +188,8 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get   ('/rejected-qsos',                   [RejectedQsoController::class, 'index'])->name('rejected-qsos.index');
         Route::post  ('/rejected-qsos/validate',          [RejectedQsoController::class, 'validateQsos'])->name('rejected-qsos.validate');
         Route::post  ('/rejected-qsos/reassign',          [RejectedQsoController::class, 'reassign'])->name('rejected-qsos.reassign');
+        Route::post  ('/rejected-qsos/process-rejected-logs', [RejectedQsoController::class, 'processRejectedLogs'])->name('rejected-qsos.process-rejected-logs');
+        Route::post  ('/rejected-qsos/apply-reassignments', [RejectedQsoController::class, 'applyReassignments'])->name('rejected-qsos.apply-reassignments');
         Route::get   ('/rejected-qsos/eligible-operators', [RejectedQsoController::class, 'eligibleOperators'])->name('rejected-qsos.eligible-operators');
         Route::delete('/rejected-qsos',                   [RejectedQsoController::class, 'destroy'])->name('rejected-qsos.destroy');
 

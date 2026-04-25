@@ -1962,6 +1962,16 @@
 
             {{-- Table --}}
             <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-gray-200 flex flex-wrap gap-2">
+                    <button @click="processRejectedLogs()" :disabled="rejectedSelected.length === 0 || rejectedProcessing"
+                            class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50">
+                        <span x-text="rejectedProcessing ? 'Processing...' : 'Process Rejected Logs'"></span>
+                    </button>
+                    <button @click="applyReassignments()" :disabled="rejectedSelected.length === 0 || rejectedApplying"
+                            class="bg-green-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-green-700 disabled:opacity-50">
+                        <span x-text="rejectedApplying ? 'Applying...' : 'Apply Reassignments'"></span>
+                    </button>
+                </div>
                 <div x-show="rejectedLoading" class="p-8 text-center text-gray-400">Loading...</div>
                 <div x-show="!rejectedLoading && rejectedData.data.length === 0" class="p-8 text-center text-gray-400">
                     No rejected QSOs found.
@@ -4134,6 +4144,51 @@ function adminPanel() {
                 this.loadRejected();
             } catch (e) { console.error(e); } finally {
                 this.rejectedReassignModal.saving = false;
+            }
+        },
+
+        async processRejectedLogs() {
+            if (!this.rejectedSelected.length) return;
+            this.rejectedProcessing = true;
+            try {
+                const res = await fetch('{{ route('admin.rejected-qsos.process-rejected-logs') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({
+                        event_id: this.rejectedFilter.event_id || 0,
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Failed to process rejected logs');
+                this.loadRejected();
+            } catch (e) { console.error(e); } finally {
+                this.rejectedProcessing = false;
+            }
+        },
+
+        async applyReassignments() {
+            if (!this.rejectedSelected.length) return;
+            this.rejectedApplying = true;
+            try {
+                const res = await fetch('{{ route('admin.rejected-qsos.apply-reassignments') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({
+                        event_id: this.rejectedFilter.event_id || 0,
+                        ids: this.rejectedSelected,
+                    }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.message || 'Failed to apply reassignments');
+                this.loadRejected();
+            } catch (e) { console.error(e); } finally {
+                this.rejectedApplying = false;
             }
         },
 

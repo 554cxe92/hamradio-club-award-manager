@@ -2553,13 +2553,135 @@
     {{-- ── Scheduled Tasks tab ───────────────────────────────────────────────── --}}
     <div x-show="activeTab === 'schedule'" x-cloak>
 
-        <div class="mb-4">
-            <h2 class="text-xl font-bold text-gray-900">{{ __('app.admin.scheduleTitle') }}</h2>
-            <p class="text-sm text-gray-500 mt-1">{{ __('app.admin.scheduleDesc') }}</p>
+        <div class="mb-4 flex items-center justify-between gap-4">
+            <div>
+                <h2 class="text-xl font-bold text-gray-900">{{ __('app.admin.scheduleTitle') }}</h2>
+                <p class="text-sm text-gray-500 mt-1">{{ __('app.admin.scheduleDesc') }}</p>
+            </div>
+            <button @click="scheduleOpenCreate()"
+                    x-show="!scheduleCreating"
+                    class="inline-flex items-center gap-1.5 bg-indigo-600 text-white px-3 py-2 rounded text-sm font-medium hover:bg-indigo-700 transition shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+                {{ __('app.admin.scheduleAddTask') }}
+            </button>
         </div>
 
         <div x-show="scheduleLoading" class="text-sm text-gray-400 py-4">Loading…</div>
         <div x-show="scheduleError" x-text="scheduleError" class="text-sm text-red-600 py-4"></div>
+
+        {{-- ── Create new task form ─────────────────────────────────────────── --}}
+        <div x-show="scheduleCreating" x-cloak class="bg-white border border-indigo-200 rounded-lg p-5 mb-4">
+            <h3 class="font-semibold text-gray-800 mb-4">{{ __('app.admin.scheduleNewTask') }}</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+                {{-- Command dropdown --}}
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleCommand') }}</label>
+                    <select x-ref="commandSelect"
+                            x-model="scheduleCreateForm.commandName"
+                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="">{{ __('app.admin.scheduleSelectCommand') }}</option>
+                    </select>
+                    {{-- description hint for selected command --}}
+                    <p x-show="scheduleCreateForm.commandName"
+                       class="mt-1 text-xs text-gray-400 font-mono"
+                       x-text="scheduleCommandGroups.flatMap(g => g.commands).find(c => c.name === scheduleCreateForm.commandName)?.description ?? ''"></p>
+                </div>
+
+                {{-- Arguments --}}
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleCommandArgs') }}</label>
+                    <input type="text" x-model="scheduleCreateForm.commandArgs"
+                           placeholder="{{ __('app.admin.scheduleCommandArgsHint') }}"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+
+                {{-- Description --}}
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleDescField') }}</label>
+                    <input type="text" x-model="scheduleCreateForm.description"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+
+                {{-- Frequency select --}}
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleFrequency') }}</label>
+                    <select x-model="scheduleCreateForm.frequency"
+                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="everyMinute">{{ __('app.admin.scheduleFreqEveryMin') }}</option>
+                        <option value="hourly">{{ __('app.admin.scheduleFreqHourly') }}</option>
+                        <option value="daily">{{ __('app.admin.scheduleFreqDaily') }}</option>
+                        <option value="weekly">{{ __('app.admin.scheduleFreqWeekly') }}</option>
+                        <option value="custom">{{ __('app.admin.scheduleFreqCustom') }}</option>
+                    </select>
+                </div>
+
+                {{-- Time of day (daily / weekly) --}}
+                <div x-show="['daily','weekly'].includes(scheduleCreateForm.frequency)">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleTimeOfDay') }}</label>
+                    <input type="time" x-model="scheduleCreateForm.time_of_day"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+
+                {{-- Day of week (weekly only) --}}
+                <div x-show="scheduleCreateForm.frequency === 'weekly'">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleDayOfWeek') }}</label>
+                    <select x-model.number="scheduleCreateForm.weekly_day"
+                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        @foreach(['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'] as $i => $day)
+                        <option value="{{ $i }}">{{ $day }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                {{-- Custom cron expression --}}
+                <div x-show="scheduleCreateForm.frequency === 'custom'" class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.scheduleCronExpr') }}</label>
+                    <input type="text" x-model="scheduleCreateForm.cron_expression"
+                           placeholder="* * * * *"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+
+                {{-- Enabled toggle --}}
+                <div class="flex items-center gap-3 sm:col-span-2">
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" x-model="scheduleCreateForm.enabled" class="sr-only peer">
+                        <div class="w-9 h-5 bg-gray-200 peer-focus:ring-2 peer-focus:ring-indigo-400 rounded-full peer peer-checked:bg-indigo-600 transition after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+                    </label>
+                    <span class="text-sm text-gray-700" x-text="scheduleCreateForm.enabled ? '{{ __('app.admin.scheduleEnabled') }}' : '{{ __('app.admin.scheduleDisabled') }}'"></span>
+                </div>
+
+                {{-- Without overlapping toggle --}}
+                <div class="flex items-center gap-3">
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" x-model="scheduleCreateForm.without_overlapping" class="sr-only peer">
+                        <div class="w-9 h-5 bg-gray-200 peer-focus:ring-2 peer-focus:ring-indigo-400 rounded-full peer peer-checked:bg-indigo-600 transition after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+                    </label>
+                    <span class="text-sm text-gray-700">{{ __('app.admin.scheduleWithoutOverlapping') }}</span>
+                </div>
+
+                {{-- Run in background toggle --}}
+                <div class="flex items-center gap-3">
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" x-model="scheduleCreateForm.run_in_background" class="sr-only peer">
+                        <div class="w-9 h-5 bg-gray-200 peer-focus:ring-2 peer-focus:ring-indigo-400 rounded-full peer peer-checked:bg-indigo-600 transition after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+                    </label>
+                    <span class="text-sm text-gray-700">{{ __('app.admin.scheduleRunInBackground') }}</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3 mt-4">
+                <button @click="scheduleSubmitCreate()" :disabled="scheduleCreateSaving"
+                        class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 transition">
+                    <span x-text="scheduleCreateSaving ? '{{ __('app.admin.scheduleCreating') }}' : '{{ __('app.admin.scheduleCreate') }}'"></span>
+                </button>
+                <button @click="scheduleCancelCreate()"
+                        class="text-sm text-gray-500 hover:text-gray-700 px-3 py-2 rounded hover:bg-gray-100 transition">
+                    {{ __('app.admin.scheduleCancel') }}
+                </button>
+                <span x-show="scheduleCreateError" x-text="scheduleCreateError" class="text-sm text-red-600 ml-2"></span>
+            </div>
+        </div>
 
         <template x-for="task in scheduleTasks" :key="task.id">
             <div class="bg-white border border-gray-200 rounded-lg p-5 mb-4">
@@ -2621,6 +2743,12 @@
                                 x-show="scheduleEditing !== task.id"
                                 class="text-xs text-indigo-600 hover:text-indigo-800 font-medium px-2 py-1 rounded hover:bg-indigo-50 transition">
                             {{ __('app.admin.scheduleEdit') }}
+                        </button>
+                        {{-- Delete button --}}
+                        <button @click="scheduleDeleteTask(task)"
+                                x-show="scheduleEditing !== task.id"
+                                class="text-xs text-red-500 hover:text-red-700 font-medium px-2 py-1 rounded hover:bg-red-50 transition">
+                            {{ __('app.admin.scheduleDelete') }}
                         </button>
                     </div>
                 </div>
@@ -2884,6 +3012,12 @@ function adminPanel() {
         scheduleSaving: false,
         scheduleEditError: '',
         scheduleRunningId: null,
+        scheduleCreating: false,
+        scheduleCreateForm: { commandName: '', commandArgs: '', description: '', frequency: 'daily', time_of_day: '00:00', weekly_day: 1, cron_expression: '', enabled: true, without_overlapping: true, run_in_background: false },
+        scheduleCreateSaving: false,
+        scheduleCreateError: '',
+        scheduleCommandGroups: [],
+        scheduleCommandsLoaded: false,
 
         // ── Admin Logbook
         adminLogbook: {
@@ -4127,6 +4261,68 @@ function adminPanel() {
                 this.scheduleEditError = e.message;
             } finally {
                 this.scheduleSaving = false;
+            }
+        },
+        async scheduleOpenCreate() {
+            this.scheduleCreating    = true;
+            this.scheduleCreateError = '';
+            this.scheduleCreateForm  = { commandName: '', commandArgs: '', description: '', frequency: 'daily', time_of_day: '00:00', weekly_day: 1, cron_expression: '', enabled: true, without_overlapping: true, run_in_background: false };
+            if (!this.scheduleCommandsLoaded) {
+                try {
+                    this.scheduleCommandGroups  = await this.apiFetch('{{ route('admin.schedule.commands') }}');
+                    this.scheduleCommandsLoaded = true;
+                } catch (e) {
+                    this.scheduleCreateError = e.message;
+                    return;
+                }
+            }
+            await this.$nextTick();
+            this._buildCommandSelect();
+        },
+        _buildCommandSelect() {
+            const select = this.$refs.commandSelect;
+            if (!select) return;
+            // Remove everything after the placeholder option
+            while (select.options.length > 1) select.remove(1);
+            for (const group of this.scheduleCommandGroups) {
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = group.group;
+                for (const cmd of group.commands) {
+                    const opt = new Option(cmd.name + ' — ' + cmd.description, cmd.name);
+                    optgroup.appendChild(opt);
+                }
+                select.appendChild(optgroup);
+            }
+        },
+        scheduleCancelCreate() {
+            this.scheduleCreating    = false;
+            this.scheduleCreateError = '';
+        },
+        async scheduleSubmitCreate() {
+            this.scheduleCreateSaving = true;
+            this.scheduleCreateError  = '';
+            const args = this.scheduleCreateForm.commandArgs.trim();
+            const command = this.scheduleCreateForm.commandName.trim() + (args ? ' ' + args : '');
+            try {
+                const task = await this.apiFetch('{{ route('admin.schedule.store') }}', {
+                    method: 'POST',
+                    body: JSON.stringify({ ...this.scheduleCreateForm, command }),
+                });
+                this.scheduleTasks.push(task);
+                this.scheduleCreating = false;
+            } catch (e) {
+                this.scheduleCreateError = e.message;
+            } finally {
+                this.scheduleCreateSaving = false;
+            }
+        },
+        async scheduleDeleteTask(task) {
+            if (!confirm('{{ __('app.admin.scheduleConfirmDelete') }}')) return;
+            try {
+                await this.apiFetch(`/admin/schedule/${task.id}`, { method: 'DELETE' });
+                this.scheduleTasks = this.scheduleTasks.filter(t => t.id !== task.id);
+            } catch (e) {
+                alert(e.message);
             }
         },
 

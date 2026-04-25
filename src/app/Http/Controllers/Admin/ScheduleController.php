@@ -52,6 +52,77 @@ class ScheduleController extends Controller
         return response()->json($tasks);
     }
 
+    public function commands(): JsonResponse
+    {
+        $excluded = [
+            '_complete', 'completion', 'help', 'list', 'docs', 'serve',
+            'tinker', 'pail', 'test', 'db', 'invoke-serialized-closure',
+        ];
+        $excludedNamespaces = ['make', 'sail', 'stub', 'vendor', 'install', 'lang'];
+
+        $grouped = collect(Artisan::all())
+            ->filter(function ($command, string $name) use ($excluded, $excludedNamespaces) {
+                if (in_array($name, $excluded, true)) {
+                    return false;
+                }
+                $namespace = str_contains($name, ':') ? explode(':', $name)[0] : null;
+                if ($namespace && in_array($namespace, $excludedNamespaces, true)) {
+                    return false;
+                }
+                return true;
+            })
+            ->map(fn ($cmd, string $name) => [
+                'name'        => $name,
+                'description' => $cmd->getDescription(),
+            ])
+            ->sortBy('name')
+            ->groupBy(fn (array $item) => str_contains($item['name'], ':') ? explode(':', $item['name'])[0] : '_general');
+
+        $result = $grouped->map(fn ($cmds, string $group) => [
+            'group'    => $group === '_general' ? 'General' : ucfirst($group),
+            'commands' => $cmds->values(),
+        ])->values();
+
+        return response()->json($result);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'command'         => 'required|string|max:255|unique:scheduled_tasks,command',
+            'description'     => 'required|string|max:255',
+            'frequency'       => 'required|in:everyMinute,hourly,daily,weekly,custom',
+            'time_of_day'     => 'nullable|regex:/^\d{2}:\d{2}$/',
+            'weekly_day'      => 'nullable|integer|min:0|max:6',
+            'cron_expression' => 'nullable|string|max:100',
+            'enabled'             => 'boolean',
+            'without_overlapping' => 'boolean',
+            'run_in_background'   => 'boolean',
+        ]);
+
+        $task = ScheduledTask::create($data);
+
+        return response()->json([
+            'id'              => $task->id,
+            'command'         => $task->command,
+            'description'     => $task->description,
+            'frequency'       => $task->frequency,
+            'time_of_day'     => $task->time_of_day,
+            'weekly_day'      => $task->weekly_day,
+            'cron_expression' => $task->cron_expression,
+            'enabled'              => $task->enabled,
+            'without_overlapping'  => $task->without_overlapping,
+            'run_in_background'    => $task->run_in_background,
+            'human_frequency' => $task->humanFrequency(),
+            'next_run'        => $task->nextRun(),
+            'last_status'     => null,
+            'last_run'        => null,
+            'last_output'     => null,
+            'last_duration'   => null,
+            'recent_logs'     => [],
+        ], 201);
+    }
+
     public function update(Request $request, ScheduledTask $task): JsonResponse
     {
         $data = $request->validate([
@@ -97,5 +168,12 @@ class ScheduleController extends Controller
         $taskLog->finish($exitCode, $output);
 
         return response()->json(['ok' => $exitCode === 0, 'output' => $output ?: null]);
+    }
+
+    public function destroy(ScheduledTask $task): JsonResponse
+    {
+        $task->delete();
+
+        return response()->json(['ok' => true]);
     }
 }

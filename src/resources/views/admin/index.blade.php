@@ -1963,11 +1963,11 @@
             {{-- Table --}}
             <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                 <div class="p-4 border-b border-gray-200 flex flex-wrap gap-2">
-                    <button @click="processRejectedLogs()" :disabled="!rejectedFilter.event_id || rejectedProcessing"
+                    <button @click="processRejectedLogs()" :disabled="rejectedProcessing"
                             class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50">
                         <span x-text="rejectedProcessing ? 'Processing...' : 'Process Rejected Logs'"></span>
                     </button>
-                    <button @click="applyReassignments()" :disabled="rejectedSelected.length === 0 || !rejectedFilter.event_id || rejectedApplying"
+                    <button @click="applyReassignments()" :disabled="rejectedSelected.length === 0 || rejectedApplying"
                             class="bg-green-600 text-white px-4 py-2 rounded text-sm font-semibold hover:bg-green-700 disabled:opacity-50">
                         <span x-text="rejectedApplying ? 'Applying...' : 'Apply Reassignments'"></span>
                     </button>
@@ -4150,18 +4150,20 @@ function adminPanel() {
         },
 
         async processRejectedLogs() {
-            if (!this.rejectedFilter.event_id) return;
             this.rejectedProcessing = true;
             try {
+                const params = new URLSearchParams();
+                if (this.rejectedFilter.event_id) params.set('event_id', this.rejectedFilter.event_id);
+                if (this.rejectedFilter.user_id)  params.set('user_id',  this.rejectedFilter.user_id);
+                if (this.rejectedFilter.date_from) params.set('date_from', this.rejectedFilter.date_from);
+                if (this.rejectedFilter.date_to)   params.set('date_to',   this.rejectedFilter.date_to);
                 const res = await fetch('{{ route('admin.rejected-qsos.process-rejected-logs') }}', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json',
+                        'Content-Type': 'application/x-www-form-urlencoded',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                     },
-                    body: JSON.stringify({
-                        event_id: this.rejectedFilter.event_id,
-                    }),
+                    body: params.toString(),
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.message || 'Failed to process rejected logs');
@@ -4172,7 +4174,7 @@ function adminPanel() {
         },
 
         async applyReassignments() {
-            if (!this.rejectedSelected.length || !this.rejectedFilter.event_id) return;
+            if (!this.rejectedSelected.length) return;
             this.rejectedApplying = true;
             try {
                 const res = await fetch('{{ route('admin.rejected-qsos.apply-reassignments') }}', {
@@ -4181,10 +4183,7 @@ function adminPanel() {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                     },
-                    body: JSON.stringify({
-                        event_id: this.rejectedFilter.event_id,
-                        ids: this.rejectedSelected,
-                    }),
+                    body: JSON.stringify({ ids: this.rejectedSelected }),
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.message || 'Failed to apply reassignments');

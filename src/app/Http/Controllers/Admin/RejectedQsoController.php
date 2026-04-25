@@ -204,108 +204,120 @@ class RejectedQsoController extends Controller
     }
 
     /**
-     * Analyse all rejected QSOs for an event and mark which ones have a suggested operator.
-     * Sets reassignment_timestamp on matched records so the table reflects the suggestion.
+     * Analyse all rejected QSOs currently visible (respecting optional filters) and mark
+     * which ones have a suggested operator by setting reassignment_timestamp.
+     * No event selection required — events are derived from each record.
      */
     public function processRejectedLogs(Request $request): JsonResponse
     {
-        $validated = $request->validate([
-            'event_id' => 'required|integer|exists:events,id',
-        ]);
+        $query = RejectedQso::query();
+        if ($request->filled('event_id')) {
+            $query->where('event_id', $request->integer('event_id'));
+        }
+        if ($request->filled('user_id')) {
+            $query->where('user_id', $request->integer('user_id'));
+        }
+        if ($request->filled('date_from')) {
+            $query->where('qso_date', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $query->where('qso_date', '<=', $request->date_to . ' 23:59:59');
+        }
 
-        $event        = \App\Models\Event::findOrFail($validated['event_id']);
-        $rejectedQsos = RejectedQso::where('event_id', $event->id)->get();
+        $service  = new ReassignmentService();
+        $marked   = 0;
+        $total    = 0;
 
-        $service = new ReassignmentService();
-        $results = $service->processRejectedQsos($event, $rejectedQsos);
-
-        $marked = 0;
-        foreach ($results as $result) {
-            if ($result['reassigned_to']) {
-                RejectedQso::where('id', $result['id'])
-                    ->update(['reassignment_timestamp' => now()]);
-                $marked++;
+        foreach ($query->get()->groupBy('event_id') as $eventId => $group) {
+            $event = \App\Models\Event::find($eventId);
+            if (!$event) {
+                continue;
+            }
+            $results = $service->processRejectedQsos($event, $group);
+            $total  += count($results);
+            foreach ($results as $result) {
+                if ($result['reassigned_to']) {
+                    RejectedQso::where('id', $result['id'])
+                        ->update(['reassignment_timestamp' => now()]);
+                    $marked++;
+                }
             }
         }
 
-        return response()->json(['ok' => true, 'marked' => $marked, 'total' => count($results)]);
+        return response()->json(['ok' => true, 'marked' => $marked, 'total' => $total]);
     }
 
     /**
-     * Apply automatic reassignments to rejected QSOs.
+     * Apply automatic reassignments to selected rejected QSOs.
+     * event_id is derived from each record — no filter required.
      */
     public function applyReassignments(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'event_id' => 'required|integer|exists:events,id',
-            'ids'      => 'required|array|min:1',
-            'ids.*'    => 'integer|exists:rejected_qsos,id',
+            'ids'   => 'required|array|min:1',
+            'ids.*' => 'integer|exists:rejected_qsos,id',
         ]);
 
-        $event = \App\Models\Event::findOrFail($validated['event_id']);
-        $rejectedQsos = RejectedQso::whereIn('id', $validated['ids'])->get();
+        $service      = new ReassignmentService();
+        $dxccLookup   = app(DxccLookupService::class);
+        $imported     = 0;
 
-        $reassignmentService = new ReassignmentService();
-        $results = $reassignmentService->processRejectedQsos($event, $rejectedQsos);
-
-        // Apply the reassignments
-        $imported = 0;
-        foreach ($rejectedQsos as $rq) {
-            // Find the operator who should get this QSO
-            $reassignedTo = null;
-            foreach ($results as $result) {
-                if ($result['id'] == $rq->id) {
-                    $reassignedTo = $result['reassigned_to'];
-                    break;
-                }
+        foreach (RejectedQso::whereIn('id', $validated['ids'])->get()->groupBy('event_id') as $eventId => $group) {
+            $event = \App\Models\Event::find($eventId);
+            if (!$event) {
+                continue;
             }
 
-            if ($reassignedTo) {
-                // Find the user by callsign
-                $user = \App\Models\User::whereHas('profile', function ($q) use ($reassignedTo) {
-                    $q->where('callsign', $reassignedTo);
-                })->first();
+            $results = $service->processRejectedQsos($event, $group);
+            $byId    = collect($results)->keyBy('id');
 
-                if ($user) {
-                    $log = QsoLog::firstOrCreate(
-                        [
-                            'event_id'   => $rq->event_id,
-                            'profile_id' => $user->profile->id,
-                            'filename'   => 'Automatically Reassigned QSO',
-                        ],
-                        [
-                            'storage_path' => 'reassigned',
-                            'uploaded_at'  => now(),
-                        ]
-                    );
-
-                    $dxccLookup = app(DxccLookupService::class);
-                    $dxcc = $dxccLookup->lookup($rq->call);
-
-                    Qso::create([
-                        'log_id'   => $log->id,
-                        'call'     => $rq->call,
-                        'band'     => $rq->band,
-                        'mode'     => $rq->mode,
-                        'submode'  => $rq->submode,
-                        'freq'     => $rq->freq,
-                        'qso_date' => $rq->qso_date,
-                        'rst_sent' => $rq->rst_sent,
-                        'rst_rcvd' => $rq->rst_rcvd,
-                        'dxcc'     => $dxcc['dxcc'] ?? null,
-                        'country'  => $dxcc['country'] ?? null,
-                        'cont'     => $dxcc['cont'] ?? null,
-                        'cqz'      => $dxcc['cqz'] ?? null,
-                        'ituz'     => $dxcc['ituz'] ?? null,
-                    ]);
-
-                    // Update the rejected QSO with reassignment timestamp
-                    $rq->reassignment_timestamp = now();
-                    $rq->save();
-
-                    $rq->delete();
-                    $imported++;
+            foreach ($group as $rq) {
+                $reassignedTo = $byId[$rq->id]['reassigned_to'] ?? null;
+                if (!$reassignedTo) {
+                    continue;
                 }
+
+                $user = \App\Models\User::whereHas('profile', fn($q) => $q->where('callsign', $reassignedTo))
+                    ->with('profile')
+                    ->first();
+
+                if (!$user) {
+                    continue;
+                }
+
+                $log = QsoLog::firstOrCreate(
+                    [
+                        'event_id'   => $rq->event_id,
+                        'profile_id' => $user->profile->id,
+                        'filename'   => 'Automatically Reassigned QSO',
+                    ],
+                    [
+                        'storage_path' => 'reassigned',
+                        'uploaded_at'  => now(),
+                    ]
+                );
+
+                $dxcc = $dxccLookup->lookup($rq->call);
+
+                Qso::create([
+                    'log_id'   => $log->id,
+                    'call'     => $rq->call,
+                    'band'     => $rq->band,
+                    'mode'     => $rq->mode,
+                    'submode'  => $rq->submode,
+                    'freq'     => $rq->freq,
+                    'qso_date' => $rq->qso_date,
+                    'rst_sent' => $rq->rst_sent,
+                    'rst_rcvd' => $rq->rst_rcvd,
+                    'dxcc'     => $dxcc['dxcc'] ?? null,
+                    'country'  => $dxcc['country'] ?? null,
+                    'cont'     => $dxcc['cont'] ?? null,
+                    'cqz'      => $dxcc['cqz'] ?? null,
+                    'ituz'     => $dxcc['ituz'] ?? null,
+                ]);
+
+                $rq->delete();
+                $imported++;
             }
         }
 

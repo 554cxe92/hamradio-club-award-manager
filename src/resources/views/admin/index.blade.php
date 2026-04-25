@@ -2325,7 +2325,7 @@
             <div class="flex flex-wrap gap-4 items-end">
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Event</label>
-                    <select x-model="adminLogbook.eventId" @change="loadAdminLogbook()"
+                    <select x-model="adminLogbook.eventId" @change="adminLogbook.page = 1; loadAdminLogbook()"
                             class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
                         <option value="">All events</option>
                         @foreach($events as $event)
@@ -2335,7 +2335,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Operator</label>
-                    <select x-model="adminLogbook.userId" @change="loadAdminLogbook()"
+                    <select x-model="adminLogbook.userId" @change="adminLogbook.page = 1; loadAdminLogbook()"
                             class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
                         <option value="">All operators</option>
                         @foreach($users as $user)
@@ -2347,17 +2347,17 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Date from</label>
-                    <input type="date" x-model="adminLogbook.dateFrom" @change="loadAdminLogbook()"
+                    <input type="date" x-model="adminLogbook.dateFrom" @change="adminLogbook.page = 1; loadAdminLogbook()"
                            class="border border-gray-300 rounded px-3 py-2 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Date to</label>
-                    <input type="date" x-model="adminLogbook.dateTo" @change="loadAdminLogbook()"
+                    <input type="date" x-model="adminLogbook.dateTo" @change="adminLogbook.page = 1; loadAdminLogbook()"
                            class="border border-gray-300 rounded px-3 py-2 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Band</label>
-                    <select x-model="adminLogbook.band" @change="loadAdminLogbook()"
+                    <select x-model="adminLogbook.band" @change="adminLogbook.page = 1; loadAdminLogbook()"
                             class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
                         <option value="">All bands</option>
                         <option value="160m">160m</option>
@@ -2377,7 +2377,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Mode</label>
-                    <select x-model="adminLogbook.mode" @change="loadAdminLogbook()"
+                    <select x-model="adminLogbook.mode" @change="adminLogbook.page = 1; loadAdminLogbook()"
                             class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
                         <option value="">All modes</option>
                         <option value="CW">CW</option>
@@ -2455,6 +2455,15 @@
                     </template>
                 </tbody>
             </table>
+            <div x-show="adminLogbook.last_page > 1" class="px-4 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-sm text-gray-600">
+                <span>{{ __('app.admin.page') }} <span x-text="adminLogbook.current_page"></span> {{ __('app.admin.of') }} <span x-text="adminLogbook.last_page"></span> &mdash; <span x-text="adminLogbook.total"></span> QSOs</span>
+                <div class="flex gap-2">
+                    <button @click="adminLogbook.page--; loadAdminLogbook()" :disabled="adminLogbook.current_page <= 1"
+                            class="px-3 py-1 rounded border border-gray-300 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed">&#8592;</button>
+                    <button @click="adminLogbook.page++; loadAdminLogbook()" :disabled="adminLogbook.current_page >= adminLogbook.last_page"
+                            class="px-3 py-1 rounded border border-gray-300 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed">&#8594;</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -3101,6 +3110,10 @@ function adminPanel() {
             dxccOpen: false,
             data: [],
             loading: false,
+            page: 1,
+            current_page: 1,
+            last_page: 1,
+            total: 0,
         },
 
         // ── Backup
@@ -3198,6 +3211,11 @@ function adminPanel() {
             if (this.activeTab === 'schedule') this.loadSchedule();
             if (this.activeTab === 'config')   this.loadMailConfig();
             if (this.activeTab === 'stats')    this.loadStats();
+            if (this.activeTab === 'logbook') {
+                this._logbookInitLoaded = true;
+                this.loadDxccCountries();
+                this.loadAdminLogbook();
+            }
 
             this.loadLogs();
             this.$watch('newEvent.callsign', value => {
@@ -3211,6 +3229,7 @@ function adminPanel() {
                 if (tab === 'logbook' && !this._logbookInitLoaded) {
                     this._logbookInitLoaded = true;
                     this.loadDxccCountries();
+                    this.loadAdminLogbook();
                 }
                 if (tab === 'sessions' && !this._sessionsInitLoaded) {
                     this._sessionsInitLoaded = true;
@@ -4260,16 +4279,20 @@ function adminPanel() {
             this.adminLogbook.loading = true;
             try {
                 const params = new URLSearchParams();
-                if (this.adminLogbook.eventId) params.set('event_id', this.adminLogbook.eventId);
-                if (this.adminLogbook.userId) params.set('user_id', this.adminLogbook.userId);
-                if (this.adminLogbook.dateFrom) params.set('date_from', this.adminLogbook.dateFrom);
-                if (this.adminLogbook.dateTo) params.set('date_to', this.adminLogbook.dateTo);
-                if (this.adminLogbook.band) params.set('band', this.adminLogbook.band);
-                if (this.adminLogbook.mode) params.set('mode', this.adminLogbook.mode);
+                params.set('page', this.adminLogbook.page);
+                if (this.adminLogbook.eventId)   params.set('event_id', this.adminLogbook.eventId);
+                if (this.adminLogbook.userId)     params.set('user_id', this.adminLogbook.userId);
+                if (this.adminLogbook.dateFrom)   params.set('date_from', this.adminLogbook.dateFrom);
+                if (this.adminLogbook.dateTo)     params.set('date_to', this.adminLogbook.dateTo);
+                if (this.adminLogbook.band)       params.set('band', this.adminLogbook.band);
+                if (this.adminLogbook.mode)       params.set('mode', this.adminLogbook.mode);
                 if (this.adminLogbook.dxccNumber) params.set('dxcc', this.adminLogbook.dxccNumber);
-                
-                const data = await this.apiFetch(`/admin/logbook?${params}`);
-                this.adminLogbook.data = data;
+
+                const res = await this.apiFetch(`/admin/logbook?${params}`);
+                this.adminLogbook.data         = res.data         ?? [];
+                this.adminLogbook.current_page = res.current_page ?? 1;
+                this.adminLogbook.last_page    = res.last_page    ?? 1;
+                this.adminLogbook.total        = res.total        ?? 0;
             } catch (e) {
                 console.error('Failed to load admin logbook:', e);
             } finally {
@@ -4296,16 +4319,18 @@ function adminPanel() {
         },
 
         selectDxcc(entity) {
-            this.adminLogbook.dxccQuery = entity.name;
+            this.adminLogbook.dxccQuery  = entity.name;
             this.adminLogbook.dxccNumber = entity.dxcc;
-            this.adminLogbook.dxccOpen = false;
+            this.adminLogbook.dxccOpen   = false;
+            this.adminLogbook.page       = 1;
             this.loadAdminLogbook();
         },
 
         clearDxcc() {
-            this.adminLogbook.dxccQuery = '';
+            this.adminLogbook.dxccQuery  = '';
             this.adminLogbook.dxccNumber = null;
-            this.adminLogbook.dxccOpen = false;
+            this.adminLogbook.dxccOpen   = false;
+            this.adminLogbook.page       = 1;
             this.loadAdminLogbook();
         },
 

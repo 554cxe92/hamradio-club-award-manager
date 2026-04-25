@@ -384,6 +384,45 @@ class AdifUploadPipelineTest extends TestCase
         $this->assertDatabaseHas('rejected_qsos', ['call' => 'F5ABC', 'reason' => 'band_mode_conflict']);
     }
 
+    public function test_qso_matches_correct_session_when_two_sessions_overlap_in_time(): void
+    {
+        // Operator has two simultaneous sessions on different band/modes.
+        // A QSO must be accepted if it matches one of them exactly, even if
+        // the other session covers the same time window with a different band/mode.
+        Storage::fake('uploads');
+        $user  = $this->makeOperator('HB9ABC');
+        $event = $this->makeEvent();
+        $this->authorizeForEvent($user, $event);
+
+        OperatorSession::create([
+            'event_id' => $event->id, 'user_id' => $user->id,
+            'operator_callsign' => 'HB9ABC',
+            'band' => '20m', 'mode' => 'SSB',
+            'started_at' => '2025-01-01 10:00:00', 'ended_at' => '2025-01-01 12:00:00',
+        ]);
+        OperatorSession::create([
+            'event_id' => $event->id, 'user_id' => $user->id,
+            'operator_callsign' => 'HB9ABC',
+            'band' => '40m', 'mode' => 'CW',
+            'started_at' => '2025-01-01 10:00:00', 'ended_at' => '2025-01-01 12:00:00',
+        ]);
+
+        $adif = $this->makeAdif([
+            ['call' => 'G4XYZ', 'date' => '20250101', 'time' => '1100', 'band' => '20M', 'mode' => 'SSB'], // matches session 1
+            ['call' => 'DK1A',  'date' => '20250101', 'time' => '1100', 'band' => '40M', 'mode' => 'CW'],  // matches session 2
+        ]);
+        $file = UploadedFile::fake()->createWithContent('test.adi', $adif);
+
+        $response = $this->withoutMiddleware()->actingAs($user)
+            ->post(route('dashboard.upload.store'), ['file' => $file, 'event_id' => $event->id]);
+
+        $response->assertJsonPath('imported', 2);
+        $this->assertDatabaseHas('qsos', ['call' => 'G4XYZ']);
+        $this->assertDatabaseHas('qsos', ['call' => 'DK1A']);
+        $this->assertDatabaseMissing('rejected_qsos', ['call' => 'G4XYZ']);
+        $this->assertDatabaseMissing('rejected_qsos', ['call' => 'DK1A']);
+    }
+
     // ── Deduplication ─────────────────────────────────────────────────────────
 
     public function test_duplicate_qso_is_not_imported_twice(): void

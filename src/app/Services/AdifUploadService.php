@@ -119,14 +119,17 @@ class AdifUploadService
         $filteredOutDate = $before - count($records);
 
         // ── Filter: live session intervals (On Air → QRT) ─────────────────────
+        // Fetch band and mode so we can distinguish two rejection reasons:
+        //   outside_session   – QSO timestamp not covered by any of the operator's sessions
+        //   band_mode_conflict – timestamp IS covered but QSO band/mode ≠ session band/mode
         $sessions = OperatorSession::where('event_id', $event->id)
             ->where('user_id', $targetUserId)
             ->whereNotNull('ended_at')
-            ->get(['started_at', 'ended_at']);
+            ->get(['started_at', 'ended_at', 'band', 'mode']);
 
         $filteredOutSlot = 0;
-        $rejectedRecords = [];
-        $toReject = [];
+        $rejectedRecords = [];   // [['record' => $r, 'reason' => '...']]
+        $toReject        = [];   // same structure
 
         if ($sessions->isNotEmpty()) {
             $before   = count($records);
@@ -136,37 +139,44 @@ class AdifUploadService
                 $dt = $this->parser->adifDateToDateTime($r['QSO_DATE'], $r['TIME_ON'] ?? '');
                 if (!$dt) continue;
 
-                $inSession = false;
+                ['mode' => $qsoMode] = $this->parser->normalizeMode($r['MODE'] ?? null, $r['SUBMODE'] ?? null);
+                $qsoBand = !empty($r['BAND']) ? strtolower($r['BAND']) : null;
+
+                $inTimeWindow      = false;
+                $inMatchingSession = false;
+
                 foreach ($sessions as $session) {
                     if ($dt >= $session->started_at && $dt <= $session->ended_at) {
-                        $inSession = true;
-                        break;
+                        $inTimeWindow = true;
+                        if ($session->band === $qsoBand && $session->mode === $qsoMode) {
+                            $inMatchingSession = true;
+                            break;
+                        }
                     }
                 }
 
-                if ($inSession) {
+                if ($inMatchingSession) {
                     $accepted[] = $r;
+                } elseif ($inTimeWindow) {
+                    $toReject[] = ['record' => $r, 'reason' => 'band_mode_conflict'];
                 } else {
-                    $toReject[] = $r;
+                    $toReject[] = ['record' => $r, 'reason' => 'outside_session'];
                 }
             }
             $records = $accepted;
             $filteredOutSlot = $before - count($records);
         }
 
-        // Filter out QSOs that already exist in qsos or rejected_qsos tables
-        foreach ($toReject as $r) {
+        // Deduplicate against existing qsos / rejected_qsos before persisting
+        foreach ($toReject as ['record' => $r, 'reason' => $reason]) {
             if (empty($r['QSO_DATE'])) continue;
             $dt = $this->parser->adifDateToDateTime($r['QSO_DATE'], $r['TIME_ON'] ?? '');
             if (!$dt) continue;
 
-            ['mode' => $mode, 'submode' => $submode] =
-                $this->parser->normalizeMode($r['MODE'] ?? null, $r['SUBMODE'] ?? null);
-
+            ['mode' => $mode] = $this->parser->normalizeMode($r['MODE'] ?? null, $r['SUBMODE'] ?? null);
             $call = strtoupper($r['CALL'] ?? '');
             $band = !empty($r['BAND']) ? strtolower($r['BAND']) : null;
 
-            // Check if QSO already exists in qsos table (validated/reassigned)
             $existsInQsos = Qso::whereHas('log', fn($q) => $q->where('event_id', $event->id))
                 ->where('call', $call)
                 ->where('qso_date', $dt->format('Y-m-d H:i:s'))
@@ -174,7 +184,6 @@ class AdifUploadService
                 ->where('mode', $mode)
                 ->exists();
 
-            // Check if QSO already exists in rejected_qsos table
             $existsInRejected = RejectedQso::where('event_id', $event->id)
                 ->where('call', $call)
                 ->where('qso_date', $dt->format('Y-m-d H:i:s'))
@@ -183,14 +192,14 @@ class AdifUploadService
                 ->exists();
 
             if (!$existsInQsos && !$existsInRejected) {
-                $rejectedRecords[] = $r;
+                $rejectedRecords[] = ['record' => $r, 'reason' => $reason];
             }
         }
 
         // Persist rejected QSOs for admin review
         if (!empty($rejectedRecords)) {
             $rejectedRows = [];
-            foreach ($rejectedRecords as $r) {
+            foreach ($rejectedRecords as ['record' => $r, 'reason' => $reason]) {
                 ['mode' => $rMode, 'submode' => $rSubmode] =
                     $this->parser->normalizeMode($r['MODE'] ?? null, $r['SUBMODE'] ?? null);
                 $rDt = $this->parser->adifDateToDateTime($r['QSO_DATE'], $r['TIME_ON'] ?? '');
@@ -206,7 +215,7 @@ class AdifUploadService
                     'qso_date'   => $rDt ? $rDt->format('Y-m-d H:i:s') : now()->format('Y-m-d H:i:s'),
                     'rst_sent'   => $r['RST_SENT'] ?? null,
                     'rst_rcvd'   => $r['RST_RCVD'] ?? null,
-                    'reason'     => 'outside_session',
+                    'reason'     => $reason,
                     'raw_fields' => json_encode($r),
                     'created_at' => now(),
                     'updated_at' => now(),

@@ -1910,7 +1910,7 @@
             <div class="flex flex-wrap gap-3 items-end">
                 <div>
                     <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Event</label>
-                    <select x-model="rejectedFilter.event_id" @change="loadRejected()"
+                    <select x-model="rejectedFilter.event_id" @change="rejectedPage = 1; loadRejected()"
                             class="border border-gray-300 rounded px-2 py-1.5 text-sm">
                         <option value="">All events</option>
                         @foreach($events as $ev)
@@ -1920,7 +1920,7 @@
                 </div>
                 <div>
                     <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Operator</label>
-                    <select x-model="rejectedFilter.user_id" @change="loadRejected()"
+                    <select x-model="rejectedFilter.user_id" @change="rejectedPage = 1; loadRejected()"
                             class="border border-gray-300 rounded px-2 py-1.5 text-sm">
                         <option value="">All operators</option>
                         @foreach($users as $u)
@@ -1932,13 +1932,32 @@
                 </div>
                 <div>
                     <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Date from</label>
-                    <input type="date" x-model="rejectedFilter.date_from" @change="loadRejected()"
+                    <input type="date" x-model="rejectedFilter.date_from" @change="rejectedPage = 1; loadRejected()"
                            class="border border-gray-300 rounded px-2 py-1.5 text-sm">
                 </div>
                 <div>
                     <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Date to</label>
-                    <input type="date" x-model="rejectedFilter.date_to" @change="loadRejected()"
+                    <input type="date" x-model="rejectedFilter.date_to" @change="rejectedPage = 1; loadRejected()"
                            class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Status</label>
+                    <select x-model="rejectedFilter.status" @change="rejectedPage = 1; loadRejected()"
+                            class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                        <option value="">All</option>
+                        <option value="VALID">VALID only</option>
+                        <option value="NOT_VALID">NOT_VALID only</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Reason</label>
+                    <select x-model="rejectedFilter.reason" @change="rejectedPage = 1; loadRejected()"
+                            class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                        <option value="">All reasons</option>
+                        <option value="VALID_qso_no_timeslot_no_conflict">No timeslot</option>
+                        <option value="VALID_qso_session_wrong_band_mode">Wrong band/mode</option>
+                        <option value="INVALID_qso_conflict_timeslot_another_operator">Slot conflict</option>
+                    </select>
                 </div>
             </div>
 
@@ -1949,10 +1968,6 @@
                 <button @click="rejectedValidate()"
                         class="px-3 py-1 bg-green-600 text-white text-xs font-bold rounded hover:bg-green-700">
                     Validate
-                </button>
-                <button @click="openReassignModal()"
-                        class="px-3 py-1 bg-blue-600 text-white text-xs font-bold rounded hover:bg-blue-700">
-                    Reassign
                 </button>
                 <button @click="rejectedDelete()"
                         class="px-3 py-1 bg-red-600 text-white text-xs font-bold rounded hover:bg-red-700">
@@ -1979,7 +1994,9 @@
                             <th class="px-3 py-2">Date / Time</th>
                             <th class="px-3 py-2">Event</th>
                             <th class="px-3 py-2">Operator</th>
+                            <th class="px-3 py-2">Status</th>
                             <th class="px-3 py-2">Reason</th>
+                            <th class="px-3 py-2">Comment</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
@@ -1997,63 +2014,33 @@
                                 <td class="px-3 py-2 font-mono text-xs" x-text="rq.event?.callsign || '-'"></td>
                                 <td class="px-3 py-2 font-mono text-xs" x-text="rq.user?.profile?.callsign || '-'"></td>
                                 <td class="px-3 py-2">
-                                    <span class="px-2 py-0.5 bg-yellow-100 text-yellow-700 text-[10px] font-bold uppercase rounded-full"
-                                          x-text="rq.reason.replace('_', ' ')"></span>
+                                    <span :class="rq.status === 'VALID'
+                                            ? 'bg-green-100 text-green-700'
+                                            : rq.status === 'NOT_VALID'
+                                                ? 'bg-red-100 text-red-700'
+                                                : 'bg-gray-100 text-gray-500'"
+                                          class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full"
+                                          x-text="rq.status || '—'"></span>
                                 </td>
+                                <td class="px-3 py-2">
+                                    <span class="px-2 py-0.5 bg-yellow-100 text-yellow-700 text-[10px] font-bold uppercase rounded-full"
+                                          x-text="reasonLabel(rq.reason)"></span>
+                                </td>
+                                <td class="px-3 py-2 text-xs text-gray-600" x-text="rq.comment || '—'"></td>
                             </tr>
                         </template>
                     </tbody>
                 </table>
-            </div>
-
-            {{-- Pagination info --}}
-            <div x-show="rejectedData.total > 0" class="text-xs text-gray-400">
-                Showing <span x-text="rejectedData.data.length"></span> of <span x-text="rejectedData.total"></span> rejected QSOs
-            </div>
-        </div>
-    </div>
-
-    {{-- ── Reassign modal ────────────────────────────────────────────────────── --}}
-    <div x-show="rejectedReassignModal.open" x-cloak
-         class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
-         @click.self="rejectedReassignModal.open = false">
-        <div class="bg-white rounded-lg shadow-xl w-full max-w-sm p-6 space-y-4">
-            <div class="flex items-center justify-between">
-                <h3 class="text-base font-semibold text-gray-900">Reassign QSOs</h3>
-                <button @click="rejectedReassignModal.open = false" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
-            </div>
-
-            <p class="text-sm text-gray-500">
-                Select an operator who was on air at that time with matching band/mode:
-            </p>
-
-            <div x-show="rejectedReassignModal.operators.length === 0" class="text-sm text-gray-400 italic">
-                No eligible operators found for this time/band/mode.
-            </div>
-
-            <div class="space-y-1">
-                <template x-for="op in rejectedReassignModal.operators" :key="op.user_id">
-                    <label class="flex items-center gap-2 px-3 py-2 border rounded-lg cursor-pointer hover:bg-gray-50"
-                           :class="rejectedReassignModal.targetUserId == op.user_id ? 'border-blue-500 bg-blue-50' : 'border-gray-200'">
-                        <input type="radio" name="reassign_target" :value="op.user_id"
-                               x-model="rejectedReassignModal.targetUserId"
-                               class="text-blue-600">
-                        <span class="font-mono font-bold text-sm" x-text="op.callsign"></span>
-                        <span class="text-[10px] text-gray-400" x-text="op.band.toUpperCase() + ' / ' + op.mode"></span>
-                    </label>
-                </template>
-            </div>
-
-            <div class="flex justify-end gap-3 pt-2">
-                <button @click="rejectedReassignModal.open = false"
-                        class="px-4 py-2 rounded text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50">
-                    Cancel
-                </button>
-                <button @click="submitReassign()"
-                        :disabled="!rejectedReassignModal.targetUserId || rejectedReassignModal.saving"
-                        class="bg-blue-600 text-white px-5 py-2 rounded text-sm font-semibold hover:bg-blue-700 disabled:opacity-50">
-                    <span x-text="rejectedReassignModal.saving ? 'Saving...' : 'Reassign'"></span>
-                </button>
+                {{-- Pagination --}}
+                <div x-show="rejectedData.last_page > 1" class="px-4 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-sm text-gray-600">
+                    <span>Page <span x-text="rejectedData.current_page"></span> of <span x-text="rejectedData.last_page"></span> &mdash; <span x-text="rejectedData.total"></span> total</span>
+                    <div class="flex gap-2">
+                        <button @click="rejectedPage--; loadRejected()" :disabled="rejectedData.current_page <= 1"
+                                class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-40">Prev</button>
+                        <button @click="rejectedPage++; loadRejected()" :disabled="rejectedData.current_page >= rejectedData.last_page"
+                                class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-40">Next</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -2295,7 +2282,7 @@
             <div class="flex flex-wrap gap-4 items-end">
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Event</label>
-                    <select x-model="adminLogbook.eventId" @change="loadAdminLogbook()"
+                    <select x-model="adminLogbook.eventId" @change="adminLogbook.page = 1; loadAdminLogbook()"
                             class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
                         <option value="">All events</option>
                         @foreach($events as $event)
@@ -2305,7 +2292,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Operator</label>
-                    <select x-model="adminLogbook.userId" @change="loadAdminLogbook()"
+                    <select x-model="adminLogbook.userId" @change="adminLogbook.page = 1; loadAdminLogbook()"
                             class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
                         <option value="">All operators</option>
                         @foreach($users as $user)
@@ -2317,17 +2304,17 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Date from</label>
-                    <input type="date" x-model="adminLogbook.dateFrom" @change="loadAdminLogbook()"
+                    <input type="date" x-model="adminLogbook.dateFrom" @change="adminLogbook.page = 1; loadAdminLogbook()"
                            class="border border-gray-300 rounded px-3 py-2 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Date to</label>
-                    <input type="date" x-model="adminLogbook.dateTo" @change="loadAdminLogbook()"
+                    <input type="date" x-model="adminLogbook.dateTo" @change="adminLogbook.page = 1; loadAdminLogbook()"
                            class="border border-gray-300 rounded px-3 py-2 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Band</label>
-                    <select x-model="adminLogbook.band" @change="loadAdminLogbook()"
+                    <select x-model="adminLogbook.band" @change="adminLogbook.page = 1; loadAdminLogbook()"
                             class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
                         <option value="">All bands</option>
                         <option value="160m">160m</option>
@@ -2347,7 +2334,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Mode</label>
-                    <select x-model="adminLogbook.mode" @change="loadAdminLogbook()"
+                    <select x-model="adminLogbook.mode" @change="adminLogbook.page = 1; loadAdminLogbook()"
                             class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
                         <option value="">All modes</option>
                         <option value="CW">CW</option>
@@ -2425,6 +2412,15 @@
                     </template>
                 </tbody>
             </table>
+            <div x-show="adminLogbook.last_page > 1" class="px-4 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-sm text-gray-600">
+                <span>{{ __('app.admin.page') }} <span x-text="adminLogbook.current_page"></span> {{ __('app.admin.of') }} <span x-text="adminLogbook.last_page"></span> &mdash; <span x-text="adminLogbook.total"></span> QSOs</span>
+                <div class="flex gap-2">
+                    <button @click="adminLogbook.page--; loadAdminLogbook()" :disabled="adminLogbook.current_page <= 1"
+                            class="px-3 py-1 rounded border border-gray-300 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed">&#8592;</button>
+                    <button @click="adminLogbook.page++; loadAdminLogbook()" :disabled="adminLogbook.current_page >= adminLogbook.last_page"
+                            class="px-3 py-1 rounded border border-gray-300 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed">&#8594;</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -3014,11 +3010,11 @@ function adminPanel() {
         _sessionsGanttBarsCache: {},
 
         // ── Rejected QSOs
-        rejectedFilter: { event_id: '', user_id: '', date_from: '', date_to: '' },
-         rejectedData: { data: [], total: 0 },
-         rejectedSelected: [],
-         rejectedLoading: false,
-         rejectedReassignModal: { open: false, operators: [], targetUserId: '', saving: false },
+        rejectedFilter: { event_id: '', user_id: '', date_from: '', date_to: '', status: '', reason: '' },
+        rejectedData: { data: [], total: 0, current_page: 1, last_page: 1 },
+        rejectedPage: 1,
+        rejectedSelected: [],
+        rejectedLoading: false,
 
         // ── Statistics
         statsEventId: '',
@@ -3068,6 +3064,10 @@ function adminPanel() {
             dxccOpen: false,
             data: [],
             loading: false,
+            page: 1,
+            current_page: 1,
+            last_page: 1,
+            total: 0,
         },
 
         // ── Backup
@@ -3165,6 +3165,11 @@ function adminPanel() {
             if (this.activeTab === 'schedule') this.loadSchedule();
             if (this.activeTab === 'config')   this.loadMailConfig();
             if (this.activeTab === 'stats')    this.loadStats();
+            if (this.activeTab === 'logbook') {
+                this._logbookInitLoaded = true;
+                this.loadDxccCountries();
+                this.loadAdminLogbook();
+            }
 
             this.loadLogs();
             this.$watch('newEvent.callsign', value => {
@@ -3178,6 +3183,7 @@ function adminPanel() {
                 if (tab === 'logbook' && !this._logbookInitLoaded) {
                     this._logbookInitLoaded = true;
                     this.loadDxccCountries();
+                    this.loadAdminLogbook();
                 }
                 if (tab === 'sessions' && !this._sessionsInitLoaded) {
                     this._sessionsInitLoaded = true;
@@ -4038,11 +4044,13 @@ function adminPanel() {
             this.rejectedLoading = true;
             this.rejectedSelected = [];
             try {
-                const params = new URLSearchParams();
-                if (this.rejectedFilter.event_id) params.set('event_id', this.rejectedFilter.event_id);
-                if (this.rejectedFilter.user_id)  params.set('user_id', this.rejectedFilter.user_id);
-                if (this.rejectedFilter.date_from) params.set('date_from', this.rejectedFilter.date_from);
-                if (this.rejectedFilter.date_to)   params.set('date_to', this.rejectedFilter.date_to);
+                const params = new URLSearchParams({ page: this.rejectedPage });
+                if (this.rejectedFilter.event_id)      params.set('event_id',      this.rejectedFilter.event_id);
+                if (this.rejectedFilter.user_id)       params.set('user_id',       this.rejectedFilter.user_id);
+                if (this.rejectedFilter.date_from)     params.set('date_from',     this.rejectedFilter.date_from);
+                if (this.rejectedFilter.date_to)       params.set('date_to',       this.rejectedFilter.date_to);
+                if (this.rejectedFilter.status) params.set('status', this.rejectedFilter.status);
+                if (this.rejectedFilter.reason) params.set('reason', this.rejectedFilter.reason);
                 const res = await fetch(`{{ route('admin.rejected-qsos.index') }}?${params}`, {
                     headers: { 'Accept': 'application/json' },
                 });
@@ -4099,37 +4107,13 @@ function adminPanel() {
             } catch (e) { console.error(e); }
         },
 
-        async openReassignModal() {
-            if (!this.rejectedSelected.length) return;
-            this.rejectedReassignModal = { open: true, operators: [], targetUserId: '', saving: false };
-            try {
-                const res = await fetch(`{{ route('admin.rejected-qsos.eligible-operators') }}?id=${this.rejectedSelected[0]}`, {
-                    headers: { 'Accept': 'application/json' },
-                });
-                this.rejectedReassignModal.operators = await res.json();
-            } catch (e) { console.error(e); }
-        },
-
-        async submitReassign() {
-            if (!this.rejectedReassignModal.targetUserId) return;
-            this.rejectedReassignModal.saving = true;
-            try {
-                await fetch('{{ route('admin.rejected-qsos.reassign') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    },
-                    body: JSON.stringify({
-                        ids: this.rejectedSelected,
-                        user_id: parseInt(this.rejectedReassignModal.targetUserId),
-                    }),
-                });
-                this.rejectedReassignModal.open = false;
-                this.loadRejected();
-            } catch (e) { console.error(e); } finally {
-                this.rejectedReassignModal.saving = false;
-            }
+        reasonLabel(reason) {
+            const map = {
+                'VALID_qso_no_timeslot_no_conflict':              'No timeslot',
+                'VALID_qso_session_wrong_band_mode':              'Wrong band/mode',
+                'INVALID_qso_conflict_timeslot_another_operator': 'Slot conflict',
+            };
+            return map[reason] ?? (reason ?? '—').replace(/_/g, ' ');
         },
 
         // ─── Statistics ────────────────────────────────────────────────────────────
@@ -4182,16 +4166,20 @@ function adminPanel() {
             this.adminLogbook.loading = true;
             try {
                 const params = new URLSearchParams();
-                if (this.adminLogbook.eventId) params.set('event_id', this.adminLogbook.eventId);
-                if (this.adminLogbook.userId) params.set('user_id', this.adminLogbook.userId);
-                if (this.adminLogbook.dateFrom) params.set('date_from', this.adminLogbook.dateFrom);
-                if (this.adminLogbook.dateTo) params.set('date_to', this.adminLogbook.dateTo);
-                if (this.adminLogbook.band) params.set('band', this.adminLogbook.band);
-                if (this.adminLogbook.mode) params.set('mode', this.adminLogbook.mode);
+                params.set('page', this.adminLogbook.page);
+                if (this.adminLogbook.eventId)   params.set('event_id', this.adminLogbook.eventId);
+                if (this.adminLogbook.userId)     params.set('user_id', this.adminLogbook.userId);
+                if (this.adminLogbook.dateFrom)   params.set('date_from', this.adminLogbook.dateFrom);
+                if (this.adminLogbook.dateTo)     params.set('date_to', this.adminLogbook.dateTo);
+                if (this.adminLogbook.band)       params.set('band', this.adminLogbook.band);
+                if (this.adminLogbook.mode)       params.set('mode', this.adminLogbook.mode);
                 if (this.adminLogbook.dxccNumber) params.set('dxcc', this.adminLogbook.dxccNumber);
-                
-                const data = await this.apiFetch(`/admin/logbook?${params}`);
-                this.adminLogbook.data = data;
+
+                const res = await this.apiFetch(`/admin/logbook?${params}`);
+                this.adminLogbook.data         = res.data         ?? [];
+                this.adminLogbook.current_page = res.current_page ?? 1;
+                this.adminLogbook.last_page    = res.last_page    ?? 1;
+                this.adminLogbook.total        = res.total        ?? 0;
             } catch (e) {
                 console.error('Failed to load admin logbook:', e);
             } finally {
@@ -4218,16 +4206,18 @@ function adminPanel() {
         },
 
         selectDxcc(entity) {
-            this.adminLogbook.dxccQuery = entity.name;
+            this.adminLogbook.dxccQuery  = entity.name;
             this.adminLogbook.dxccNumber = entity.dxcc;
-            this.adminLogbook.dxccOpen = false;
+            this.adminLogbook.dxccOpen   = false;
+            this.adminLogbook.page       = 1;
             this.loadAdminLogbook();
         },
 
         clearDxcc() {
-            this.adminLogbook.dxccQuery = '';
+            this.adminLogbook.dxccQuery  = '';
             this.adminLogbook.dxccNumber = null;
-            this.adminLogbook.dxccOpen = false;
+            this.adminLogbook.dxccOpen   = false;
+            this.adminLogbook.page       = 1;
             this.loadAdminLogbook();
         },
 

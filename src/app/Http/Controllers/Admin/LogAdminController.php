@@ -64,22 +64,21 @@ class LogAdminController extends Controller
         }
 
         $qsos = $query->select('qsos.*')
-            ->paginate(50);
+            ->paginate(100);
 
-        // Format the data to match what the frontend expects
-        $formattedData = $qsos->map(function ($qso) {
+        $qsos->through(function ($qso) {
             return [
-                'id' => $qso->id,
-                'call' => $qso->call,
-                'band' => $qso->band,
-                'mode' => $qso->mode,
-                'qso_date' => $qso->qso_date,
-                'event' => $qso->log->event ?? null,
-                'user' => $qso->log->profile ?? null,
+                'id'      => $qso->id,
+                'call'    => $qso->call,
+                'band'    => $qso->band,
+                'mode'    => $qso->mode,
+                'qso_date'=> $qso->qso_date,
+                'event'   => $qso->log->event ?? null,
+                'user'    => $qso->log->profile ?? null,
             ];
         });
 
-        return response()->json($formattedData);
+        return response()->json($qsos);
     }
 
     public function dxccCountries(Request $request): JsonResponse

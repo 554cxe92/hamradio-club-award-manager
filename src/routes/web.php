@@ -185,11 +185,9 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post  ('/users/{user}/send-reset', [UserAdminController::class, 'sendReset'])->name('users.send-reset');
 
         // Rejected QSOs
-        Route::get   ('/rejected-qsos',                   [RejectedQsoController::class, 'index'])->name('rejected-qsos.index');
-        Route::post  ('/rejected-qsos/validate',          [RejectedQsoController::class, 'validateQsos'])->name('rejected-qsos.validate');
-        Route::post  ('/rejected-qsos/reassign',          [RejectedQsoController::class, 'reassign'])->name('rejected-qsos.reassign');
-        Route::get   ('/rejected-qsos/eligible-operators', [RejectedQsoController::class, 'eligibleOperators'])->name('rejected-qsos.eligible-operators');
-        Route::delete('/rejected-qsos',                   [RejectedQsoController::class, 'destroy'])->name('rejected-qsos.destroy');
+        Route::get   ('/rejected-qsos',          [RejectedQsoController::class, 'index'])->name('rejected-qsos.index');
+        Route::post  ('/rejected-qsos/validate', [RejectedQsoController::class, 'validateQsos'])->name('rejected-qsos.validate');
+        Route::delete('/rejected-qsos',          [RejectedQsoController::class, 'destroy'])->name('rejected-qsos.destroy');
 
         // Backup
         Route::get   ('/backup',           [BackupController::class, 'index'])->name('backup.index');

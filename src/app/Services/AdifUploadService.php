@@ -26,6 +26,19 @@ use App\Services\DxccLookupService;
 /**
  * Handles all ADIF upload processing.
  * PHP port of src/app/api/adif/upload/route.ts
+ *
+ * ADIF Upload Filtering Logic:
+ * 1. Operator callsign filter - ensures QSOs match uploader's callsign
+ * 2. Station callsign filter - ensures QSOs match event's callsign
+ * 3. Band/mode filter - ensures QSOs match event's allowed combinations
+ * 4. Date range filter - ensures QSOs fall within event period
+ * 5. Session/slot filter - ensures QSOs fall within operator sessions
+ *
+ * Rejected QSOs are stored in rejected_qsos table with:
+ * - Reason codes (REASON_NO_TIMESLOT, REASON_WRONG_BAND_MODE, REASON_SLOT_CONFLICT)
+ * - Status (STATUS_VALID or STATUS_NOT_VALID)
+ * - Comment explaining rejection
+ * - Raw ADIF fields for review
  */
 class AdifUploadService
 {

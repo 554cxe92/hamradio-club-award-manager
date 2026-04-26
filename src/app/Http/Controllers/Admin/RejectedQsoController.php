@@ -35,6 +35,9 @@ class RejectedQsoController extends Controller
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
+        if ($request->filled('reason')) {
+            $query->where('reason', $request->reason);
+        }
 
         $items = $query->paginate(50);
 

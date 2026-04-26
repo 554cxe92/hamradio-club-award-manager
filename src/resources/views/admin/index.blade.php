@@ -1949,6 +1949,16 @@
                         <option value="NOT_VALID">NOT_VALID only</option>
                     </select>
                 </div>
+                <div>
+                    <label class="block text-[10px] font-semibold text-gray-400 uppercase mb-1">Reason</label>
+                    <select x-model="rejectedFilter.reason" @change="rejectedPage = 1; loadRejected()"
+                            class="border border-gray-300 rounded px-2 py-1.5 text-sm">
+                        <option value="">All reasons</option>
+                        <option value="VALID_qso_no_timeslot_no_conflict">No timeslot</option>
+                        <option value="VALID_qso_session_wrong_band_mode">Wrong band/mode</option>
+                        <option value="INVALID_qso_conflict_timeslot_another_operator">Slot conflict</option>
+                    </select>
+                </div>
             </div>
 
             {{-- Bulk action bar --}}
@@ -3000,7 +3010,7 @@ function adminPanel() {
         _sessionsGanttBarsCache: {},
 
         // ── Rejected QSOs
-        rejectedFilter: { event_id: '', user_id: '', date_from: '', date_to: '', status: '' },
+        rejectedFilter: { event_id: '', user_id: '', date_from: '', date_to: '', status: '', reason: '' },
         rejectedData: { data: [], total: 0, current_page: 1, last_page: 1 },
         rejectedPage: 1,
         rejectedSelected: [],
@@ -4040,6 +4050,7 @@ function adminPanel() {
                 if (this.rejectedFilter.date_from)     params.set('date_from',     this.rejectedFilter.date_from);
                 if (this.rejectedFilter.date_to)       params.set('date_to',       this.rejectedFilter.date_to);
                 if (this.rejectedFilter.status) params.set('status', this.rejectedFilter.status);
+                if (this.rejectedFilter.reason) params.set('reason', this.rejectedFilter.reason);
                 const res = await fetch(`{{ route('admin.rejected-qsos.index') }}?${params}`, {
                     headers: { 'Accept': 'application/json' },
                 });

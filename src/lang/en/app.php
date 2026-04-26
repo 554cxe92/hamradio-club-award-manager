@@ -562,6 +562,7 @@ return [
         // Statistics tab
         'tabStats'             => 'Statistics',
         'bandModeStats'        => 'Band & Mode Statistics',
+        'totalQsos'            => 'Total QSOs',
         'bandDistribution'     => 'Band Distribution',
         'modeDistribution'     => 'Mode Distribution',
         'operatorStats'        => 'Operator Performance',

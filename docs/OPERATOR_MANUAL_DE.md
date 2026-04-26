@@ -7,8 +7,8 @@ Das HB9VC Spezialrufzeichen HB200LF ist ein temporäres Rufzeichen für speziell
 ## 2. Systemanforderungen und URLs
 
 ### 2.1 URLs für den Zugriff
-- **PC/Web-App**: http://localhost:8090
-- **Mobile/Tabellen-URL**: http://localhost:8090/dashboard/cockpit
+- **PC/Web-App**: https://awards.hb9vc.ch
+- **Mobile/Tabellen-URL**: https://awards.hb9vc.ch/dashboard/cockpit
 
 ### 2.2 Anmeldedaten
 - **Benutzername**: [Benutzername des Operators]

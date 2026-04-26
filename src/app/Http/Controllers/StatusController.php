@@ -15,20 +15,31 @@ class StatusController extends Controller
     {
         $event = Event::where('slug', $slug)->firstOrFail();
         
-        $isOnAir = $event->operatorSessions()->whereNull('ended_at')->exists();
+        $activeSession = $event->operatorSessions()->whereNull('ended_at')->first();
+        
+        if ($activeSession) {
+            // Format the detailed text with event callsign, operator callsign, band, and mode
+            $text1 = "{$event->callsign} ON AIR \u{00B7} {$activeSession->band} \u{00B7} {$activeSession->mode}";
+            $text2 = "Operator: {$activeSession->operator_callsign}";
+            $isOnAir = true;
+        } else {
+            $text1 = 'OFF AIR';
+            $text2 = '';
+            $isOnAir = false;
+        }
         
         $color = $isOnAir ? '#ef4444' : '#22c55e'; // Red vs Green
-        $text  = $isOnAir ? 'ON AIR' : 'OFF AIR';
-        $width = 80;
-        $height = 20;
+        $width = 400;
+        $height = 120;
 
         $svg = <<<SVG
 <svg width="{$width}" height="{$height}" viewBox="0 0 {$width} {$height}" xmlns="http://www.w3.org/2000/svg">
-    <rect width="{$width}" height="{$height}" rx="4" fill="#374151"/>
-    <circle cx="10" cy="10" r="5" fill="{$color}">
+    <rect width="{$width}" height="{$height}" rx="12" fill="#374151"/>
+    <circle cx="25" cy="60" r="12" fill="{$color}">
         {$this->getPulsateAnimation($isOnAir)}
     </circle>
-    <text x="22" y="14" font-family="Arial, sans-serif" font-size="10" font-weight="bold" fill="white">{$text}</text>
+    <text x="50" y="50" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="white">{$text1}</text>
+    <text x="50" y="75" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="white">{$text2}</text>
 </svg>
 SVG;
 

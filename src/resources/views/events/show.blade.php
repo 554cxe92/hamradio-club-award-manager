@@ -101,7 +101,7 @@
                     <code class="bg-white border border-blue-200 px-2 py-1 rounded text-[10px] font-mono text-blue-800 select-all">
                         &lt;img src="{{ route('event.status-image', $event->slug) }}" /&gt;
                     </code>
-                    <img src="{{ route('event.status-image', $event->slug) }}" alt="Status Preview" class="h-5">
+                    <img src="{{ route('event.status-image', $event->slug) }}" alt="Status Preview" class="h-20">
                 </div>
             </div>
         </div>

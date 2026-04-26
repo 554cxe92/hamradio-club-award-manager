@@ -40,6 +40,9 @@ tqsl-proxy/*.pyc
 tqsl-proxy/.env
 tqsl-proxy/keys.json
 
+# Documentation
+hb9vc_docs/
+
 # OS
 .DS_Store
 Thumbs.db

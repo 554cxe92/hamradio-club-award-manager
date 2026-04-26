@@ -32,37 +32,22 @@ use Illuminate\Support\Facades\Hash;
  * ─── Admin ────────────────────────────────────────────────────────────────────
  *   Callsign : HB9ADM   Password : Admin1234!   Role : admin
  *
- * ─── Operator groups ──────────────────────────────────────────────────────────
+ * ─── Operators ─────────────────────────────────────────────────────────────
  *
- * GROUP A — Disciplined (3 operators: HB4AA1, HB4AA2, HB4AA3)
- *   Sessions   : 10–14 per operator, 1.5–3 h each, spread evenly over 4 weeks
- *   ADIF       : QSOs placed within each session window on the correct band/mode
- *   Reservation: covers same window, trimmed ±0–15 min each side
- *   Outcome    : all QSOs accepted
- *
- * GROUP B — Forgetful (3 operators: HB4BB1, HB4BB2, HB4BB3)
- *   Sessions   : 8–12 per operator; ended_at = actual_end + 30 min–4 h
- *   ADIF       : QSOs in first 50 % of actual radio window (correct band/mode)
- *   Reservation: covers first 60–70 % of actual radio window
- *   Outcome    : all QSOs accepted (they fall within the (delayed) session end)
- *
- * GROUP C — Upload-only (4 operators: HB4CC1–HB4CC4)
- *   Sessions   : 2–4 per operator, each 1–2 h (narrow windows, no reservations)
- *   ADIF contains three QSO categories uploaded in one file:
- *     1. Accepted         — within session window, correct band/mode
- *     2. outside_session  — timestamps outside any of the operator's sessions
- *     3. band_mode_conflict — within a session window but wrong band/mode
- *   The pipeline classifies and stores each category accordingly.
+ * 10 operators total:
+ *   - 4 disciplined operators (HB4AA1–HB4AA4)
+ *   - 3 forgetful operators (HB4BB1–HB4BB3)
+ *   - 3 without timeslots (HB4CC1–HB4CC3)
  *
  * ─── Configuration ────────────────────────────────────────────────────────────
- *   SEED_QSOS env var — total accepted QSO target (default 2000)
+ *   SEED_QSOS env var — total accepted QSO target (default 4000)
  *
  * ─── Idempotency ──────────────────────────────────────────────────────────────
  *   Running twice deletes all hb4spec-large data first, then re-seeds.
  *   Admin user HB9ADM is upserted (never duplicated).
  *
  * ─── Regenerating ─────────────────────────────────────────────────────────────
- *   make seed-large              # 2 000 QSOs (default)
+ *   make seed-large              # 4 000 QSOs (default)
  *   make seed-large SEED_QSOS=500
  */
 class LargeEventSeeder extends Seeder
@@ -78,21 +63,21 @@ class LargeEventSeeder extends Seeder
     private const MODES = ['SSB', 'CW', 'FT8', 'FT4'];
 
     private const OPERATORS = [
-        'A' => [
+        'disciplined' => [
             ['callsign' => 'HB4AA1', 'name' => 'Alice Disciplined'],
             ['callsign' => 'HB4AA2', 'name' => 'Bob Punctual'],
             ['callsign' => 'HB4AA3', 'name' => 'Carol Reliable'],
+            ['callsign' => 'HB4AA4', 'name' => 'David Organized'],
         ],
-        'B' => [
+        'forgetful' => [
             ['callsign' => 'HB4BB1', 'name' => 'Dave Forgetful'],
             ['callsign' => 'HB4BB2', 'name' => 'Eve Absent'],
             ['callsign' => 'HB4BB3', 'name' => 'Frank Late'],
         ],
-        'C' => [
-            ['callsign' => 'HB4CC1', 'name' => 'Grace Uploader'],
-            ['callsign' => 'HB4CC2', 'name' => 'Hank Logger'],
-            ['callsign' => 'HB4CC3', 'name' => 'Iris Batch'],
-            ['callsign' => 'HB4CC4', 'name' => 'Jack Archive'],
+        'no_timeslot' => [
+            ['callsign' => 'HB4CC1', 'name' => 'Grace Unplanned'],
+            ['callsign' => 'HB4CC2', 'name' => 'Hank Impromptu'],
+            ['callsign' => 'HB4CC3', 'name' => 'Iris Spontaneous'],
         ],
     ];
 
@@ -111,12 +96,9 @@ class LargeEventSeeder extends Seeder
         'UT5BCD', 'UX3EFG', 'WA1HIJ', 'WB2KLM', 'NW5NOP', 'KG4QRS',
     ];
 
-    /** Group A session windows, used by Group C for band_mode_conflict generation. */
-    private array $groupASessions = [];
-
     public function run(): void
     {
-        $totalQsos = max(100, (int) env('SEED_QSOS', 2000));
+        $totalQsos = max(100, (int) env('SEED_QSOS', 4000));
 
         $this->ensureAdmin();
         $this->cleanup();
@@ -124,15 +106,15 @@ class LargeEventSeeder extends Seeder
         $event     = $this->createEvent();
         $operators = $this->createOperators($event);
 
-        $groupAQsos = (int) round($totalQsos * 0.45);
-        $groupBQsos = (int) round($totalQsos * 0.35);
-        $groupCQsos = $totalQsos - $groupAQsos - $groupBQsos;
+        $disciplinedQsos = (int) round($totalQsos * 0.35);
+        $forgetfulQsos = (int) round($totalQsos * 0.35);
+        $noTimeslotQsos = $totalQsos - $disciplinedQsos - $forgetfulQsos;
 
         $uploadService = app(AdifUploadService::class);
 
-        $this->seedGroupA($event, $operators['A'], $groupAQsos, $uploadService);
-        $this->seedGroupB($event, $operators['B'], $groupBQsos, $uploadService);
-        $this->seedGroupC($event, $operators['C'], $groupCQsos, $uploadService);
+        $this->seedDisciplined($event, $operators['disciplined'], $disciplinedQsos, $uploadService);
+        $this->seedForgetful($event, $operators['forgetful'], $forgetfulQsos, $uploadService);
+        $this->seedNoTimeslot($event, $operators['no_timeslot'], $noTimeslotQsos, $uploadService);
 
         $this->printSummary($event);
     }
@@ -232,11 +214,10 @@ class LargeEventSeeder extends Seeder
     // ── Group seeders ────────────────────────────────────────────────────────
 
     /**
-     * Group A: disciplined operators.
-     * Sessions are evenly spaced; QSOs fall within each session on the correct band/mode.
+     * Disciplined operators: sessions are evenly spaced; QSOs fall within each session on the correct band/mode.
      * All QSOs should be accepted by the pipeline.
      */
-    private function seedGroupA(Event $event, array $operators, int $totalQsos, AdifUploadService $svc): void
+    private function seedDisciplined(Event $event, array $operators, int $totalQsos, AdifUploadService $svc): void
     {
         $qosPerOp   = (int) ceil($totalQsos / count($operators));
         $eventStart = $event->start_date->timestamp;
@@ -270,13 +251,6 @@ class LargeEventSeeder extends Seeder
                     'ended_at'          => date('Y-m-d H:i:s', $sessionEnd),
                 ]);
 
-                $this->groupASessions[] = [
-                    'band'  => $band,
-                    'mode'  => $mode,
-                    'start' => $sessionStart,
-                    'end'   => $sessionEnd,
-                ];
-
                 $maxTrim = (int) min(900, ($sessionEnd - $sessionStart) / 4);
                 $trim    = rand(0, $maxTrim);
                 ActivityReservation::create([
@@ -302,10 +276,11 @@ class LargeEventSeeder extends Seeder
     }
 
     /**
-     * Group B: forgetful operators — session end is delayed, QSOs cluster in first 50% of real window.
+     * Forgetful operators: operator forgets to start a "On Air" session and activates 30 min without a timeslot;
+     * he starts a session after 30 min and continues.
      * All QSOs should be accepted (they fall within the delayed session end).
      */
-    private function seedGroupB(Event $event, array $operators, int $totalQsos, AdifUploadService $svc): void
+    private function seedForgetful(Event $event, array $operators, int $totalQsos, AdifUploadService $svc): void
     {
         $qosPerOp   = (int) ceil($totalQsos / count($operators));
         $eventStart = $event->start_date->timestamp;
@@ -313,14 +288,15 @@ class LargeEventSeeder extends Seeder
 
         foreach ($operators as $op) {
             $sessionCount   = rand(8, 12);
-            $slotSize       = (int) (($eventEnd - $eventStart) / $sessionCount);
             $basePerSession = (int) floor($qosPerOp / $sessionCount);
             $extraSessions  = $qosPerOp - $basePerSession * $sessionCount;
             $qsoSpecs       = [];
 
             for ($i = 0; $i < $sessionCount; $i++) {
-                $slotStart    = $eventStart + $i * $slotSize;
-                $sessionStart = $slotStart + rand(0, (int) ($slotSize * 0.70));
+                $sessionStart = $eventStart + rand(0, $eventEnd - $eventStart - 7_200);
+                
+                // Create a session that starts 30 minutes after the actual start time
+                $sessionStart = $sessionStart + 1800; // 30 minutes delay
                 $radioEnd     = $sessionStart + rand(3_600, 7_200);
                 $delayedEnd   = min($radioEnd + rand(1_800, 14_400), $eventEnd);
 
@@ -337,6 +313,7 @@ class LargeEventSeeder extends Seeder
                     'ended_at'          => date('Y-m-d H:i:s', $delayedEnd),
                 ]);
 
+                // Create reservation that covers only the first 60% of the session
                 $resFraction = rand(60, 70) / 100;
                 $resEnd      = $sessionStart + (int) (($radioEnd - $sessionStart) * $resFraction);
                 ActivityReservation::create([
@@ -363,14 +340,11 @@ class LargeEventSeeder extends Seeder
     }
 
     /**
-     * Group C: upload-only operators with narrow sessions.
-     * One ADIF per operator contains three categories:
-     *   - accepted QSOs (within session, correct band/mode)
-     *   - outside_session QSOs (timestamps outside any session)
-     *   - band_mode_conflict QSOs (within session window but wrong band/mode)
-     * The pipeline classifies each category correctly.
+     * No timeslot operators: 2 or 3 operators work without a timeslot.
+     * 1-5% of QSOs are conflicting (outside session or wrong band/mode).
+     * The pipeline classifies and stores each category accordingly.
      */
-    private function seedGroupC(Event $event, array $operators, int $totalQsos, AdifUploadService $svc): void
+    private function seedNoTimeslot(Event $event, array $operators, int $totalQsos, AdifUploadService $svc): void
     {
         $qosPerOp   = (int) ceil($totalQsos / count($operators));
         $eventStart = $event->start_date->timestamp;
@@ -384,6 +358,7 @@ class LargeEventSeeder extends Seeder
             $basePerSession = (int) floor($qosPerOp / $sessionCount);
             $extraSessions  = $qosPerOp - $basePerSession * $sessionCount;
 
+            // Create sessions without reservations for these operators
             for ($i = 0; $i < $sessionCount; $i++) {
                 $sessionStart = $eventStart + rand(0, $eventEnd - $eventStart - 7_200);
                 $sessionEnd   = min($sessionStart + rand(3_600, 7_200), $eventEnd);
@@ -420,8 +395,8 @@ class LargeEventSeeder extends Seeder
                 }
             }
 
-            // outside_session: timestamps that fall outside every session window
-            $outsideSamples = (int) ($qosPerOp * 1.5);
+            // Add some outside_session QSOs (1-5% of total QSOs)
+            $outsideSamples = (int) ($totalQsos * 0.03); // 3% of total QSOs
             $added          = 0;
             $attempts       = 0;
             while ($added < $outsideSamples && $attempts < $outsideSamples * 5) {
@@ -445,9 +420,8 @@ class LargeEventSeeder extends Seeder
                 }
             }
 
-            // band_mode_conflict: within a session window but wrong band/mode
-            // Pick a different band/mode than what the session uses for that window.
-            $conflictCount = (int) ($qosPerOp * 0.5);
+            // Add some band_mode_conflict QSOs (1-5% of total QSOs)
+            $conflictCount = (int) ($totalQsos * 0.03); // 3% of total QSOs
             foreach (array_slice($sessions, 0, min($conflictCount, count($sessions))) as $s) {
                 $perSession = (int) ceil($conflictCount / count($sessions));
                 for ($j = 0; $j < $perSession; $j++) {

@@ -88,8 +88,8 @@
         </div>
     @endif
 
-    {{-- ── QRZ.com / External Status (Operator only) ──────────────────────── --}}
-    @if($canOperate)
+    {{-- ── QRZ.com / External Status (Admin only) ──────────────────────── --}}
+    @if(auth()->check() && auth()->user()->isAdmin())
         <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-start gap-3">
             <svg class="w-5 h-5 text-blue-500 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.826a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>

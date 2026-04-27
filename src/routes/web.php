@@ -308,6 +308,37 @@ Route::get('/log-tail', function () {
     \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
 ]);
 
+// ── Fresh DB wipe — drops all tables and re-runs migrations ──────────────
+// Protected by DEPLOY_TOKEN + confirm=yes. One-time use; remove after use.
+Route::get('/run-fresh', function () {
+    $token = config('app.deploy_token');
+    if (! $token || request('token') !== $token) {
+        abort(403);
+    }
+    if (request('confirm') !== 'yes') {
+        return response("Add &confirm=yes to the URL to confirm DB wipe.", 200)
+            ->header('Content-Type', 'text/plain');
+    }
+    $output = '';
+    try {
+        Artisan::call('migrate:fresh', ['--force' => true]);
+        $output .= "=== migrate:fresh ===\n" . Artisan::output();
+    } catch (\Throwable $e) {
+        $output .= "=== migrate:fresh FAILED ===\n" . $e->getMessage() . "\n";
+    }
+    try {
+        Artisan::call('optimize:clear');
+        $output .= "=== optimize:clear ===\n" . Artisan::output();
+    } catch (\Throwable $e) {
+        $output .= "=== optimize:clear FAILED ===\n" . $e->getMessage() . "\n";
+    }
+    return response($output, 200)->header('Content-Type', 'text/plain');
+})->withoutMiddleware([
+    \Illuminate\Session\Middleware\StartSession::class,
+    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+]);
+
 // ── Deploy hook — called by CI after each production FTP upload ───────────
 // Protected by DEPLOY_TOKEN in .env. Never remove this route.
 Route::get('/run-migrate', function () {

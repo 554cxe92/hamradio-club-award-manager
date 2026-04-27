@@ -16,6 +16,8 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 
 - **Migration safety:** `2026_04_25_000004_drop_reassignment_columns_from_rejected_qsos` now uses `Schema::hasColumn()` guards before dropping columns. Previously it would throw if the columns didn't exist on production (e.g. when a prior migration in the same release had failed and been rolled back).
 
+- **Migration safety:** `2026_03_29_000004_create_swl_entries_table` now checks `information_schema` before calling `dropForeign(['parent_qso_id'])`. MySQL may silently skip creating a self-referential FK in some configurations, so the subsequent drop would throw `SQLSTATE[42000]: Can't DROP FOREIGN KEY … check that it exists`, breaking `migrate:fresh`.
+
 - **Deploy hook `/run-migrate`:** Fixed a bug where a migration failure caused an early `return`, skipping `optimize:clear` and `optimize`. Stale route/config/view caches then caused HTTP 500 on all subsequent requests. Now `optimize:clear` always runs regardless of migration outcome. The endpoint also returns HTTP 500 (instead of 200) when migration fails, so `make deploy` correctly reports failure.
 
 - **`.env.example`:** Added `DEPLOY_TOKEN=` entry with comment. Without this token set in both `deploy.env` and `src/.env.production`, the `/run-migrate` endpoint returns 403 and post-deploy cache clearing never happens.

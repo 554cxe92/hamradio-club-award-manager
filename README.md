@@ -139,7 +139,21 @@ make deploy TAG=v1.0.3     # Deploy and set APP_VERSION=v1.0.3 in server .env
 make deploy DEPLOY_ENV=staging.env  # Use alternate credentials file
 ```
 
-`make deploy` requires a `deploy.env` file (copy from `deploy.env.example`) with FTP/SSH credentials. It runs `composer install --no-dev` inside an ephemeral `php:cli` container and uploads via `lftp`.
+`make deploy` requires a `deploy.env` file (copy from `deploy.env.example`) with FTP credentials and a `DEPLOY_TOKEN`. It runs `composer install --no-dev` inside an ephemeral `php:cli` container and uploads via `lftp`, then calls `/run-migrate` on the server to run pending migrations and clear caches.
+
+#### DEPLOY_TOKEN
+
+`DEPLOY_TOKEN` must be set in **both** `deploy.env` and `src/.env.production`. Without it, `/run-migrate` returns 403 and caches are never cleared after deployment, causing HTTP 500 errors on routes or classes introduced in the new release.
+
+#### Protected server-side endpoints
+
+These routes bypass all middleware and are protected by `?token=DEPLOY_TOKEN`:
+
+| Endpoint | Purpose |
+|---|---|
+| `/run-migrate?token=…` | Runs `migrate --force` then `optimize:clear` + `optimize`. Called automatically by `make deploy`. Returns HTTP 500 if migration fails. |
+| `/log-tail?token=…&lines=N` | Returns the last N lines of `storage/logs/laravel.log`. Useful for diagnosing 500s without SSH access. |
+| `/run-fresh?token=…&confirm=yes` | **Destructive.** Drops all tables, re-runs all migrations, clears caches. Use for a full production DB reset. Remove from `routes/web.php` after use. |
 
 ## Architecture Overview
 
@@ -211,12 +225,18 @@ Key environment variables (set in `.env` or `docker-compose.yml`):
 
 ## Development Notes
 
-- **Route caching**: after adding new routes in dev run `make artisan CMD="route:clear"`.
+- **Route caching**: after adding new routes in dev run `make artisan CMD="route:clear"`. Closure-based routes (e.g. `/run-migrate`) cannot be serialised by `route:cache` — `optimize` will warn about these; this is expected and non-fatal.
 - **MySQL JSON columns** cannot have DEFAULT values — they are `nullable()` in migrations; model defaults are set via `$attributes`.
 - **Award numbering** is assigned atomically using `lockForUpdate()` inside a DB transaction.
 - The admin panel uses Alpine.js for tabbed UI and modals; mutations use `fetch()` with `X-CSRF-TOKEN`.
 - HTMX handles the callsign search and ADIF upload forms; responses are JSON intercepted client-side.
 - **LoTW signing** is done entirely in PHP via `openssl_pkcs12_read` and `openssl_sign` — no tqsl binary or proxy needed. Works on standard shared PHP hosting.
+- **Drop-column migrations** must use `Schema::hasColumn()` guards. Production may never have had a column if a prior migration in the same release failed. Pattern:
+  ```php
+  if (Schema::hasColumn('table', 'column')) {
+      $table->dropColumn('column');
+  }
+  ```
 
 ## License
 

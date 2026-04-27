@@ -9,7 +9,12 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('rejected_qsos', function (Blueprint $table) {
-            $table->dropColumn(['reassignment_timestamp', 'suggested_callsign']);
+            if (Schema::hasColumn('rejected_qsos', 'reassignment_timestamp')) {
+                $table->dropColumn('reassignment_timestamp');
+            }
+            if (Schema::hasColumn('rejected_qsos', 'suggested_callsign')) {
+                $table->dropColumn('suggested_callsign');
+            }
         });
     }
 

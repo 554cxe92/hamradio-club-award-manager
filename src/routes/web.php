@@ -297,14 +297,13 @@ Route::get('/run-migrate', function () {
         abort(403);
     }
     $output = '';
+    $migrateFailed = false;
     try {
         Artisan::call('migrate', ['--force' => true]);
         $output .= "=== migrate ===\n" . Artisan::output();
     } catch (\Throwable $e) {
-        return response(
-            "=== migrate FAILED ===\n" . $e->getMessage() . "\n\n" . $e->getTraceAsString(),
-            200
-        )->header('Content-Type', 'text/plain');
+        $output .= "=== migrate FAILED ===\n" . $e->getMessage() . "\n\n" . $e->getTraceAsString() . "\n";
+        $migrateFailed = true;
     }
     try {
         Artisan::call('optimize:clear');
@@ -314,7 +313,7 @@ Route::get('/run-migrate', function () {
     } catch (\Throwable $e) {
         $output .= "=== optimize FAILED ===\n" . $e->getMessage() . "\n";
     }
-    return response($output, 200)->header('Content-Type', 'text/plain');
+    return response($output, $migrateFailed ? 500 : 200)->header('Content-Type', 'text/plain');
 })->withoutMiddleware([
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,

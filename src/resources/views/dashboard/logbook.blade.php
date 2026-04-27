@@ -132,7 +132,7 @@
                             <td class="px-3 py-2.5 hidden sm:table-cell text-gray-500 whitespace-nowrap tabular-nums font-mono text-xs">{{ $qso->qso_date->format('H:i') }}</td>
                             <td class="px-3 py-2.5 font-mono text-gray-700 text-xs">{{ $qso->band ?? '—' }}</td>
                             <td class="px-3 py-2.5 font-mono text-gray-700 text-xs">{{ $qso->mode ?? '—' }}</td>
-                            <td class="px-3 py-2.5 hidden md:table-cell text-gray-500 text-sm">{{ $qso->log->event->callsign }}</td>
+                            <td class="px-3 py-2.5 hidden md:table-cell text-gray-500 text-sm">{{ $qso->log?->event?->callsign ?? '—' }}</td>
                             <td class="px-3 py-2.5 hidden lg:table-cell">
                                 @if($qso->dxcc)
                                 @php

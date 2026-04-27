@@ -33,7 +33,7 @@
                     @foreach($logs as $log)
                         <tr class="hover:bg-gray-50">
                             <td class="px-4 py-3 font-mono text-xs text-gray-700 max-w-xs truncate">{{ $log->filename }}</td>
-                            <td class="px-4 py-3 hidden sm:table-cell text-gray-600">{{ $log->event->callsign }}</td>
+                            <td class="px-4 py-3 hidden sm:table-cell text-gray-600">{{ $log->event?->callsign ?? '—' }}</td>
                             <td class="px-4 py-3 text-right tabular-nums text-gray-700">{{ $log->qsos_count }}</td>
                             <td class="px-4 py-3 hidden md:table-cell text-gray-500">{{ $log->uploaded_at->format('d.m.Y H:i') }}</td>
                             <td class="px-4 py-3 text-right">

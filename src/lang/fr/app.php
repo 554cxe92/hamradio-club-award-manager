@@ -285,6 +285,18 @@ return [
         'dxccRemaining'      => 'restant(s)',
     ],
 
+    'cockpit' => [
+        'selectEvent'             => 'Sélectionner un événement',
+        'newContact'              => 'Nouveau contact',
+        'callsignPlaceholder'     => 'INDICATIF',
+        'operatorNamePlaceholder' => 'Nom de l\'opérateur',
+        'recentQsos'              => 'QSOs récents',
+        'noEvents'                => 'Aucun événement actif',
+        'noQsosYet'               => 'Aucun QSO — commencez à enregistrer !',
+        'back'                    => 'Retour',
+        'fullDashboard'           => 'Tableau de bord complet',
+    ],
+
     'admin' => [
         'title'                => 'Panneau d\'administration',
         'loggedInAs'           => 'Connecté en tant que',
@@ -397,6 +409,7 @@ return [
         'uploaded'             => 'Téléchargé',
         'noLogs'               => 'Aucun log de téléchargement.',
         'viewLogbook'          => 'Carnet',
+        'showQsos'             => 'Voir les QSOs',
         'page'                 => 'Page',
         'of'                   => 'sur',
         'prev'                 => 'Préc',
@@ -433,6 +446,7 @@ return [
         'qrzApiKey'            => 'Clé API QRZ.com',
         'qrzApiKeyHint'        => 'Disponible dans QRZ.com → Logbook → Settings → API Key.',
         'submitQrz'            => 'Soumettre à QRZ.com',
+        'qrzAllSynced'         => 'Tous les QSOs sont déjà dans le carnet QRZ.',
 
         // Planner tab
         'plannerTitle'         => 'Planificateur d\'activités',
@@ -558,6 +572,7 @@ return [
         'hourlyDistribution'   => 'Distribution horaire (UTC)',
         'qsoPerHour'           => 'QSO/h',
         'onAirHours'           => 'On Air',
+        'tabLogbook'           => 'Carnet',
 
         // Backup tab
         'tabBackup'            => 'Sauvegarde',

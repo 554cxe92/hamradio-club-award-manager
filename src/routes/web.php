@@ -289,6 +289,25 @@ Route::get('/run-schedule', function () {
     \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
 ]);
 
+// ── Log tail (debug) — same token as /run-migrate ─────────────────────────
+Route::get('/log-tail', function () {
+    $token = config('app.deploy_token');
+    if (! $token || request('token') !== $token) {
+        abort(403);
+    }
+    $log = storage_path('logs/laravel.log');
+    if (! file_exists($log)) {
+        return response("No log file found at $log", 200)->header('Content-Type', 'text/plain');
+    }
+    $lines = (int) (request('lines') ?: 100);
+    $content = shell_exec("tail -n {$lines} " . escapeshellarg($log));
+    return response($content ?: '(empty)', 200)->header('Content-Type', 'text/plain');
+})->withoutMiddleware([
+    \Illuminate\Session\Middleware\StartSession::class,
+    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+]);
+
 // ── Deploy hook — called by CI after each production FTP upload ───────────
 // Protected by DEPLOY_TOKEN in .env. Never remove this route.
 Route::get('/run-migrate', function () {

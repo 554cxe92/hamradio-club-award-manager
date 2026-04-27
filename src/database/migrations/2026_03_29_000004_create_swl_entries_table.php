@@ -42,7 +42,17 @@ return new class extends Migration
             DB::table('qsos')->whereNotNull('parent_qso_id')->delete();
 
             Schema::table('qsos', function (Blueprint $table) {
-                $table->dropForeign(['parent_qso_id']);
+                $fkExists = DB::select("
+                    SELECT 1 FROM information_schema.TABLE_CONSTRAINTS
+                    WHERE TABLE_SCHEMA = DATABASE()
+                      AND TABLE_NAME = 'qsos'
+                      AND CONSTRAINT_NAME = 'qsos_parent_qso_id_foreign'
+                      AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+                    LIMIT 1
+                ");
+                if ($fkExists) {
+                    $table->dropForeign(['parent_qso_id']);
+                }
                 $table->dropColumn('parent_qso_id');
             });
         }

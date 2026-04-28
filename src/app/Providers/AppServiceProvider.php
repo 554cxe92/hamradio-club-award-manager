@@ -49,7 +49,7 @@ class AppServiceProvider extends ServiceProvider
                     config()->set('mail.mailers.smtp.port', $s->mail_port);
                     config()->set('mail.mailers.smtp.username', $s->mail_username);
                     config()->set('mail.mailers.smtp.password', $s->mail_password);
-                    config()->set('mail.mailers.smtp.scheme', $s->mail_encryption);
+                    config()->set('mail.mailers.smtp.scheme', $this->normalizeSmtpScheme($s->mail_encryption));
                 } elseif (in_array($driver, ['mailgun', 'postmark', 'resend', 'ses'])) {
                     config()->set('mail.default', $driver);
                     match ($driver) {
@@ -75,5 +75,14 @@ class AppServiceProvider extends ServiceProvider
         } catch (\Throwable $e) {
             // Fall back to .env config if DB is not available (e.g. during migrations)
         }
+    }
+
+    private function normalizeSmtpScheme(?string $encryption): ?string
+    {
+        return match ($encryption) {
+            'ssl', 'smtps' => 'smtps',
+            'tls', 'smtp'  => 'smtp',
+            default        => null,
+        };
     }
 }

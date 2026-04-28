@@ -14,6 +14,7 @@ class SettingsController extends Controller
     {
         $s = Setting::instance();
         $data = $s->toArray();
+        $data['mail_encryption'] = $this->normalizeMailEncryptionForUi($s->mail_encryption);
 
         // Mask sensitive fields
         $data['mail_password'] = $s->mail_password ? '••••••••' : '';
@@ -28,7 +29,7 @@ class SettingsController extends Controller
             'mail_driver'       => ['required', 'string', 'in:smtp,mailgun,postmark,resend,ses,log,disabled'],
             'mail_host'         => ['nullable', 'string', 'max:255'],
             'mail_port'         => ['nullable', 'integer', 'min:1', 'max:65535'],
-            'mail_encryption'   => ['nullable', 'string', 'in:tls,ssl'],
+            'mail_encryption'   => ['nullable', 'string', 'in:tls,ssl,smtp,smtps'],
             'mail_username'     => ['nullable', 'string', 'max:255'],
             'mail_password'     => ['nullable', 'string', 'max:255'],
             'mail_api_service'  => ['nullable', 'string', 'in:mailgun,postmark,resend,ses'],
@@ -44,6 +45,9 @@ class SettingsController extends Controller
         }
         if (($data['mail_api_key'] ?? '') === '••••••••') {
             unset($data['mail_api_key']);
+        }
+        if (array_key_exists('mail_encryption', $data)) {
+            $data['mail_encryption'] = $this->normalizeMailEncryptionForStorage($data['mail_encryption']);
         }
 
         $s = Setting::instance();
@@ -71,5 +75,23 @@ class SettingsController extends Controller
         } catch (\Throwable $e) {
             return response()->json(['message' => 'Failed to send: ' . $e->getMessage()], 422);
         }
+    }
+
+    private function normalizeMailEncryptionForUi(?string $value): ?string
+    {
+        return match ($value) {
+            'smtps', 'ssl' => 'ssl',
+            'smtp', 'tls'  => 'tls',
+            default        => $value,
+        };
+    }
+
+    private function normalizeMailEncryptionForStorage(?string $value): ?string
+    {
+        return match ($value) {
+            'smtps', 'ssl' => 'ssl',
+            'smtp', 'tls'  => 'tls',
+            default        => $value,
+        };
     }
 }

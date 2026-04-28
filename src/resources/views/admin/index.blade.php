@@ -3071,6 +3071,7 @@ function adminPanel() {
         },
 
         // ── Backup
+        _backupInitLoaded: false,
         backupCreating: false,
         backupUploading: false,
         backupLast: null,
@@ -3170,6 +3171,13 @@ function adminPanel() {
                 this.loadDxccCountries();
                 this.loadAdminLogbook();
             }
+            if (this.activeTab === 'backup') {
+                this._backupInitLoaded = true;
+                this.loadBackups();
+                this.apiFetch('{{ route('admin.backup.events.list') }}')
+                    .then(d => { this.eventsForBackup = d.events ?? []; })
+                    .catch(() => {});
+            }
 
             this.loadLogs();
             this.$watch('newEvent.callsign', value => {
@@ -3197,6 +3205,13 @@ function adminPanel() {
                 }
                 if (tab === 'config' && !this.mailLoaded) {
                     this.loadMailConfig();
+                }
+                if (tab === 'backup' && !this._backupInitLoaded) {
+                    this._backupInitLoaded = true;
+                    this.loadBackups();
+                    this.apiFetch('{{ route('admin.backup.events.list') }}')
+                        .then(d => { this.eventsForBackup = d.events ?? []; })
+                        .catch(() => {});
                 }
             });
 
@@ -4473,8 +4488,77 @@ function adminPanel() {
                     body: JSON.stringify({ event_id: this.eventBackupId })
                 });
                 this.eventBackupLast = data.filename;
+                await this.loadBackups();
             } catch (e) { alert(e.message); }
             finally { this.eventBackupCreating = false; }
+        },
+
+        async restoreBackup(filename, scope) {
+            let force = false;
+            if (scope === 'event') {
+                const msg = 'Restore event backup "' + filename + '"?\n\nIf the event slug already exists on this system, it will be replaced (all its data deleted first).\n\nClick OK to restore (replacing existing), Cancel to abort.';
+                if (!confirm(msg)) return;
+                force = true;
+            } else {
+                if (!confirm('{{ __('app.admin.confirmRestore') }}')) return;
+            }
+            try {
+                const url = '{{ url('admin/backup/restore') }}/' + encodeURIComponent(filename);
+                const body = scope === 'event' ? JSON.stringify({ force }) : '{}';
+                const data = await this.apiFetch(url, { method: 'POST', body });
+                let msg = '{{ __('app.admin.restoreSuccess') }}';
+                if (data.summary) {
+                    const s = data.summary;
+                    const parts = [];
+                    if (s.users_created   != null) parts.push('Created: ' + s.users_created + ' users');
+                    if (s.users_replaced  != null) parts.push('Updated: ' + s.users_replaced + ' users');
+                    if (s.uploaders       != null) parts.push('Uploaders: ' + s.uploaders);
+                    if (s.reservations    != null) parts.push('Reservations: ' + s.reservations);
+                    if (s.awards          != null) parts.push('Awards: ' + s.awards);
+                    if (s.logs_imported   != null) parts.push('Logs: ' + s.logs_imported);
+                    if (s.qsos_imported   != null) parts.push('QSOs: ' + s.qsos_imported);
+                    if (s.sessions_imported != null) parts.push('Sessions: ' + s.sessions_imported);
+                    if (s.skipped         != null && s.skipped > 0) parts.push('Skipped: ' + s.skipped);
+                    if (parts.length) msg += '\n\n' + parts.join('\n');
+                    if (s.warnings && s.warnings.length) msg += '\n\nWarnings:\n' + s.warnings.join('\n');
+                }
+                alert(msg);
+                await this.loadBackups();
+            } catch (e) { alert(e.message); }
+        },
+
+        async uploadAndRestore() {
+            const file = this.$refs.uploadBackupFile?.files?.[0];
+            if (!file) { alert('{{ __('app.admin.selectBackupFile') }}'); return; }
+            this.backupUploading = true;
+            try {
+                const form = new FormData();
+                form.append('backup', file);
+                const data = await this.apiFetch('{{ route('admin.backup.upload-restore') }}', {
+                    method: 'POST',
+                    body: form,
+                });
+                let msg = '{{ __('app.admin.restoreSuccess') }}';
+                if (data.summary) {
+                    const s = data.summary;
+                    const parts = [];
+                    if (s.users_created   != null) parts.push('Created: ' + s.users_created + ' users');
+                    if (s.users_replaced  != null) parts.push('Updated: ' + s.users_replaced + ' users');
+                    if (s.uploaders       != null) parts.push('Uploaders: ' + s.uploaders);
+                    if (s.reservations    != null) parts.push('Reservations: ' + s.reservations);
+                    if (s.awards          != null) parts.push('Awards: ' + s.awards);
+                    if (s.logs_imported   != null) parts.push('Logs: ' + s.logs_imported);
+                    if (s.qsos_imported   != null) parts.push('QSOs: ' + s.qsos_imported);
+                    if (s.sessions_imported != null) parts.push('Sessions: ' + s.sessions_imported);
+                    if (s.skipped         != null && s.skipped > 0) parts.push('Skipped: ' + s.skipped);
+                    if (parts.length) msg += '\n\n' + parts.join('\n');
+                    if (s.warnings && s.warnings.length) msg += '\n\nWarnings:\n' + s.warnings.join('\n');
+                }
+                alert(msg);
+                this.$refs.uploadBackupFile.value = '';
+                await this.loadBackups();
+            } catch (e) { alert(e.message); }
+            finally { this.backupUploading = false; }
         },
 
         // ─── Uploaders modal ─────────────────────────────────────────────

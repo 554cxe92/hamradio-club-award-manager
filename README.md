@@ -154,6 +154,13 @@ These routes bypass all middleware and are protected by `?token=DEPLOY_TOKEN`:
 | `/run-migrate?token=…` | Runs `migrate --force` then `optimize:clear` + `optimize`. Called automatically by `make deploy`. Returns HTTP 500 if migration fails. |
 | `/log-tail?token=…&lines=N` | Returns the last N lines of `storage/logs/laravel.log`. Useful for diagnosing 500s without SSH access. |
 | `/run-fresh?token=…&confirm=yes` | **Destructive.** Drops all tables, re-runs all migrations, clears caches. Use for a full production DB reset. Remove from `routes/web.php` after use. |
+| `/run-schedule?token=…` | Runs scheduled tasks based on configured frequencies. Intended for external cron services like cron-job.org. |
+
+| Endpoint | Purpose |
+|---|---|
+| `/run-migrate?token=…` | Runs `migrate --force` then `optimize:clear` + `optimize`. Called automatically by `make deploy`. Returns HTTP 500 if migration fails. |
+| `/log-tail?token=…&lines=N` | Returns the last N lines of `storage/logs/laravel.log`. Useful for diagnosing 500s without SSH access. |
+| `/run-fresh?token=…&confirm=yes` | **Destructive.** Drops all tables, re-runs all migrations, clears caches. Use for a full production DB reset. Remove from `routes/web.php` after use. |
 
 ## Architecture Overview
 
@@ -237,6 +244,12 @@ Key environment variables (set in `.env` or `docker-compose.yml`):
       $table->dropColumn('column');
   }
   ```
+
+## Deployment & Production Notes
+- Production environment should use `APP_ENV=production` and `APP_DEBUG=false`.
+- Ensure the `uploads` volume is backed up as it contains all generated awards and uploaded logs.
+- For production database reset, use the `/run-fresh?token=…&confirm=yes` endpoint.
+- For log viewing, use the `/log-tail?token=…&lines=N` endpoint.
 
 ## License
 

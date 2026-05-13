@@ -18,7 +18,7 @@ class QsoSeeder extends Seeder
         // ── Admin user ───────────────────────────────────────────────────────
         $admin = User::firstOrCreate(
             ['email' => 'admin@hb9vc.ch'],
-            ['name' => 'Admin', 'password' => Hash::make('Admin1234!'), 'role' => 'admin']
+            ['name' => 'Admin', 'password' => Hash::make('HB9ADM'), 'role' => 'admin']
         );
         $adminProfile = Profile::firstOrCreate(
             ['user_id' => $admin->id],
@@ -83,7 +83,7 @@ class QsoSeeder extends Seeder
         $allProfiles = array_merge([$adminProfile], $operators);
 
         // Event 1 — lots of QSOs spread across dates, bands, modes
-        $this->seedEventQsos($event1, $allProfiles, $bands, $modes, $dxStations, 200,
+        $this->seedEventQsos($event1, $allProfiles, $bands, $modes, $dxStations, 7000,
             '2025-01-01', '2025-06-30');
 
         // Event 2 — fewer QSOs in a tighter window

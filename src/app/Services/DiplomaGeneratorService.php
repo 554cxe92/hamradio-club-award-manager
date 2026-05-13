@@ -208,7 +208,7 @@ class DiplomaGeneratorService
 
             $value = match ($def[$systemKey] ?? '') {
                 'callsign'       => $award->callsign,
-                'award_no'       => 'No. ' . sprintf('%04d', $award->award_no),
+                'award_no'       => sprintf('%04d', $award->award_no),
                 'mode'           => $award->mode ?? '',
                 'date'           => $award->issued_at?->format((string) ($def['format'] ?? 'd.m.Y')) ?? '',
                 'event_callsign' => $event->callsign,

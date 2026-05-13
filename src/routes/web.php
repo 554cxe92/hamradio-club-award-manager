@@ -339,6 +339,27 @@ Route::get('/run-fresh', function () {
     \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
 ]);
 
+// ── Orphaned data cleanup — run manually when needed ─────────────────────
+Route::get('/run-cleanup', function () {
+    $token = config('app.deploy_token');
+    if (! $token || request('token') !== $token) {
+        abort(403);
+    }
+    $output = '';
+    try {
+        Artisan::call('db:seed', ['--class' => 'CleanupOrphanedDataSeeder', '--force' => true]);
+        $output .= "=== cleanup ===\n" . Artisan::output();
+    } catch (\Throwable $e) {
+        $output .= "=== cleanup FAILED ===\n" . $e->getMessage() . "\n";
+        return response($output, 500)->header('Content-Type', 'text/plain');
+    }
+    return response($output, 200)->header('Content-Type', 'text/plain');
+})->withoutMiddleware([
+    \Illuminate\Session\Middleware\StartSession::class,
+    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+]);
+
 // ── Deploy hook — called by CI after each production FTP upload ───────────
 // Protected by DEPLOY_TOKEN in .env. Never remove this route.
 Route::get('/run-migrate', function () {

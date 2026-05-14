@@ -35,6 +35,12 @@ class LoginController extends Controller
                 ->withErrors(['callsign' => 'Invalid callsign or password.']);
         }
 
+        if (!$profile->user->is_active) {
+            return back()
+                ->withInput($request->only('callsign'))
+                ->withErrors(['callsign' => 'This account has been deactivated.']);
+        }
+
         Auth::login($profile->user, $request->boolean('remember'));
         $request->session()->regenerate();
 

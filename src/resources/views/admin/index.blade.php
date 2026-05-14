@@ -384,8 +384,14 @@
                                 finally { this.saving = false; }
                             },
                             reset() { this.form = { ...this.orig }; this.editing = false; }
-                        }">
-                        <td class="px-4 py-3 font-mono font-bold text-gray-900">{{ $user->callsign() ?? '—' }}</td>
+                        }"
+                        class="{{ $user->is_active ? '' : 'opacity-50 bg-gray-50' }}">
+                        <td class="px-4 py-3 font-mono font-bold text-gray-900">
+                            {{ $user->callsign() ?? '—' }}
+                            @unless($user->is_active)
+                                <span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold uppercase rounded bg-red-100 text-red-600">{{ __('app.admin.inactive') }}</span>
+                            @endunless
+                        </td>
                         <td class="px-4 py-3 text-gray-700">
                             <span x-show="!editing" x-text="orig.name || '—'"></span>
                             <input x-show="editing" x-model="form.name" type="text" :placeholder="t.fullName"
@@ -425,9 +431,15 @@
                                 <button x-show="!editing" @click="sendReset({{ $user->id }}, '{{ $user->callsign() }}')"
                                         title="{{ __('app.admin.resetPasswordTitle') }}"
                                         class="text-blue-600 hover:underline text-xs font-medium px-1">{{ __('app.admin.resetPassword') }}</button>
-                                <button @click="deleteUser({{ $user->id }}, '{{ $user->callsign() }}')"
-                                        title="{{ __('app.admin.deleteUser') }}"
-                                        class="px-2 py-1 rounded text-sm text-red-300 border border-red-200 hover:text-red-600 hover:border-red-400">🗑</button>
+                                @if($user->is_active)
+                                <button @click="deactivateUser({{ $user->id }}, '{{ $user->callsign() }}')"
+                                        title="{{ __('app.admin.deactivateUser') }}"
+                                        class="px-2 py-1 rounded text-xs font-medium text-orange-600 border border-orange-200 hover:bg-orange-50">{{ __('app.admin.deactivateUser') }}</button>
+                                @else
+                                <button @click="reactivateUser({{ $user->id }}, '{{ $user->callsign() }}')"
+                                        title="{{ __('app.admin.reactivateUser') }}"
+                                        class="px-2 py-1 rounded text-xs font-medium text-green-600 border border-green-200 hover:bg-green-50">{{ __('app.admin.reactivateUser') }}</button>
+                                @endif
                             </div>
                         </td>
                     </tr>
@@ -3311,10 +3323,23 @@ function adminPanel() {
             }
         },
 
-        async deleteUser(id, callsign) {
-            if (!confirm(t.confirmDeleteUser.replace(':callsign', callsign))) return;
+        async deactivateUser(id, callsign) {
+            if (!confirm(t.confirmDeactivateUser.replace(':callsign', callsign))) return;
             try {
                 await this.apiFetch(`/admin/users/${id}`, { method: 'DELETE' });
+                window.location.reload();
+            } catch (e) {
+                alert(e.message);
+            }
+        },
+
+        async reactivateUser(id, callsign) {
+            if (!confirm(t.confirmReactivateUser.replace(':callsign', callsign))) return;
+            try {
+                await this.apiFetch(`/admin/users/${id}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ is_active: true }),
+                });
                 window.location.reload();
             } catch (e) {
                 alert(e.message);

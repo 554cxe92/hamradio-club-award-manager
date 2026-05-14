@@ -55,6 +55,7 @@ class UserAdminController extends Controller
         $data = $request->validate([
             'role'                 => ['sometimes', Rule::in(['admin', 'operator'])],
             'must_change_password' => ['sometimes', 'boolean'],
+            'is_active'            => ['sometimes', 'boolean'],
             'name'                 => ['sometimes', 'nullable', 'string', 'max:255'],
             'email'                => ['sometimes', 'nullable', 'email', 'max:255'],
         ]);
@@ -74,12 +75,13 @@ class UserAdminController extends Controller
 
     public function destroy(User $user): JsonResponse
     {
-        // Prevent deleting the last admin
-        if ($user->isAdmin() && User::where('role', 'admin')->count() <= 1) {
-            return response()->json(['message' => 'Cannot delete the last admin.'], 422);
+        // Prevent deactivating the last active admin
+        if ($user->isAdmin() && User::where('role', 'admin')->where('is_active', true)->count() <= 1) {
+            return response()->json(['message' => 'Cannot deactivate the last active admin.'], 422);
         }
 
-        $user->delete();
+        $user->update(['is_active' => false]);
+        $user->resetTokens()->delete();
 
         return response()->json(['ok' => true]);
     }

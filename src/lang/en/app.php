@@ -382,6 +382,9 @@ return [
         'resetPassword'        => 'Reset Password',
         'resetPasswordTitle'   => 'Generate a password reset link for this user',
         'deleteUser'           => 'Delete user',
+        'deactivateUser'       => 'Deactivate user',
+        'reactivateUser'       => 'Reactivate user',
+        'inactive'             => 'Inactive',
         'noUsers'              => 'No users.',
 
         // Awards tab
@@ -554,6 +557,8 @@ return [
         'resetUrlPrompt'       => 'Reset URL for :callsign (copy & share):',
         'resetEmailSent'       => 'Reset email sent.',
         'confirmDeleteUser'    => 'Delete user :callsign? This cannot be undone.',
+        'confirmDeactivateUser' => 'Deactivate :callsign? They will no longer be able to log in.',
+        'confirmReactivateUser' => 'Reactivate :callsign?',
         'confirmDeleteAward'   => 'Delete award #:no for :callsign? This cannot be undone.',
         'confirmClearPdf'      => 'Clear stored PDF for award #:no?',
         'confirmDeleteLog'     => 'Delete log ":file"? All QSOs in it will be removed.',

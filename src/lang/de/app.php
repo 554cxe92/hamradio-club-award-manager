@@ -382,6 +382,9 @@ return [
         'resetPassword'        => 'Passwort zurücksetzen',
         'resetPasswordTitle'   => 'Passwort-Reset-Link für diesen Benutzer generieren',
         'deleteUser'           => 'Benutzer löschen',
+        'deactivateUser'       => 'Benutzer deaktivieren',
+        'reactivateUser'       => 'Benutzer reaktivieren',
+        'inactive'             => 'Inaktiv',
         'noUsers'              => 'Keine Benutzer.',
 
         // Awards tab
@@ -554,6 +557,8 @@ return [
         'resetUrlPrompt'       => 'Reset-URL für :callsign (kopieren & teilen):',
         'resetEmailSent'       => 'Reset-E-Mail gesendet.',
         'confirmDeleteUser'    => 'Benutzer :callsign löschen? Dies kann nicht rückgängig gemacht werden.',
+        'confirmDeactivateUser' => ':callsign deaktivieren? Die Person kann sich nicht mehr anmelden.',
+        'confirmReactivateUser' => ':callsign reaktivieren?',
         'confirmDeleteAward'   => 'Auszeichnung #:no für :callsign löschen? Dies kann nicht rückgängig gemacht werden.',
         'confirmClearPdf'      => 'Gespeichertes PDF für Auszeichnung #:no löschen?',
         'confirmDeleteLog'     => 'Log ":file" löschen? Alle darin enthaltenen QSOs werden entfernt.',

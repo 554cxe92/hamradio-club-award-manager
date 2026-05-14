@@ -384,6 +384,9 @@ return [
         'resetPassword'        => 'Réinitialiser le mot de passe',
         'resetPasswordTitle'   => 'Générer un lien de réinitialisation pour cet utilisateur',
         'deleteUser'           => 'Supprimer l\'utilisateur',
+        'deactivateUser'       => 'Désactiver l\'utilisateur',
+        'reactivateUser'       => 'Réactiver l\'utilisateur',
+        'inactive'             => 'Inactif',
         'noUsers'              => 'Aucun utilisateur.',
 
         // Awards tab
@@ -556,6 +559,8 @@ return [
         'resetUrlPrompt'       => 'URL de réinitialisation pour :callsign (copier et partager) :',
         'resetEmailSent'       => 'E-mail de réinitialisation envoyé.',
         'confirmDeleteUser'    => 'Supprimer l\'utilisateur :callsign ? Cette action est irréversible.',
+        'confirmDeactivateUser' => 'Désactiver :callsign ? Il ne pourra plus se connecter.',
+        'confirmReactivateUser' => 'Réactiver :callsign ?',
         'confirmDeleteAward'   => 'Supprimer la récompense #:no pour :callsign ? Cette action est irréversible.',
         'confirmClearPdf'      => 'Supprimer le PDF stocké pour la récompense #:no ?',
         'confirmDeleteLog'     => 'Supprimer le log ":file" ? Tous les QSOs qu\'il contient seront supprimés.',

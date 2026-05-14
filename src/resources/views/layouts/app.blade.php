@@ -69,13 +69,9 @@
                                    class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
                                     {{ __('app.admin.tabEmailSettings') }}
                                 </a>
-                                <a href="{{ route('admin.index') }}#sessions"
+                                <a href="{{ route('admin.index') }}#orphaned"
                                    class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
-                                    {{ __('app.admin.tabSessions') }}
-                                </a>
-                                <a href="{{ route('admin.index') }}#rejected"
-                                   class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
-                                    {{ __('app.admin.tabRejected') }}
+                                    {{ __('app.admin.tabOrphaned') }}
                                 </a>
                                 <div class="border-t border-gray-100 my-1 mx-3"></div>
                                 <p class="px-4 py-1 text-xs font-semibold text-gray-400 uppercase tracking-wide">{{ __('app.admin.tabTools') }}</p>

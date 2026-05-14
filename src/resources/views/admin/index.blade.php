@@ -2045,6 +2045,147 @@
         </div>
     </div>
 
+    {{-- ── Orphaned Records tab ──────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'orphaned'" x-cloak x-init="$watch('activeTab', v => { if (v === 'orphaned') loadOrphaned(); })">
+        <div class="space-y-6">
+
+            {{-- Orphaned Sessions --}}
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+                    <div>
+                        <h2 class="text-base font-semibold text-gray-800">Orphaned Sessions</h2>
+                        <p class="text-xs text-gray-400 mt-0.5">Sessions whose parent event or user no longer exists.</p>
+                    </div>
+                    <button @click="loadOrphaned()"
+                            class="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs font-medium hover:bg-indigo-700 transition">
+                        Refresh
+                    </button>
+                </div>
+                <div x-show="orphanedSessionsSelected.length > 0" x-cloak
+                     class="flex items-center gap-3 bg-red-50 border-b border-red-100 px-5 py-2">
+                    <span class="text-sm font-semibold text-red-700" x-text="orphanedSessionsSelected.length + ' selected'"></span>
+                    <button @click="orphanedSessionsDelete()"
+                            class="px-3 py-1 bg-red-600 text-white text-xs font-bold rounded hover:bg-red-700">
+                        Delete
+                    </button>
+                </div>
+                <div x-show="orphanedLoading" class="p-8 text-center text-gray-400">Loading…</div>
+                <div x-show="!orphanedLoading && orphanedSessions.length === 0" class="p-8 text-center text-gray-400">
+                    No orphaned sessions found.
+                </div>
+                <table x-show="!orphanedLoading && orphanedSessions.length > 0" class="w-full text-left border-collapse text-sm">
+                    <thead class="bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                        <tr>
+                            <th class="px-3 py-2 w-8">
+                                <input type="checkbox"
+                                       :checked="orphanedSessionsAllChecked"
+                                       @change="toggleAllOrphanedSessions()"
+                                       class="rounded border-gray-300 text-indigo-600">
+                            </th>
+                            <th class="px-3 py-2">ID</th>
+                            <th class="px-3 py-2">Callsign</th>
+                            <th class="px-3 py-2">Event ID</th>
+                            <th class="px-3 py-2">User ID</th>
+                            <th class="px-3 py-2">Band / Mode</th>
+                            <th class="px-3 py-2">Started</th>
+                            <th class="px-3 py-2">Ended</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <template x-for="s in orphanedSessions" :key="s.id">
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-3 py-2">
+                                    <input type="checkbox"
+                                           :value="s.id"
+                                           x-model.number="orphanedSessionsSelected"
+                                           class="rounded border-gray-300 text-indigo-600">
+                                </td>
+                                <td class="px-3 py-2 font-mono text-xs text-gray-500" x-text="s.id"></td>
+                                <td class="px-3 py-2 font-mono font-semibold text-gray-800" x-text="s.callsign || '—'"></td>
+                                <td class="px-3 py-2 text-xs font-mono" :class="s.event_id ? 'text-gray-600' : 'text-red-500'" x-text="s.event_id ?? 'null'"></td>
+                                <td class="px-3 py-2 text-xs font-mono" :class="s.user_id ? 'text-gray-600' : 'text-red-500'" x-text="s.user_id ?? 'null'"></td>
+                                <td class="px-3 py-2 text-xs text-gray-600" x-text="(s.band || '?') + ' / ' + (s.mode || '?')"></td>
+                                <td class="px-3 py-2 text-xs text-gray-500 tabular-nums" x-text="fmtUtc(s.started_at)"></td>
+                                <td class="px-3 py-2 text-xs text-gray-400 tabular-nums" x-text="s.ended_at ? fmtUtc(s.ended_at) : '—'"></td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+
+            {{-- Orphaned Rejected QSOs --}}
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-gray-100">
+                    <h2 class="text-base font-semibold text-gray-800">Orphaned Rejected QSOs</h2>
+                    <p class="text-xs text-gray-400 mt-0.5">Rejected QSOs whose parent event or user no longer exists.</p>
+                </div>
+                <div x-show="orphanedRejectedSelected.length > 0" x-cloak
+                     class="flex items-center gap-3 bg-red-50 border-b border-red-100 px-5 py-2">
+                    <span class="text-sm font-semibold text-red-700" x-text="orphanedRejectedSelected.length + ' selected'"></span>
+                    <button @click="orphanedRejectedDelete()"
+                            class="px-3 py-1 bg-red-600 text-white text-xs font-bold rounded hover:bg-red-700">
+                        Delete
+                    </button>
+                </div>
+                <div x-show="orphanedLoading" class="p-8 text-center text-gray-400">Loading…</div>
+                <div x-show="!orphanedLoading && orphanedRejectedQsos.data.length === 0" class="p-8 text-center text-gray-400">
+                    No orphaned rejected QSOs found.
+                </div>
+                <table x-show="!orphanedLoading && orphanedRejectedQsos.data.length > 0" class="w-full text-left border-collapse text-sm">
+                    <thead class="bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                        <tr>
+                            <th class="px-3 py-2 w-8">
+                                <input type="checkbox"
+                                       :checked="orphanedRejectedAllChecked"
+                                       @change="toggleAllOrphanedRejected()"
+                                       class="rounded border-gray-300 text-indigo-600">
+                            </th>
+                            <th class="px-3 py-2">ID</th>
+                            <th class="px-3 py-2">Callsign</th>
+                            <th class="px-3 py-2">Event ID</th>
+                            <th class="px-3 py-2">User ID</th>
+                            <th class="px-3 py-2">Band / Mode</th>
+                            <th class="px-3 py-2">Date</th>
+                            <th class="px-3 py-2">Reason</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <template x-for="rq in orphanedRejectedQsos.data" :key="rq.id">
+                            <tr class="hover:bg-gray-50">
+                                <td class="px-3 py-2">
+                                    <input type="checkbox"
+                                           :value="rq.id"
+                                           x-model.number="orphanedRejectedSelected"
+                                           class="rounded border-gray-300 text-indigo-600">
+                                </td>
+                                <td class="px-3 py-2 font-mono text-xs text-gray-500" x-text="rq.id"></td>
+                                <td class="px-3 py-2 font-mono font-semibold text-gray-800" x-text="rq.call || '—'"></td>
+                                <td class="px-3 py-2 text-xs font-mono" :class="rq.event_id ? 'text-gray-600' : 'text-red-500'" x-text="rq.event_id ?? 'null'"></td>
+                                <td class="px-3 py-2 text-xs font-mono" :class="rq.user_id ? 'text-gray-600' : 'text-red-500'" x-text="rq.user_id ?? 'null'"></td>
+                                <td class="px-3 py-2 text-xs text-gray-600" x-text="(rq.band || '?') + ' / ' + (rq.mode || '?')"></td>
+                                <td class="px-3 py-2 text-xs text-gray-500 tabular-nums" x-text="rq.qso_date ? rq.qso_date.slice(0, 10) : '—'"></td>
+                                <td class="px-3 py-2">
+                                    <span class="px-2 py-0.5 bg-yellow-100 text-yellow-700 text-[10px] font-bold uppercase rounded-full"
+                                          x-text="reasonLabel(rq.reason)"></span>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+                <div x-show="orphanedRejectedQsos.last_page > 1" class="px-4 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-sm text-gray-600">
+                    <span>Page <span x-text="orphanedRejectedQsos.current_page"></span> of <span x-text="orphanedRejectedQsos.last_page"></span> — <span x-text="orphanedRejectedQsos.total"></span> total</span>
+                    <div class="flex gap-2">
+                        <button @click="orphanedRejectedPage--; loadOrphanedRejected()" :disabled="orphanedRejectedQsos.current_page <= 1"
+                                class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-40">Prev</button>
+                        <button @click="orphanedRejectedPage++; loadOrphanedRejected()" :disabled="orphanedRejectedQsos.current_page >= orphanedRejectedQsos.last_page"
+                                class="px-3 py-1 border border-gray-300 rounded hover:bg-gray-100 disabled:opacity-40">Next</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
     {{-- ── Admin upload modal ────────────────────────────────────────────────── --}}
     <div x-show="uploadModal.open" x-cloak
          class="fixed inset-0 bg-black/50 flex items-start justify-center z-50 p-4 overflow-y-auto"
@@ -2940,6 +3081,7 @@ function adminPanel() {
             { id: 'qrz',      label: t.tabQrz },
             { id: 'sessions', label: t.tabSessions },
             { id: 'rejected', label: t.tabRejected },
+            { id: 'orphaned', label: t.tabOrphaned },
             { id: 'stats',    label: t.tabStats },
             { id: 'logbook',  label: t.tabLogbook },
         ],
@@ -3015,6 +3157,13 @@ function adminPanel() {
         rejectedPage: 1,
         rejectedSelected: [],
         rejectedLoading: false,
+
+        orphanedLoading: false,
+        orphanedSessions: [],
+        orphanedSessionsSelected: [],
+        orphanedRejectedQsos: { data: [], total: 0, current_page: 1, last_page: 1 },
+        orphanedRejectedPage: 1,
+        orphanedRejectedSelected: [],
 
         // ── Statistics
         statsEventId: '',
@@ -3152,7 +3301,7 @@ function adminPanel() {
         _sessionsInitLoaded: false,
 
         init() {
-            const allTabs = ['events','awards','logs','lotw','qrz','sessions','rejected','stats','logbook','users','backup','config','tools','schedule'];
+            const allTabs = ['events','awards','logs','lotw','qrz','sessions','rejected','orphaned','stats','logbook','users','backup','config','tools','schedule'];
 
             const applyHash = () => {
                 const hash = window.location.hash.slice(1);
@@ -3166,6 +3315,7 @@ function adminPanel() {
             if (this.activeTab === 'schedule') this.loadSchedule();
             if (this.activeTab === 'config')   this.loadMailConfig();
             if (this.activeTab === 'stats')    this.loadStats();
+            if (this.activeTab === 'orphaned') this.loadOrphaned();
             if (this.activeTab === 'logbook') {
                 this._logbookInitLoaded = true;
                 this.loadDxccCountries();
@@ -4129,6 +4279,85 @@ function adminPanel() {
                 'INVALID_qso_conflict_timeslot_another_operator': 'Slot conflict',
             };
             return map[reason] ?? (reason ?? '—').replace(/_/g, ' ');
+        },
+
+        // ─── Orphaned Records ──────────────────────────────────────────────────────
+        async loadOrphaned() {
+            this.orphanedLoading = true;
+            this.orphanedSessionsSelected = [];
+            this.orphanedRejectedSelected = [];
+            try {
+                const [sessRes, rejRes] = await Promise.all([
+                    fetch('{{ route('admin.sessions.orphaned') }}', { headers: { 'Accept': 'application/json' } }),
+                    fetch(`{{ route('admin.rejected-qsos.orphaned') }}?page=${this.orphanedRejectedPage}`, { headers: { 'Accept': 'application/json' } }),
+                ]);
+                this.orphanedSessions    = await sessRes.json();
+                this.orphanedRejectedQsos = await rejRes.json();
+            } catch (e) {
+                console.error(e);
+            } finally {
+                this.orphanedLoading = false;
+            }
+        },
+
+        async loadOrphanedRejected() {
+            this.orphanedLoading = true;
+            try {
+                const res = await fetch(`{{ route('admin.rejected-qsos.orphaned') }}?page=${this.orphanedRejectedPage}`, { headers: { 'Accept': 'application/json' } });
+                this.orphanedRejectedQsos = await res.json();
+            } catch (e) {
+                console.error(e);
+            } finally {
+                this.orphanedLoading = false;
+            }
+        },
+
+        get orphanedSessionsAllChecked() {
+            return this.orphanedSessions.length > 0 && this.orphanedSessionsSelected.length === this.orphanedSessions.length;
+        },
+
+        toggleAllOrphanedSessions() {
+            this.orphanedSessionsSelected = this.orphanedSessionsAllChecked ? [] : this.orphanedSessions.map(s => s.id);
+        },
+
+        get orphanedRejectedAllChecked() {
+            return this.orphanedRejectedQsos.data.length > 0 && this.orphanedRejectedSelected.length === this.orphanedRejectedQsos.data.length;
+        },
+
+        toggleAllOrphanedRejected() {
+            this.orphanedRejectedSelected = this.orphanedRejectedAllChecked ? [] : this.orphanedRejectedQsos.data.map(r => r.id);
+        },
+
+        async orphanedSessionsDelete() {
+            if (!this.orphanedSessionsSelected.length) return;
+            if (!confirm('Permanently delete ' + this.orphanedSessionsSelected.length + ' orphaned session(s)?')) return;
+            try {
+                await fetch('{{ route('admin.sessions.destroy') }}', {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({ ids: this.orphanedSessionsSelected }),
+                });
+                this.loadOrphaned();
+            } catch (e) { console.error(e); }
+        },
+
+        async orphanedRejectedDelete() {
+            if (!this.orphanedRejectedSelected.length) return;
+            if (!confirm('Permanently delete ' + this.orphanedRejectedSelected.length + ' orphaned rejected QSO(s)?')) return;
+            try {
+                await fetch('{{ route('admin.rejected-qsos.destroy') }}', {
+                    method: 'DELETE',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify({ ids: this.orphanedRejectedSelected }),
+                });
+                this.loadOrphaned();
+            } catch (e) { console.error(e); }
         },
 
         // ─── Statistics ────────────────────────────────────────────────────────────

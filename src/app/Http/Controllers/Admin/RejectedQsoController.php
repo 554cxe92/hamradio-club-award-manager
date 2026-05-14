@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Qso;
 use App\Models\QsoLog;
 use App\Models\RejectedQso;
+use App\Models\Event;
+use App\Models\User;
 use App\Services\DxccLookupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,6 +40,21 @@ class RejectedQsoController extends Controller
         if ($request->filled('reason')) {
             $query->where('reason', $request->reason);
         }
+
+        $items = $query->paginate(50);
+
+        return response()->json($items);
+    }
+
+    /**
+     * List orphaned rejected QSOs (those with missing event or user references).
+     */
+    public function orphanedIndex(Request $request): JsonResponse
+    {
+        $query = RejectedQso::with(['event:id,callsign,name', 'user.profile:id,user_id,callsign'])
+            ->whereNull('event_id')
+            ->orWhereNull('user_id')
+            ->orderByDesc('qso_date');
 
         $items = $query->paginate(50);
 
@@ -110,6 +127,30 @@ class RejectedQsoController extends Controller
         RejectedQso::whereIn('id', $validated['ids'])->delete();
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * Assign orphaned rejected QSOs to a specific event and user.
+     */
+    public function assignOrphaned(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer|exists:rejected_qsos,id',
+            'event_id' => 'required|integer|exists:events,id',
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+
+        $rejected = RejectedQso::whereIn('id', $validated['ids'])->get();
+        
+        foreach ($rejected as $rq) {
+            $rq->update([
+                'event_id' => $validated['event_id'],
+                'user_id' => $validated['user_id']
+            ]);
+        }
+
+        return response()->json(['ok' => true, 'updated' => count($rejected)]);
     }
 
 }

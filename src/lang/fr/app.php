@@ -313,6 +313,7 @@ return [
         'tabPlanner'           => 'Planificateur',
         'tabSessions'          => 'Sessions',
         'tabRejected'          => 'QSOs rejetés',
+        'tabOrphaned'          => 'Enregistrements orphelins',
 
         // Events tab
         'createEvent'          => 'Créer un nouvel événement',

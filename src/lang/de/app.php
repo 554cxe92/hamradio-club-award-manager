@@ -311,6 +311,7 @@ return [
         'tabPlanner'           => 'Planer',
         'tabSessions'          => 'Sitzungen',
         'tabRejected'          => 'Abgelehnte QSOs',
+        'tabOrphaned'          => 'Verwaiste Einträge',
 
         // Events tab
         'createEvent'          => 'Neues Event erstellen',

@@ -311,6 +311,7 @@ return [
         'tabPlanner'           => 'Planner',
         'tabSessions'          => 'Sessions',
         'tabRejected'          => 'Rejected QSOs',
+        'tabOrphaned'          => 'Orphaned Records',
 
         // Events tab
         'createEvent'          => 'Create New Event',

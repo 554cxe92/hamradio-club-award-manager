@@ -75,6 +75,10 @@ class UserAdminController extends Controller
 
     public function destroy(User $user): JsonResponse
     {
+        if ($user->id === auth()->id()) {
+            return response()->json(['message' => 'You cannot deactivate your own account.'], 422);
+        }
+
         // Prevent deactivating the last active admin
         if ($user->isAdmin() && User::where('role', 'admin')->where('is_active', true)->count() <= 1) {
             return response()->json(['message' => 'Cannot deactivate the last active admin.'], 422);

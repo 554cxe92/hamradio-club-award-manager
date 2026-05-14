@@ -385,7 +385,7 @@
                             },
                             reset() { this.form = { ...this.orig }; this.editing = false; }
                         }"
-                        class="{{ $user->is_active ? '' : 'opacity-50 bg-gray-50' }}">
+                        class="{{ $user->is_active ? '' : 'bg-gray-50 [&>td:not(:last-child)]:opacity-50' }}">
                         <td class="px-4 py-3 font-mono font-bold text-gray-900">
                             {{ $user->callsign() ?? '—' }}
                             @unless($user->is_active)
@@ -431,14 +431,14 @@
                                 <button x-show="!editing" @click="sendReset({{ $user->id }}, '{{ $user->callsign() }}')"
                                         title="{{ __('app.admin.resetPasswordTitle') }}"
                                         class="text-blue-600 hover:underline text-xs font-medium px-1">{{ __('app.admin.resetPassword') }}</button>
-                                @if($user->is_active)
+                                @if($user->is_active && auth()->id() !== $user->id)
                                 <button @click="deactivateUser({{ $user->id }}, '{{ $user->callsign() }}')"
                                         title="{{ __('app.admin.deactivateUser') }}"
                                         class="px-2 py-1 rounded text-xs font-medium text-orange-600 border border-orange-200 hover:bg-orange-50">{{ __('app.admin.deactivateUser') }}</button>
-                                @else
+                                @elseif(!$user->is_active)
                                 <button @click="reactivateUser({{ $user->id }}, '{{ $user->callsign() }}')"
                                         title="{{ __('app.admin.reactivateUser') }}"
-                                        class="px-2 py-1 rounded text-xs font-medium text-green-600 border border-green-200 hover:bg-green-50">{{ __('app.admin.reactivateUser') }}</button>
+                                        class="px-2 py-1 rounded text-xs font-medium bg-green-600 text-white hover:bg-green-700">{{ __('app.admin.reactivateUser') }}</button>
                                 @endif
                             </div>
                         </td>

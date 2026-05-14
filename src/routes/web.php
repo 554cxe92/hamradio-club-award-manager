@@ -175,11 +175,8 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         // Session Audit Trail
         Route::get   ('/sessions',                       [SessionAuditController::class, 'indexAll'])->name('sessions.index');
         Route::get   ('/events/{event}/sessions',        [SessionAuditController::class, 'index'])->name('events.sessions.index');
-        Route::get   ('/sessions/orphaned',              [SessionAuditController::class, 'orphanedSessions'])->name('sessions.orphaned');
         Route::get   ('/sessions/inactive',              [SessionAuditController::class, 'inactiveSessions'])->name('sessions.inactive');
         Route::post  ('/sessions/{session}/force-end',   [SessionAuditController::class, 'forceEnd'])->name('sessions.force-end');
-        Route::post  ('/sessions/assign-orphaned',       [SessionAuditController::class, 'assignOrphaned'])->name('sessions.assign-orphaned');
-        Route::delete('/sessions',                       [SessionAuditController::class, 'destroy'])->name('sessions.destroy');
 
         // Users
         Route::get   ('/users/search',            [UserAdminController::class, 'search'])->name('users.search');
@@ -190,9 +187,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
 
         // Rejected QSOs
         Route::get   ('/rejected-qsos',          [RejectedQsoController::class, 'index'])->name('rejected-qsos.index');
-        Route::get   ('/rejected-qsos/orphaned', [RejectedQsoController::class, 'orphanedIndex'])->name('rejected-qsos.orphaned');
         Route::post  ('/rejected-qsos/validate', [RejectedQsoController::class, 'validateQsos'])->name('rejected-qsos.validate');
-        Route::post  ('/rejected-qsos/assign-orphaned', [RejectedQsoController::class, 'assignOrphaned'])->name('rejected-qsos.assign-orphaned');
         Route::delete('/rejected-qsos',          [RejectedQsoController::class, 'destroy'])->name('rejected-qsos.destroy');
 
         // Backup

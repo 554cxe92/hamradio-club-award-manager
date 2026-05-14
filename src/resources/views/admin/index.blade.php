@@ -438,7 +438,7 @@
                                 @elseif(!$user->is_active)
                                 <button @click="reactivateUser({{ $user->id }}, '{{ $user->callsign() }}')"
                                         title="{{ __('app.admin.reactivateUser') }}"
-                                        class="px-2 py-1 rounded text-xs font-medium bg-green-600 text-white hover:bg-green-700">{{ __('app.admin.reactivateUser') }}</button>
+                                        class="px-2 py-1 rounded text-xs font-medium text-green-600 border border-green-200 hover:bg-green-50">{{ __('app.admin.reactivateUser') }}</button>
                                 @endif
                             </div>
                         </td>

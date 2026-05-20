@@ -17,37 +17,37 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * LargeEventSeeder
- *
- * Seeds a realistic 4-week special event (HB4SPEC) by running every operator's
- * log through the real AdifUploadService pipeline. This means session filtering,
- * band/mode validation, deduplication, DXCC lookup, and rejected-QSO storage all
- * behave exactly as they do in production.
+ * LargeEventSeeder — comprehensive scenario coverage.
  *
  * ─── Event ────────────────────────────────────────────────────────────────────
- *   Callsign : HB4SPEC
- *   Slug     : hb4spec-large
- *   Duration : 4 weeks, ended 1 week before the seeder runs
+ *   Callsign        : HB4SPEC   Slug: hb4spec-large
+ *   Duration        : 4 weeks, ended 1 week before run
+ *   Allowed bands   : 80m(SSB/CW), 40m/20m/15m/10m(SSB/CW/FT8)
+ *   Band 2m / FT4   : NOT allowed → those QSOs are filtered
  *
- * ─── Admin ────────────────────────────────────────────────────────────────────
- *   Callsign : HB9ADM   Password : Admin1234!   Role : admin
+ * ─── Diploma criteria ────────────────────────────────────────────────────────
+ *   General (fallback)          : 5 QSOs
+ *   sameDxccSameContinent (HB9) : 5 QSOs
+ *   sameContinentDifferentDxcc  : 1 QSO    (easy — any EU non-HB9 qualifies)
+ *   differentContinent          : 2 QSOs, max 1 per band/mode combo
  *
- * ─── Operators ─────────────────────────────────────────────────────────────
+ * ─── Operators ───────────────────────────────────────────────────────────────
+ *   HB9ADM  (admin)
+ *   HB4AA1–HB4AA4  disciplined: sessions + reservations, allowed bands/modes only
+ *   HB4BB1–HB4BB3  forgetful  : sessions + short reservations, random bands/modes
+ *                               → some QSOs rejected (no-timeslot outside reservation)
+ *   HB4CC1–HB4CC3  no-timeslot: sessions but NO reservations
+ *                               → all QSOs rejected (no reservation)
+ *   HB4DX1         dx-uploader: uploads 5 deterministic DX test contacts
  *
- * 10 operators total:
- *   - 4 disciplined operators (HB4AA1–HB4AA4)
- *   - 3 forgetful operators (HB4BB1–HB4BB3)
- *   - 3 without timeslots (HB4CC1–HB4CC3)
+ * ─── DX test callsigns (always present, listed in summary) ──────────────────
+ *   W1TX   USA  (NA)  1 QSO  20m/SSB → differentContinent 1/2  NOT eligible
+ *   JA1TX  Japan(AS)  2 QSOs 20m/SSB + 40m/CW (2 combos) → differentContinent 2/2  ELIGIBLE
+ *   DL1TX  Germany(EU,≠HB9) 1 QSO 20m/FT8 → sameContinentDifferentDxcc 1/1  ELIGIBLE
+ *   F5TX   France (EU,≠HB9) 1 QSO 40m/SSB → sameContinentDifferentDxcc 1/1  ELIGIBLE
  *
- * ─── Configuration ────────────────────────────────────────────────────────────
- *   SEED_QSOS env var — total accepted QSO target (default 4000)
- *
- * ─── Idempotency ──────────────────────────────────────────────────────────────
- *   Running twice deletes all hb4spec-large data first, then re-seeds.
- *   Admin user HB9ADM is upserted (never duplicated).
- *
- * ─── Regenerating ─────────────────────────────────────────────────────────────
- *   make seed-large              # 4 000 QSOs (default)
+ * ─── Usage ───────────────────────────────────────────────────────────────────
+ *   make seed-large              # 6 000 QSOs target
  *   make seed-large SEED_QSOS=500
  */
 class LargeEventSeeder extends Seeder
@@ -59,8 +59,55 @@ class LargeEventSeeder extends Seeder
     private const ADMIN_CALLSIGN = 'HB9ADM';
     private const ADMIN_PASSWORD = 'Admin1234!';
 
-    private const BANDS = ['80m', '40m', '20m', '15m', '10m', '2m'];
-    private const MODES = ['SSB', 'CW', 'FT8', 'FT4'];
+    // Bands/modes the event allows  ← QSOs on 2m or FT4 will be filtered out
+    private const ALLOWED_BANDS = ['80m', '40m', '20m', '15m', '10m'];
+    private const ALLOWED_MODES = ['SSB', 'CW', 'FT8'];
+
+    // Full set used by random operators (2m + FT4 intentionally outside allowed list)
+    private const ALL_BANDS = ['80m', '40m', '20m', '15m', '10m', '2m'];
+    private const ALL_MODES = ['SSB', 'CW', 'FT8', 'FT4'];
+
+    // Allowed band→mode mapping (mirrors the event's allowed_bands_modes JSON)
+    private const ALLOWED_BAND_MODES = [
+        '80m' => ['SSB', 'CW'],
+        '40m' => ['SSB', 'CW', 'FT8'],
+        '20m' => ['SSB', 'CW', 'FT8'],
+        '15m' => ['SSB', 'CW', 'FT8'],
+        '10m' => ['SSB', 'CW', 'FT8'],
+    ];
+
+    // Diploma conditions stored in snake_case (admin format)
+    private const DIPLOMA_CONDITIONS = [
+        'min_qsos'         => 5,
+        'modes'            => [],
+        'bands'            => [],
+        'max_per_band_mode'=> 0,
+        'criteria' => [
+            // HB-land stations — same DXCC (Switzerland 287) and same continent (EU)
+            'sameDxccSameContinent' => [
+                'min_qsos'         => 5,
+                'modes'            => [],
+                'bands'            => [],
+                'max_per_band_mode'=> 0,
+            ],
+            // Other EU countries (DL, F, I, PA, …) — same continent, different DXCC
+            'sameContinentDifferentDxcc' => [
+                'min_qsos'         => 1,
+                'modes'            => [],
+                'bands'            => [],
+                'max_per_band_mode'=> 0,
+            ],
+            // Any other continent (NA, SA, AS, OC, AF) — max 1 QSO counted per band/mode
+            'differentContinent' => [
+                'min_qsos'         => 2,
+                'modes'            => [],
+                'bands'            => [],
+                'max_per_band_mode'=> 1,
+            ],
+        ],
+    ];
+
+    // ── Operator roster ───────────────────────────────────────────────────────
 
     private const OPERATORS = [
         'disciplined' => [
@@ -79,7 +126,12 @@ class LargeEventSeeder extends Seeder
             ['callsign' => 'HB4CC2', 'name' => 'Hank Impromptu'],
             ['callsign' => 'HB4CC3', 'name' => 'Iris Spontaneous'],
         ],
+        'dx_uploader' => [
+            ['callsign' => 'HB4DX1', 'name' => 'DX Test Uploader'],
+        ],
     ];
+
+    // ── Generic DX pool (bulk QSOs) ───────────────────────────────────────────
 
     private const DX_STATIONS = [
         'DL1ABC', 'DL2XYZ', 'DL5FUL', 'DK3MNO', 'DJ9AO',
@@ -88,17 +140,71 @@ class LargeEventSeeder extends Seeder
         'PA3EEE', 'PA0AAA', 'SP5FFF', 'SP9GHI', 'OK2GGG', 'OK1DTP',
         'HA5HHH', 'HA7PL', 'YU7III', 'LZ1JJJ', 'S51KKK', 'OM3LLL',
         '9A2MMM', 'UA3NNN', 'OH6OOO', 'SM5PPP', 'LA8QQQ', 'YO8CRA',
-        'W1AW', 'W4AA', 'W9YB', 'K1ABC', 'K4XYZ', 'N5DEF',
-        'VE3AAA', 'VE7GHI', 'JA1BBB', 'JA7XYZ', 'VK2CCC', 'VK4DEF',
-        'ZL1DDD', 'PY2EEE', 'LU5FFF', 'CE3GGG', 'ZS6HHH', 'A71III',
-        'UA9YYY', '4X4FR', '5B4AHO', 'CT1ABC', 'EI3XYZ', 'GM4JKL',
-        'IS0MNO', 'IT9ABC', 'OZ1PQR', 'TF3STU', 'RA3VWX', 'RV9YZA',
-        'UT5BCD', 'UX3EFG', 'WA1HIJ', 'WB2KLM', 'NW5NOP', 'KG4QRS',
+        'W1AW',  'W4AA',  'W9YB',  'K1ABC',  'K4XYZ',  'N5DEF',
+        'VE3AAA','VE7GHI','JA1BBB','JA7XYZ','VK2CCC','VK4DEF',
+        'ZL1DDD','PY2EEE','LU5FFF','CE3GGG','ZS6HHH','A71III',
+        'UA9YYY','4X4FR', '5B4AHO','CT1ABC','EI3XYZ','GM4JKL',
+        'IS0MNO','IT9ABC','OZ1PQR','TF3STU','RA3VWX','RV9YZA',
+        'UT5BCD','UX3EFG','WA1HIJ','WB2KLM','NW5NOP','KG4QRS',
     ];
+
+    // ── Deterministic DX test callsigns ───────────────────────────────────────
+
+    /**
+     * These 4 callsigns are injected with exact QSO counts so every
+     * diploma criteria branch can be tested from the public search page.
+     *
+     * Each entry: callsign, continent, DXCC country, QSOs specs, expected result.
+     */
+    private const DX_TEST = [
+        [
+            'callsign'  => 'W1TX',
+            'origin'    => 'USA',
+            'continent' => 'NA',
+            'category'  => 'differentContinent',
+            'qsos'      => [
+                ['band' => '20m', 'mode' => 'SSB'],   // 1 QSO — needs 2 → NOT eligible
+            ],
+            'expected'  => 'NOT eligible (1/2 QSOs, need 2; max 1 per b/m)',
+        ],
+        [
+            'callsign'  => 'JA1TX',
+            'origin'    => 'Japan',
+            'continent' => 'AS',
+            'category'  => 'differentContinent',
+            'qsos'      => [
+                ['band' => '20m', 'mode' => 'SSB'],   // combo 1
+                ['band' => '40m', 'mode' => 'CW'],    // combo 2 — 2 different b/m → ELIGIBLE
+            ],
+            'expected'  => 'ELIGIBLE (2/2 QSOs, 2 unique band/mode combos)',
+        ],
+        [
+            'callsign'  => 'DL1TX',
+            'origin'    => 'Germany',
+            'continent' => 'EU',
+            'category'  => 'sameContinentDifferentDxcc',
+            'qsos'      => [
+                ['band' => '20m', 'mode' => 'FT8'],   // 1 QSO — threshold is 1 → ELIGIBLE
+            ],
+            'expected'  => 'ELIGIBLE (1/1 QSOs)',
+        ],
+        [
+            'callsign'  => 'F5TX',
+            'origin'    => 'France',
+            'continent' => 'EU',
+            'category'  => 'sameContinentDifferentDxcc',
+            'qsos'      => [
+                ['band' => '40m', 'mode' => 'SSB'],   // 1 QSO — threshold is 1 → ELIGIBLE
+            ],
+            'expected'  => 'ELIGIBLE (1/1 QSOs)',
+        ],
+    ];
+
+    // ─────────────────────────────────────────────────────────────────────────
 
     public function run(): void
     {
-        $totalQsos = max(100, (int) env('SEED_QSOS', 4000));
+        $totalQsos = max(100, (int) env('SEED_QSOS', 6000));
 
         $this->ensureAdmin();
         $this->cleanup();
@@ -106,15 +212,24 @@ class LargeEventSeeder extends Seeder
         $event     = $this->createEvent();
         $operators = $this->createOperators($event);
 
-        $disciplinedQsos = (int) round($totalQsos * 0.35);
-        $forgetfulQsos = (int) round($totalQsos * 0.35);
-        $noTimeslotQsos = $totalQsos - $disciplinedQsos - $forgetfulQsos;
+        $svc = app(AdifUploadService::class);
 
-        $uploadService = app(AdifUploadService::class);
+        // Bulk operators — distribute QSOs by group
+        $disciplinedQsos = (int) round($totalQsos * 0.38);
+        $forgetfulQsos   = (int) round($totalQsos * 0.35);
+        $noTimeslotQsos  = $totalQsos - $disciplinedQsos - $forgetfulQsos;
 
-        $this->seedDisciplined($event, $operators['disciplined'], $disciplinedQsos, $uploadService);
-        $this->seedForgetful($event, $operators['forgetful'], $forgetfulQsos, $uploadService);
-        $this->seedNoTimeslot($event, $operators['no_timeslot'], $noTimeslotQsos, $uploadService);
+        $this->command?->info('Seeding disciplined operators…');
+        $this->seedDisciplined($event, $operators['disciplined'], $disciplinedQsos, $svc);
+
+        $this->command?->info('Seeding forgetful operators…');
+        $this->seedForgetful($event, $operators['forgetful'], $forgetfulQsos, $svc);
+
+        $this->command?->info('Seeding no-timeslot operators…');
+        $this->seedNoTimeslot($event, $operators['no_timeslot'], $noTimeslotQsos, $svc);
+
+        $this->command?->info('Seeding DX test callsigns…');
+        $this->seedDxTest($event, $operators['dx_uploader'][0], $svc);
 
         $this->printSummary($event);
     }
@@ -168,7 +283,7 @@ class LargeEventSeeder extends Seeder
         User::whereIn('id', $userIds)->delete();
     }
 
-    // ── Setup ────────────────────────────────────────────────────────────────
+    // ── Event setup ───────────────────────────────────────────────────────────
 
     private function createEvent(): Event
     {
@@ -179,10 +294,12 @@ class LargeEventSeeder extends Seeder
             'slug'               => self::EVENT_SLUG,
             'callsign'           => self::EVENT_CALL,
             'name'               => 'HB4SPEC Large Seed Event',
-            'story'              => 'Seeded dataset — 4-week event with disciplined, forgetful, and upload-only operators.',
+            'story'              => 'Seeded dataset — 4-week event covering all diploma criteria scenarios.',
             'start_date'         => $eventStart,
             'end_date'           => $eventEnd,
-            'diploma_conditions' => ['minQsos' => 5],
+            // home_dxcc / home_continent left null → auto-derived from HB4SPEC callsign at query time
+            'allowed_bands_modes' => self::ALLOWED_BAND_MODES,
+            'diploma_conditions'  => self::DIPLOMA_CONDITIONS,
         ]);
     }
 
@@ -211,11 +328,11 @@ class LargeEventSeeder extends Seeder
         return $result;
     }
 
-    // ── Group seeders ────────────────────────────────────────────────────────
+    // ── Group seeders ─────────────────────────────────────────────────────────
 
     /**
-     * Disciplined operators: sessions are evenly spaced; QSOs fall within each session on the correct band/mode.
-     * All QSOs should be accepted by the pipeline.
+     * Disciplined: evenly spaced sessions with matching reservations.
+     * Only allowed bands/modes used — every QSO is accepted.
      */
     private function seedDisciplined(Event $event, array $operators, int $totalQsos, AdifUploadService $svc): void
     {
@@ -238,8 +355,9 @@ class LargeEventSeeder extends Seeder
                 $sessionDuration = rand(5_400, 10_800);
                 $sessionEnd      = min($sessionStart + $sessionDuration, $eventEnd);
 
-                $band = self::BANDS[array_rand(self::BANDS)];
-                $mode = self::MODES[array_rand(self::MODES)];
+                // Always pick a band/mode from the allowed set
+                $band = self::ALLOWED_BANDS[array_rand(self::ALLOWED_BANDS)];
+                $mode = self::ALLOWED_BAND_MODES[$band][array_rand(self::ALLOWED_BAND_MODES[$band])];
 
                 OperatorSession::create([
                     'event_id'          => $event->id,
@@ -276,9 +394,9 @@ class LargeEventSeeder extends Seeder
     }
 
     /**
-     * Forgetful operators: operator forgets to start a "On Air" session and activates 30 min without a timeslot;
-     * he starts a session after 30 min and continues.
-     * All QSOs should be accepted (they fall within the delayed session end).
+     * Forgetful: operator starts the radio before opening a session/reservation.
+     * Some QSOs fall outside the reservation window → REASON_NO_TIMESLOT.
+     * Random bands/modes including 2m and FT4 → some rejected by allowed_bands_modes.
      */
     private function seedForgetful(Event $event, array $operators, int $totalQsos, AdifUploadService $svc): void
     {
@@ -293,15 +411,17 @@ class LargeEventSeeder extends Seeder
             $qsoSpecs       = [];
 
             for ($i = 0; $i < $sessionCount; $i++) {
-                $sessionStart = $eventStart + rand(0, $eventEnd - $eventStart - 7_200);
-                
-                // Create a session that starts 30 minutes after the actual start time
-                $sessionStart = $sessionStart + 1800; // 30 minutes delay
-                $radioEnd     = $sessionStart + rand(3_600, 7_200);
-                $delayedEnd   = min($radioEnd + rand(1_800, 14_400), $eventEnd);
+                $radioStart = $eventStart + rand(0, $eventEnd - $eventStart - 7_200);
+                $radioEnd   = $radioStart + rand(3_600, 7_200);
+                $radioEnd   = min($radioEnd, $eventEnd);
 
-                $band = self::BANDS[array_rand(self::BANDS)];
-                $mode = self::MODES[array_rand(self::MODES)];
+                // Session opened 30 minutes late — QSOs logged before session start are outside
+                $sessionStart = $radioStart + 1800;
+                $sessionEnd   = min($radioEnd + rand(1_800, 14_400), $eventEnd);
+
+                // Random band/mode — may include non-allowed 2m/FT4
+                $band = self::ALL_BANDS[array_rand(self::ALL_BANDS)];
+                $mode = self::ALL_MODES[array_rand(self::ALL_MODES)];
 
                 OperatorSession::create([
                     'event_id'          => $event->id,
@@ -310,25 +430,25 @@ class LargeEventSeeder extends Seeder
                     'band'              => $band,
                     'mode'              => $mode,
                     'started_at'        => date('Y-m-d H:i:s', $sessionStart),
-                    'ended_at'          => date('Y-m-d H:i:s', $delayedEnd),
+                    'ended_at'          => date('Y-m-d H:i:s', $sessionEnd),
                 ]);
 
-                // Create reservation that covers only the first 60% of the session
+                // Reservation covers only a portion of the session (60–70%)
                 $resFraction = rand(60, 70) / 100;
                 $resEnd      = $sessionStart + (int) (($radioEnd - $sessionStart) * $resFraction);
                 ActivityReservation::create([
                     'event_id'   => $event->id,
                     'user_id'    => $op['user']->id,
                     'start_time' => date('Y-m-d H:i:s', $sessionStart),
-                    'end_time'   => date('Y-m-d H:i:s', $resEnd),
+                    'end_time'   => date('Y-m-d H:i:s', max($sessionStart + 60, $resEnd)),
                 ]);
 
-                $qsoWindowEnd = $sessionStart + (int) (($radioEnd - $sessionStart) * 0.5);
-                $sessionQsos  = $basePerSession + ($i < $extraSessions ? 1 : 0);
+                // QSOs spread across the full radio window (before session = outside reservation)
+                $sessionQsos = $basePerSession + ($i < $extraSessions ? 1 : 0);
                 for ($j = 0; $j < $sessionQsos; $j++) {
                     $qsoSpecs[] = [
                         'call' => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
-                        'ts'   => rand($sessionStart + 60, $qsoWindowEnd - 60),
+                        'ts'   => rand($radioStart + 60, $radioEnd - 60),
                         'band' => $band,
                         'mode' => $mode,
                     ];
@@ -340,9 +460,10 @@ class LargeEventSeeder extends Seeder
     }
 
     /**
-     * No timeslot operators: 2 or 3 operators work without a timeslot.
-     * 1-5% of QSOs are conflicting (outside session or wrong band/mode).
-     * The pipeline classifies and stores each category accordingly.
+     * No-timeslot: sessions exist but NO ActivityReservation.
+     * All QSOs → REASON_NO_TIMESLOT (rejected).
+     * Also injects explicit wrong-band-mode QSOs into the file so both
+     * rejection reasons appear in the dataset.
      */
     private function seedNoTimeslot(Event $event, array $operators, int $totalQsos, AdifUploadService $svc): void
     {
@@ -358,14 +479,14 @@ class LargeEventSeeder extends Seeder
             $basePerSession = (int) floor($qosPerOp / $sessionCount);
             $extraSessions  = $qosPerOp - $basePerSession * $sessionCount;
 
-            // Create sessions without reservations for these operators
             for ($i = 0; $i < $sessionCount; $i++) {
                 $sessionStart = $eventStart + rand(0, $eventEnd - $eventStart - 7_200);
                 $sessionEnd   = min($sessionStart + rand(3_600, 7_200), $eventEnd);
 
-                $band = self::BANDS[array_rand(self::BANDS)];
-                $mode = self::MODES[array_rand(self::MODES)];
+                $band = self::ALL_BANDS[array_rand(self::ALL_BANDS)];
+                $mode = self::ALL_MODES[array_rand(self::ALL_MODES)];
 
+                // Session recorded — but NO ActivityReservation → all QSOs rejected
                 OperatorSession::create([
                     'event_id'          => $event->id,
                     'user_id'           => $op['user']->id,
@@ -376,14 +497,8 @@ class LargeEventSeeder extends Seeder
                     'ended_at'          => date('Y-m-d H:i:s', $sessionEnd),
                 ]);
 
-                $sessions[] = [
-                    'start' => $sessionStart,
-                    'end'   => $sessionEnd,
-                    'band'  => $band,
-                    'mode'  => $mode,
-                ];
+                $sessions[] = ['start' => $sessionStart, 'end' => $sessionEnd, 'band' => $band, 'mode' => $mode];
 
-                // Accepted: correct band/mode within the session window
                 $sessionQsos = $basePerSession + ($i < $extraSessions ? 1 : 0);
                 for ($j = 0; $j < $sessionQsos; $j++) {
                     $qsoSpecs[] = [
@@ -395,47 +510,43 @@ class LargeEventSeeder extends Seeder
                 }
             }
 
-            // Add some outside_session QSOs (1-5% of total QSOs)
-            $outsideSamples = (int) ($totalQsos * 0.03); // 3% of total QSOs
-            $added          = 0;
-            $attempts       = 0;
-            while ($added < $outsideSamples && $attempts < $outsideSamples * 5) {
+            // Extra: QSOs outside every session window (no timeslot at all)
+            $outsideCount = max(5, (int) ($qosPerOp * 0.03));
+            $added        = 0;
+            $attempts     = 0;
+            while ($added < $outsideCount && $attempts < $outsideCount * 10) {
                 $attempts++;
                 $ts        = rand($eventStart, $eventEnd);
                 $inSession = false;
                 foreach ($sessions as $s) {
-                    if ($ts >= $s['start'] && $ts <= $s['end']) {
-                        $inSession = true;
-                        break;
-                    }
+                    if ($ts >= $s['start'] && $ts <= $s['end']) { $inSession = true; break; }
                 }
                 if (!$inSession) {
                     $qsoSpecs[] = [
                         'call' => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
                         'ts'   => $ts,
-                        'band' => self::BANDS[array_rand(self::BANDS)],
-                        'mode' => self::MODES[array_rand(self::MODES)],
+                        'band' => self::ALL_BANDS[array_rand(self::ALL_BANDS)],
+                        'mode' => self::ALL_MODES[array_rand(self::ALL_MODES)],
                     ];
                     $added++;
                 }
             }
 
-            // Add some band_mode_conflict QSOs (1-5% of total QSOs)
-            $conflictCount = (int) ($totalQsos * 0.03); // 3% of total QSOs
+            // Extra: explicit wrong-band/mode QSOs inside the session window
+            $conflictCount = max(3, (int) ($qosPerOp * 0.02));
             foreach (array_slice($sessions, 0, min($conflictCount, count($sessions))) as $s) {
                 $perSession = (int) ceil($conflictCount / count($sessions));
                 for ($j = 0; $j < $perSession; $j++) {
-                    // Choose a band/mode that does NOT match this session
                     do {
-                        $conflictBand = self::BANDS[array_rand(self::BANDS)];
-                        $conflictMode = self::MODES[array_rand(self::MODES)];
-                    } while ($conflictBand === $s['band'] && $conflictMode === $s['mode']);
+                        $cb = self::ALL_BANDS[array_rand(self::ALL_BANDS)];
+                        $cm = self::ALL_MODES[array_rand(self::ALL_MODES)];
+                    } while ($cb === $s['band'] && $cm === $s['mode']);
 
                     $qsoSpecs[] = [
                         'call' => self::DX_STATIONS[array_rand(self::DX_STATIONS)],
                         'ts'   => rand($s['start'] + 60, $s['end'] - 60),
-                        'band' => $conflictBand,
-                        'mode' => $conflictMode,
+                        'band' => $cb,
+                        'mode' => $cm,
                     ];
                 }
             }
@@ -444,14 +555,80 @@ class LargeEventSeeder extends Seeder
         }
     }
 
+    /**
+     * DX test: one dedicated uploader uploads exactly the 4 deterministic test
+     * callsigns.  Each unique band/mode combination gets its own 1-hour session +
+     * reservation so every QSO is accepted by the pipeline, and both diploma
+     * criteria branches (differentContinent, sameContinentDifferentDxcc) can be
+     * exercised from the public search page.
+     */
+    private function seedDxTest(Event $event, array $op, AdifUploadService $svc): void
+    {
+        // Anchor day = 5 days before event end, starting at 14:00 UTC
+        $dayStart = $event->end_date->copy()->subDays(5)->setTime(14, 0, 0)->timestamp;
+
+        // Collect all QSOs and group them by band/mode so we can create one
+        // matching session per combination
+        $byBandMode = [];   // ['20m|SSB' => [['call', 'ts', 'band', 'mode'], ...]]
+        $windowOffset = 0;
+
+        foreach (self::DX_TEST as $dx) {
+            foreach ($dx['qsos'] as $q) {
+                $key = $q['band'] . '|' . $q['mode'];
+                $byBandMode[$key][] = [
+                    'call' => $dx['callsign'],
+                    'band' => $q['band'],
+                    'mode' => $q['mode'],
+                ];
+            }
+        }
+
+        // Create a separate 1-hour session + reservation for each band/mode combo,
+        // placed in consecutive non-overlapping 1-hour windows
+        $qsoSpecs = [];
+        foreach ($byBandMode as $key => $entries) {
+            [$band, $mode] = explode('|', $key);
+
+            $winStart = $dayStart + $windowOffset * 3_600;
+            $winEnd   = $winStart + 3_600;
+
+            OperatorSession::create([
+                'event_id'          => $event->id,
+                'user_id'           => $op['user']->id,
+                'operator_callsign' => $op['profile']->callsign,
+                'band'              => $band,
+                'mode'              => $mode,
+                'started_at'        => date('Y-m-d H:i:s', $winStart),
+                'ended_at'          => date('Y-m-d H:i:s', $winEnd),
+            ]);
+
+            ActivityReservation::create([
+                'event_id'   => $event->id,
+                'user_id'    => $op['user']->id,
+                'start_time' => date('Y-m-d H:i:s', $winStart),
+                'end_time'   => date('Y-m-d H:i:s', $winEnd),
+            ]);
+
+            // Assign timestamps for all QSOs in this band/mode window
+            $tsOffset = 60;
+            foreach ($byBandMode[$key] as $entry) {
+                $qsoSpecs[] = [
+                    'call' => $entry['call'],
+                    'ts'   => $winStart + $tsOffset,
+                    'band' => $entry['band'],
+                    'mode' => $entry['mode'],
+                ];
+                $tsOffset += 120;
+            }
+
+            $windowOffset++;
+        }
+
+        $this->uploadAdif($event, $op, $qsoSpecs, $svc);
+    }
+
     // ── Pipeline upload ───────────────────────────────────────────────────────
 
-    /**
-     * Build an ADIF string from $qsoSpecs, write it to a temp file,
-     * and push it through the real AdifUploadService pipeline.
-     *
-     * @param array $qsoSpecs  Each entry: ['call', 'ts' (unix), 'band', 'mode']
-     */
     private function uploadAdif(Event $event, array $op, array $qsoSpecs, AdifUploadService $svc): void
     {
         if (empty($qsoSpecs)) {
@@ -465,10 +642,10 @@ class LargeEventSeeder extends Seeder
         file_put_contents($tmpPath, $adif);
 
         try {
-            $file = new UploadedFile($tmpPath, "{$callsign}_seed.adi", 'text/plain', null, true);
+            $file   = new UploadedFile($tmpPath, "{$callsign}_seed.adi", 'text/plain', null, true);
             $result = $svc->process($file, $event, $op['profile'], $op['user']->id);
             $this->command?->line(sprintf(
-                '  %s: %d accepted, %d duplicates, %d filtered_out',
+                '  %-10s %4d accepted  %3d dup  %3d filtered',
                 $callsign,
                 $result['imported']     ?? 0,
                 $result['duplicates']   ?? 0,
@@ -481,29 +658,26 @@ class LargeEventSeeder extends Seeder
         }
     }
 
-    /**
-     * Build a minimal ADIF string from a list of QSO specs.
-     */
-    private function buildAdif(string $stationCallsign, string $operatorCallsign, array $qsoSpecs): string
+    private function buildAdif(string $stationCall, string $operatorCall, array $qsoSpecs): string
     {
         $records = '';
         foreach ($qsoSpecs as $q) {
             $call = $q['call'];
             $date = date('Ymd', $q['ts']);
-            $time = date('Hi', $q['ts']);
-            $band = strtoupper($q['band']);  // ADIF convention, pipeline lowercases it
+            $time = date('Hi',  $q['ts']);
+            $band = strtoupper($q['band']);
             $mode = $q['mode'];
             $rst  = $mode === 'CW' ? '599' : '59';
 
-            $records .= "<CALL:" . strlen($call) . ">{$call}"
+            $records .= sprintf('<CALL:%d>%s', strlen($call), $call)
                 . "<QSO_DATE:8>{$date}"
                 . "<TIME_ON:4>{$time}"
-                . "<BAND:" . strlen($band) . ">{$band}"
-                . "<MODE:" . strlen($mode) . ">{$mode}"
-                . "<STATION_CALLSIGN:" . strlen($stationCallsign) . ">{$stationCallsign}"
-                . "<OPERATOR:" . strlen($operatorCallsign) . ">{$operatorCallsign}"
-                . "<RST_SENT:" . strlen($rst) . ">{$rst}"
-                . "<RST_RCVD:" . strlen($rst) . ">{$rst}"
+                . sprintf('<BAND:%d>%s', strlen($band), $band)
+                . sprintf('<MODE:%d>%s', strlen($mode), $mode)
+                . sprintf('<STATION_CALLSIGN:%d>%s', strlen($stationCall), $stationCall)
+                . sprintf('<OPERATOR:%d>%s', strlen($operatorCall), $operatorCall)
+                . sprintf('<RST_SENT:%d>%s', strlen($rst), $rst)
+                . sprintf('<RST_RCVD:%d>%s', strlen($rst), $rst)
                 . "<EOR>\n";
         }
         return "<ADIF_VER:5>3.1.4\n<EOH>\n" . $records;
@@ -513,28 +687,60 @@ class LargeEventSeeder extends Seeder
 
     private function printSummary(Event $event): void
     {
-        $accepted = \App\Models\Qso::whereHas('log', fn ($q) => $q->where('event_id', $event->id))->count();
-        $rejected = \App\Models\RejectedQso::where('event_id', $event->id)->count();
-        $outside  = \App\Models\RejectedQso::where('event_id', $event->id)->where('reason', \App\Models\RejectedQso::REASON_NO_TIMESLOT)->count();
-        $conflict = \App\Models\RejectedQso::where('event_id', $event->id)->where('reason', \App\Models\RejectedQso::REASON_WRONG_BAND_MODE)->count();
+        $accepted     = \App\Models\Qso::whereHas('log', fn ($q) => $q->where('event_id', $event->id))->count();
+        $rejected     = \App\Models\RejectedQso::where('event_id', $event->id)->count();
+        $noTimeslot   = \App\Models\RejectedQso::where('event_id', $event->id)->where('reason', \App\Models\RejectedQso::REASON_NO_TIMESLOT)->count();
+        $wrongBandMode= \App\Models\RejectedQso::where('event_id', $event->id)->where('reason', \App\Models\RejectedQso::REASON_WRONG_BAND_MODE)->count();
         $slotConflict = \App\Models\RejectedQso::where('event_id', $event->id)->where('reason', \App\Models\RejectedQso::REASON_SLOT_CONFLICT)->count();
-        $sessions = OperatorSession::where('event_id', $event->id)->count();
-        $reservs  = ActivityReservation::where('event_id', $event->id)->count();
+        $sessions     = OperatorSession::where('event_id', $event->id)->count();
+        $reservs      = ActivityReservation::where('event_id', $event->id)->count();
+
+        $url = 'http://localhost:8090/event/' . $event->slug;
 
         $this->command?->newLine();
-        $this->command?->info('═══════════════════════════════════════════════════════');
+        $this->command?->info('═══════════════════════════════════════════════════════════════════');
         $this->command?->info('  LargeEventSeeder complete');
-        $this->command?->info('═══════════════════════════════════════════════════════');
-        $this->command?->info("  Event      : {$event->callsign}  ({$event->slug})");
-        $this->command?->info("  QSOs       : {$accepted} accepted  |  {$rejected} rejected");
-        $this->command?->info("               {$outside} no_timeslot  |  {$conflict} wrong_band_mode  |  {$slotConflict} slot_conflict");
-        $this->command?->info("  Sessions   : {$sessions}   Reservations: {$reservs}");
-        $this->command?->info('───────────────────────────────────────────────────────');
-        $this->command?->info('  Admin login');
-        $this->command?->info('  Callsign : ' . self::ADMIN_CALLSIGN);
-        $this->command?->info('  Password : ' . self::ADMIN_PASSWORD);
-        $this->command?->info('  URL      : http://localhost:8090/login');
-        $this->command?->info('═══════════════════════════════════════════════════════');
+        $this->command?->info('═══════════════════════════════════════════════════════════════════');
+        $this->command?->info("  Event    : {$event->callsign}  ·  {$event->slug}");
+        $this->command?->info("  URL      : {$url}");
+        $this->command?->info('───────────────────────────────────────────────────────────────────');
+        $this->command?->info("  QSOs accepted : {$accepted}");
+        $this->command?->info("  QSOs rejected : {$rejected}  (no_timeslot: {$noTimeslot}  wrong_band_mode: {$wrongBandMode}  slot_conflict: {$slotConflict})");
+        $this->command?->info("  Sessions      : {$sessions}   Reservations: {$reservs}");
+        $this->command?->info('───────────────────────────────────────────────────────────────────');
+        $this->command?->info('  Diploma criteria configured on this event:');
+        $this->command?->info('    sameDxccSameContinent (HB9)    : 5 QSOs');
+        $this->command?->info('    sameContinentDifferentDxcc (EU) : 1 QSO');
+        $this->command?->info('    differentContinent (DX)         : 2 QSOs, max 1 per band/mode');
+        $this->command?->info('    Allowed bands: 80m/40m/20m/15m/10m   Allowed modes: SSB/CW/FT8');
+        $this->command?->info('───────────────────────────────────────────────────────────────────');
+        $this->command?->info('  DX test callsigns — search these at ' . $url);
+        $this->command?->info('');
+
+        $pad = fn(string $s, int $n) => str_pad($s, $n);
+
+        $this->command?->info(sprintf(
+            '  %s  %s  %s  %s  %s',
+            $pad('Callsign', 8), $pad('Origin', 12), $pad('Category', 28), $pad('QSOs', 18), 'Expected result'
+        ));
+        $this->command?->info('  ' . str_repeat('─', 95));
+
+        foreach (self::DX_TEST as $dx) {
+            $qsoDesc = implode(', ', array_map(fn($q) => $q['band'] . '/' . $q['mode'], $dx['qsos']));
+            $this->command?->info(sprintf(
+                '  %s  %s  %s  %s  %s',
+                $pad($dx['callsign'],  8),
+                $pad($dx['origin'] . ' (' . $dx['continent'] . ')', 12),
+                $pad($dx['category'], 28),
+                $pad($qsoDesc, 18),
+                $dx['expected']
+            ));
+        }
+
+        $this->command?->info('───────────────────────────────────────────────────────────────────');
+        $this->command?->info('  Admin  callsign: ' . self::ADMIN_CALLSIGN . '   password: ' . self::ADMIN_PASSWORD);
+        $this->command?->info('  Login URL: http://localhost:8090/login');
+        $this->command?->info('═══════════════════════════════════════════════════════════════════');
         $this->command?->newLine();
     }
 }

@@ -166,7 +166,7 @@ migrate-fresh-seed: ## Fresh migrations + seeders
 seed: ## Run database seeders
 	$(COMPOSE) exec app php artisan db:seed
 
-SEED_QSOS ?= 2000
+SEED_QSOS ?= 6000
 seed-large: ## Seed a realistic 4-week special event (use SEED_QSOS=N to override QSO count)
 	$(COMPOSE) exec -e SEED_QSOS=$(SEED_QSOS) app php artisan db:seed --class=LargeEventSeeder
 

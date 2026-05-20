@@ -81,7 +81,7 @@ class DiplomaService
 
     /**
      * Check diploma eligibility.
-     * Returns ['eligible' => bool, 'progress' => string].
+     * Returns ['eligible' => bool, 'progress' => string, 'operator_type' => string].
      *
      * @param array<array{band: string|null, mode: string|null, dxcc?: int, cont?: string}> $qsos
      * @param array $conditions  Decoded diploma_conditions JSON
@@ -101,7 +101,7 @@ class DiplomaService
             || !empty($conditions['bands']);
 
         if (!$hasThresholds) {
-            return ['eligible' => false, 'progress' => 'No diploma conditions configured.'];
+            return ['eligible' => false, 'progress' => 'No diploma conditions configured.', 'operator_type' => 'default'];
         }
 
         $counted = $this->applyCountingRules($qsos, $conditions['countingRules'] ?? null);
@@ -153,9 +153,47 @@ class DiplomaService
         }
 
         return [
-            'eligible' => $ok,
-            'progress' => count($reasons) > 0 ? implode(' · ', $reasons) : 'No conditions set.',
+            'eligible'      => $ok,
+            'progress'      => count($reasons) > 0 ? implode(' · ', $reasons) : 'No conditions set.',
+            'operator_type' => 'default',
         ];
+    }
+
+    /**
+     * Classify a callsign's operator type relative to the event's home DXCC/continent.
+     * Requires DxccLookupService to be injected; returns 'default' if lookup unavailable.
+     */
+    public function classifyCallsign(string $callsign, array $eventDxccInfo): string
+    {
+        if (empty($eventDxccInfo) || !$this->dxccLookup) {
+            return 'default';
+        }
+        $data = $this->dxccLookup->lookup($callsign);
+        if (!$data) {
+            return 'default';
+        }
+        return $this->classifyOperator(
+            [['dxcc' => $data['dxcc'], 'cont' => $data['cont']]],
+            $eventDxccInfo
+        );
+    }
+
+    /**
+     * Return the minimum QSOs required for a given operator type and conditions.
+     */
+    public function getApplicableMinQsos(string $operatorType, array $conditions): int
+    {
+        $conditions = $this->normalizeConditionsPayload($conditions);
+        if (isset($conditions['criteria']) && is_array($conditions['criteria'])) {
+            $criteria        = $this->normalizeCriteriaSets($conditions['criteria']);
+            $operatorCriteria = $criteria[$operatorType] ?? $criteria['default'] ?? [];
+            if (empty($operatorCriteria)) {
+                // Fall back to top-level general conditions
+                $operatorCriteria = $this->normalizeRuleSet($conditions);
+            }
+            return $operatorCriteria['minQsos'] ?? 0;
+        }
+        return $conditions['minQsos'] ?? 0;
     }
 
     /**
@@ -175,10 +213,16 @@ class DiplomaService
         $operatorType = $this->classifyOperator($qsos, $eventDxccInfo);
         
         // Get the appropriate criteria set for this operator type
-        $operatorCriteria = $criteria[$operatorType] ?? $criteria['default'] ?? [];
-        
-        if (empty($operatorCriteria)) {
-            return ['eligible' => false, 'progress' => 'No criteria defined for operator type: ' . $operatorType];
+        $operatorCriteria = $criteria[$operatorType] ?? $criteria['default'] ?? null;
+
+        if ($operatorCriteria === null) {
+            // Fall back to the top-level general conditions (min_qsos / minQsos)
+            $operatorCriteria = $this->normalizeRuleSet($conditions);
+            $operatorType     = 'default';
+        }
+
+        if (empty($operatorCriteria) || ($operatorCriteria['minQsos'] === 0 && empty($operatorCriteria['modes']) && empty($operatorCriteria['bands']))) {
+            return ['eligible' => false, 'progress' => 'No criteria defined for operator type: ' . $operatorType, 'operator_type' => $operatorType];
         }
         
         // Apply the criteria for this operator type
@@ -231,8 +275,9 @@ class DiplomaService
         }
 
         return [
-            'eligible' => $ok,
-            'progress' => count($reasons) > 0 ? implode(' · ', $reasons) : 'No conditions set.',
+            'eligible'      => $ok,
+            'progress'      => count($reasons) > 0 ? implode(' · ', $reasons) : 'No conditions set.',
+            'operator_type' => $operatorType,
         ];
     }
 
@@ -291,12 +336,12 @@ class DiplomaService
     private function normalizeRuleSet(array $ruleSet): array
     {
         $normalized = [
-            'minQsos' => (int) ($ruleSet['minQsos'] ?? 0),
-            'modes' => $this->normalizeModeRequirements($ruleSet['modes'] ?? []),
-            'bands' => $this->normalizeBandRequirements($ruleSet['bands'] ?? []),
+            'minQsos' => (int) ($ruleSet['minQsos'] ?? $ruleSet['min_qsos'] ?? 0),
+            'modes'   => $this->normalizeModeRequirements($ruleSet['modes'] ?? []),
+            'bands'   => $this->normalizeBandRequirements($ruleSet['bands'] ?? []),
         ];
 
-        $maxPerBandMode = $ruleSet['countingRules']['maxPerBandMode'] ?? $ruleSet['maxPerBandMode'] ?? null;
+        $maxPerBandMode = $ruleSet['countingRules']['maxPerBandMode'] ?? $ruleSet['maxPerBandMode'] ?? $ruleSet['max_per_band_mode'] ?? null;
         if ($maxPerBandMode !== null && (int) $maxPerBandMode > 0) {
             $normalized['countingRules'] = ['maxPerBandMode' => (int) $maxPerBandMode];
         }

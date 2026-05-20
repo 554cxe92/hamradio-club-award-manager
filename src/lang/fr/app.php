@@ -61,6 +61,10 @@ return [
         'eligible'          => '✓ Éligible au diplôme !',
         'notEligible'       => '○ Pas encore éligible',
         'total'             => 'Total',
+        'operatorTypeSameDxcc' => 'Même DXCC',
+        'operatorTypeSameCont' => 'Même continent',
+        'operatorTypeDx'       => 'DX',
+        'operatorTypeDefault'  => 'Général',
     ],
 
     'auth' => [

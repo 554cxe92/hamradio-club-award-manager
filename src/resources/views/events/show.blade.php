@@ -620,6 +620,13 @@ const _t = {
     notEligible: '{{ __('app.event.notEligible') }}',
     band:        '{{ __('app.logbook.band') }}',
     total:       '{{ __('app.event.total') }}',
+    operatorType: {
+        sameDxccSameContinent:      '{{ __('app.event.operatorTypeSameDxcc') }}',
+        sameContinentDifferentDxcc: '{{ __('app.event.operatorTypeSameCont') }}',
+        differentContinent:         '{{ __('app.event.operatorTypeDx') }}',
+        sameContinent:              '{{ __('app.event.operatorTypeSameCont') }}',
+        default:                    '{{ __('app.event.operatorTypeDefault') }}',
+    },
 };
 
 // Allowed bands/modes for this event: {"20m":["SSB","FT8"], ...}
@@ -643,16 +650,27 @@ document.body.addEventListener('htmx:beforeSwap', function (e) {
 
 function renderResults(data) {
     if (data.error) return `<p class="text-sm text-red-600">${data.error}</p>`;
-    if (data.count === 0) return `<p class="text-sm text-gray-400">${_t.noContacts}</p>`;
 
     let html = '';
 
     // Diploma eligibility banner
     if (data.diploma) {
+        const op       = data.diploma.operator_type || 'default';
+        const opLabel  = _t.operatorType[op] ?? op;
+        const isDx     = op === 'differentContinent';
+        const isNamed  = op !== 'default';
+
         const color = data.diploma.eligible
             ? 'bg-green-50 border-green-200 text-green-800'
-            : 'bg-yellow-50 border-yellow-200 text-yellow-800';
+            : (data.count === 0
+                ? 'bg-blue-50 border-blue-200 text-blue-800'
+                : 'bg-yellow-50 border-yellow-200 text-yellow-800');
         const label = data.diploma.eligible ? _t.eligible : _t.notEligible;
+
+        // Operator-type badge (only shown when a specific criteria was matched)
+        const opBadge = isNamed
+            ? `<span class="ml-2 inline-block text-xs font-semibold px-1.5 py-0.5 rounded" style="background:rgba(0,0,0,.07)">${opLabel}</span>`
+            : '';
 
         let downloadBtn = '';
         if (data.diploma.eligible) {
@@ -669,10 +687,16 @@ function renderResults(data) {
         }
 
         html += `<div class="mb-4 rounded-md border px-4 py-3 text-sm ${color}">
-            <span class="font-semibold">${label}</span>
+            <span class="font-semibold">${label}</span>${opBadge}
             <span class="ml-2 opacity-75">${data.diploma.progress}</span>
             ${downloadBtn}
         </div>`;
+    }
+
+    // No QSOs — show requirement hint then stop (matrix table has nothing to show)
+    if (data.count === 0) {
+        html += `<p class="text-sm text-gray-400">${_t.noContacts}</p>`;
+        return html;
     }
 
     const hasFilter = Object.keys(_allowed).length > 0;

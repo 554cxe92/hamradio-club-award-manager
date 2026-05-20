@@ -73,7 +73,20 @@ class SearchController extends Controller
             if ($event?->home_dxcc && $event?->home_continent) {
                 $eventDxccInfo = ['dxcc' => $event->home_dxcc, 'cont' => $event->home_continent];
             }
-            $diploma = $this->diplomaService->checkEligibility($qsoData, $conditions, $eventDxccInfo);
+
+            if ($count === 0) {
+                // No QSOs yet: classify the callsign via DXCC lookup so we can show
+                // the requirement that applies to this specific operator category.
+                $operatorType = $this->diplomaService->classifyCallsign($callsign, $eventDxccInfo);
+                $requiredQsos = $this->diplomaService->getApplicableMinQsos($operatorType, $conditions);
+                $diploma = [
+                    'eligible'      => false,
+                    'progress'      => "0/{$requiredQsos} QSOs",
+                    'operator_type' => $operatorType,
+                ];
+            } else {
+                $diploma = $this->diplomaService->checkEligibility($qsoData, $conditions, $eventDxccInfo);
+            }
         }
 
         return response()->json([

@@ -77,7 +77,10 @@ class EventAdminController extends Controller
             'lotw_password'      => ['sometimes', 'nullable', 'string'],
             'lotw_cert_password' => ['sometimes', 'nullable', 'string'],
             // QRZ
-            'qrz_api_key'        => ['sometimes', 'nullable', 'string'],
+            'qrz_api_key'         => ['sometimes', 'nullable', 'string'],
+            // Home DXCC
+            'home_dxcc'           => ['sometimes', 'nullable', 'integer', 'min:1', 'max:9999'],
+            'home_continent'      => ['sometimes', 'nullable', 'string', 'max:2'],
         ]);
 
         if (isset($data['callsign'])) {
@@ -94,9 +97,33 @@ class EventAdminController extends Controller
         return response()->json($event);
     }
 
-    public function destroy(Event $event): JsonResponse
-    {
-        $event->delete();
+     public function destroy(Event $event): JsonResponse
+     {
+         $event->delete();
         return response()->json(['ok' => true]);
-    }
+     }
+
+     /**
+      * Look up DXCC data for a callsign (used to auto-fill home_dxcc / home_continent).
+      */
+    public function lookupDxcc(Request $request): JsonResponse
+     {
+         $callsign = strtoupper(trim($request->query('callsign', '')));
+        if (strlen($callsign) < 1) {
+            return response()->json(['error' => 'Callsign required.'], 400);
+         }
+
+         $lookup = app(\App\Services\DxccLookupService::class)->lookup($callsign);
+        if (!$lookup) {
+            return response()->json(['error' => 'DXCC not found.'], 404);
+         }
+
+        return response()->json([
+             'dxcc'     => $lookup['dxcc'],
+             'country'  => $lookup['country'] ?? '',
+             'cont'     => $lookup['cont'] ?? '',
+             'cqz'      => $lookup['cqz'] ?? null,
+             'ituz'     => $lookup['ituz'] ?? null,
+         ]);
+     }
 }

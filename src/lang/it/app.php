@@ -321,6 +321,8 @@ return [
         'endUtc'               => 'Fine (UTC)',
         'creating'             => 'Creazione…',
         'createEventBtn'       => 'Crea evento',
+        'homeDxcc'             => 'DXCC di casa',
+        'homeDxccLookup'       => 'Determina DXCC dal nominativo',
         'dates'                => 'Date',
         'status'               => 'Stato',
         'actions'              => 'Azioni',

@@ -321,6 +321,8 @@ return [
         'endUtc'               => 'Ende (UTC)',
         'creating'             => 'Erstellen…',
         'createEventBtn'       => 'Event erstellen',
+        'homeDxcc'             => 'Heim-DXCC',
+        'homeDxccLookup'       => 'DXCC aus Rufzeichen ermitteln',
         'dates'                => 'Daten',
         'status'               => 'Status',
         'actions'              => 'Aktionen',

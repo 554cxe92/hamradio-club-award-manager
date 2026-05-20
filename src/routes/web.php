@@ -125,7 +125,8 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post  ('/events',                 [EventAdminController::class, 'store'])->name('events.store');
         Route::patch ('/events/{event}',         [EventAdminController::class, 'update'])->name('events.update');
         Route::delete('/events/{event}',         [EventAdminController::class, 'destroy'])->name('events.destroy');
-        Route::post  ('/events/{event}/test-run', EventTestController::class)->name('events.test-run');
+        Route::post   ('/events/{event}/test-run', EventTestController::class)->name('events.test-run');
+        Route::get    ('/dxcc/lookup', [EventAdminController::class, 'lookupDxcc'])->name('dxcc.lookup');
 
         // Authorized uploaders per event
         Route::get   ('/events/{event}/uploaders',        [EventUploaderController::class, 'index'])->name('events.uploaders.index');

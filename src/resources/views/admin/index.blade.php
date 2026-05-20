@@ -86,18 +86,19 @@
         <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
             <table class="min-w-full divide-y divide-gray-200 text-sm">
                 <thead class="bg-gray-50">
-                    <tr>
-                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.callsign') }}</th>
-                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.slug') }}</th>
-                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.dates') }}</th>
-                        <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.status') }}</th>
-                        <th class="px-4 py-3 text-right font-medium text-gray-600">{{ __('app.admin.actions') }}</th>
-                    </tr>
+                      <tr>
+                          <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.callsign') }}</th>
+                          <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.slug') }}</th>
+                          <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.homeDxcc') }}</th>
+                          <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.dates') }}</th>
+                          <th class="px-4 py-3 text-left font-medium text-gray-600">{{ __('app.admin.status') }}</th>
+                          <th class="px-4 py-3 text-right font-medium text-gray-600">{{ __('app.admin.actions') }}</th>
+                      </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                     @forelse ($events as $event)
                     @php $eventLocked = $isProd && $event->start_date->lte(now()); @endphp
-                    <tr x-data="eventRow({{ $event->id }}, {{ json_encode(['slug'=>$event->slug,'callsign'=>$event->callsign,'name'=>$event->name,'start_date'=>$event->start_date->format('Y-m-d\TH:i'),'end_date'=>$event->end_date->format('Y-m-d\TH:i')]) }})">
+                    <tr x-data="eventRow({{ $event->id }}, {{ json_encode(['slug'=>$event->slug,'callsign'=>$event->callsign,'name'=>$event->name,'start_date'=>$event->start_date->format('Y-m-d\TH:i'),'end_date'=>$event->end_date->format('Y-m-d\TH:i'),'home_dxcc'=>$event->home_dxcc,'home_continent'=>$event->home_continent]) }})">
                         <td class="px-4 py-3 font-mono font-bold text-gray-900">
                             <span x-show="!editing">{{ $event->callsign }}</span>
                             <input x-show="editing" x-model="form.callsign" class="border rounded px-2 py-1 w-28 text-sm" x-cloak>
@@ -105,6 +106,33 @@
                         <td class="px-4 py-3 text-gray-600">
                             <span x-show="!editing">{{ $event->slug }}</span>
                             <input x-show="editing" x-model="form.slug" class="border rounded px-2 py-1 w-36 text-sm" x-cloak>
+                        </td>
+                        <td class="px-4 py-3 text-gray-600 whitespace-nowrap">
+                            {{-- View mode --}}
+                            <span x-show="!editing">
+                                <template x-if="form.home_dxcc">
+                                    <span class="font-mono text-xs" x-text="form.home_dxcc + (form.home_continent ? ' (' + form.home_continent + ')' : '')"></span>
+                                </template>
+                                <template x-if="!form.home_dxcc">
+                                    <span class="text-gray-300 text-xs">—</span>
+                                </template>
+                            </span>
+                            {{-- Edit mode --}}
+                            <span x-show="editing" class="flex items-center gap-1" x-cloak>
+                                <input type="number" x-model.number="form.home_dxcc" min="1" max="9999"
+                                       placeholder="DXCC#"
+                                       class="border rounded px-2 py-1 w-20 text-sm font-mono">
+                                <button type="button"
+                                        @click="lookupDxccFromCallsign()"
+                                        :disabled="dxccLooking"
+                                        title="{{ __('app.admin.homeDxccLookup') }}"
+                                        class="px-2 py-1 rounded text-xs border border-gray-300 hover:border-gray-500 hover:text-gray-700 text-gray-400 disabled:opacity-40">
+                                    <span x-text="dxccLooking ? '…' : '🔍'"></span>
+                                </button>
+                                <span x-show="form.home_continent"
+                                      class="text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1"
+                                      x-text="form.home_continent"></span>
+                            </span>
                         </td>
                         <td class="px-4 py-3 text-gray-600 whitespace-nowrap">
                             <span x-show="!editing">{{ $event->start_date->format('d.m.Y H:i') }} → {{ $event->end_date->format('d.m.Y H:i') }}</span>
@@ -211,7 +239,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="5" class="px-4 py-8 text-center text-gray-400">{{ __('app.admin.noEvents') }}</td>
+                        <td colspan="6" class="px-4 py-8 text-center text-gray-400">{{ __('app.admin.noEvents') }}</td>
                     </tr>
                     @endforelse
                 </tbody>
@@ -4860,8 +4888,27 @@ function eventRow(id, original) {
     return {
         editing: false,
         saving: false,
+        dxccLooking: false,
         form: { ...original },
         resetForm() { this.form = { ...original }; },
+        async lookupDxccFromCallsign() {
+            const callsign = (this.form.callsign || '').trim();
+            if (!callsign) return;
+            this.dxccLooking = true;
+            try {
+                const res = await fetch(`{{ route('admin.dxcc.lookup') }}?callsign=${encodeURIComponent(callsign)}`, {
+                    headers: { 'Accept': 'application/json' },
+                });
+                if (!res.ok) { alert((await res.json()).error ?? 'DXCC not found'); return; }
+                const data = await res.json();
+                this.form.home_dxcc      = data.dxcc ?? null;
+                this.form.home_continent = data.cont ?? null;
+            } catch (e) {
+                alert('DXCC lookup failed.');
+            } finally {
+                this.dxccLooking = false;
+            }
+        },
         async save(id) {
             this.saving = true;
             try {

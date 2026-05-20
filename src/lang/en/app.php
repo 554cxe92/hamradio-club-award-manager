@@ -321,6 +321,8 @@ return [
         'endUtc'               => 'End (UTC)',
         'creating'             => 'Creating…',
         'createEventBtn'       => 'Create Event',
+        'homeDxcc'             => 'Home DXCC',
+        'homeDxccLookup'       => 'Auto-fill DXCC from callsign',
         'dates'                => 'Dates',
         'status'               => 'Status',
         'actions'              => 'Actions',

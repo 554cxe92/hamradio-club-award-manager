@@ -323,6 +323,8 @@ return [
         'endUtc'               => 'Fin (UTC)',
         'creating'             => 'Création…',
         'createEventBtn'       => 'Créer l\'événement',
+        'homeDxcc'             => 'DXCC de base',
+        'homeDxccLookup'       => 'Remplir le DXCC à partir de l\'indicatif',
         'dates'                => 'Dates',
         'status'               => 'Statut',
         'actions'              => 'Actions',

@@ -5,12 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\Event;
 use App\Models\Qso;
 use App\Services\DiplomaService;
+use App\Services\DxccLookupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class SearchController extends Controller
 {
-    public function __construct(private DiplomaService $diplomaService) {}
+    public function __construct(
+        private DiplomaService    $diplomaService,
+        private DxccLookupService $dxccLookup,
+    ) {}
 
     /**
      * GET /search?callsign=HB9VC&event_id=1
@@ -66,17 +70,13 @@ class SearchController extends Controller
         $count = array_sum(array_map(fn($modes) => array_sum($modes), $matrix));
 
         // Diploma eligibility
-        $diploma = null;
+        $diploma    = null;
         $conditions = $event?->diploma_conditions;
         if (is_array($conditions) && count($conditions) > 0) {
-            $eventDxccInfo = [];
-            if ($event?->home_dxcc && $event?->home_continent) {
-                $eventDxccInfo = ['dxcc' => $event->home_dxcc, 'cont' => $event->home_continent];
-            }
+            $eventDxccInfo = $this->resolveEventDxccInfo($event);
 
             if ($count === 0) {
-                // No QSOs yet: classify the callsign via DXCC lookup so we can show
-                // the requirement that applies to this specific operator category.
+                // No QSOs yet: classify via DXCC lookup to show the applicable requirement.
                 $operatorType = $this->diplomaService->classifyCallsign($callsign, $eventDxccInfo);
                 $requiredQsos = $this->diplomaService->getApplicableMinQsos($operatorType, $conditions);
                 $diploma = [
@@ -95,5 +95,25 @@ class SearchController extends Controller
             'matrix'   => $matrix,
             'diploma'  => $diploma,
         ]);
+    }
+
+    /**
+     * Resolve the event's home DXCC info for operator classification.
+     * Uses the explicit home_dxcc/home_continent fields when set; falls back
+     * to a DXCC lookup on the event callsign so classification works even
+     * when the admin hasn't filled in those fields yet.
+     */
+    private function resolveEventDxccInfo(?Event $event): array
+    {
+        if (!$event) {
+            return [];
+        }
+
+        if ($event->home_dxcc && $event->home_continent) {
+            return ['dxcc' => $event->home_dxcc, 'cont' => $event->home_continent];
+        }
+
+        $lookup = $this->dxccLookup->lookup($event->callsign);
+        return $lookup ? ['dxcc' => $lookup['dxcc'], 'cont' => $lookup['cont']] : [];
     }
 }

@@ -620,6 +620,7 @@ const _t = {
     notEligible: '{{ __('app.event.notEligible') }}',
     band:        '{{ __('app.logbook.band') }}',
     total:       '{{ __('app.event.total') }}',
+    totalValid:  '{{ __('app.event.totalValid') }}',
     operatorType: {
         sameDxccSameContinent:      '{{ __('app.event.operatorTypeSameDxcc') }}',
         sameContinentDifferentDxcc: '{{ __('app.event.operatorTypeSameCont') }}',
@@ -779,8 +780,18 @@ function renderResults(data) {
     }
 
     // ── Totals row ──────────────────────────────────────────────────────────────
+    // When max_per_band_mode is active and reduces the effective count, show
+    // the counted (valid) total alongside the raw total so operators understand
+    // why their raw QSO count doesn't match the eligibility progress.
+    const countedQsos = (data.diploma != null && data.diploma.counted != null) ? data.diploma.counted : grandTotal;
+    const hasCountingReduction = countedQsos < grandTotal;
+    const totalLabel = hasCountingReduction ? _t.totalValid : _t.total;
+    const totalCell  = hasCountingReduction
+        ? `<span class="font-bold text-gray-900">${countedQsos}</span><span class="text-gray-500 font-normal">/${grandTotal}</span>`
+        : `${grandTotal}`;
+
     html += `<tr>
-        <td class="px-4 py-2 text-xs font-semibold tracking-wider uppercase text-gray-600 border-r border-gray-300 sticky left-0" style="${thBg}">${_t.total}</td>`;
+        <td class="px-4 py-2 text-xs font-semibold tracking-wider uppercase text-gray-600 border-r border-gray-300 sticky left-0 whitespace-nowrap" style="${thBg}">${totalLabel}</td>`;
 
     for (const band of IARU_BAND_ORDER) {
         const t = isBandAllowed(band) ? (bandTotals[band] || 0) : 0;
@@ -789,7 +800,7 @@ function renderResults(data) {
             : `<td class="px-2 py-2 text-center text-gray-400 border-r border-gray-300" style="${thBg}">0</td>`;
     }
 
-    html += `<td class="px-4 py-2 text-center font-bold text-gray-900 border-l border-gray-300" style="${thBg}">${grandTotal}</td>
+    html += `<td class="px-4 py-2 text-center font-bold text-gray-900 border-l border-gray-300 whitespace-nowrap" style="${thBg}">${totalCell}</td>
     </tr>`;
 
     html += `</tbody></table></div>`;

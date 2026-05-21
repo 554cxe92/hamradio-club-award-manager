@@ -83,6 +83,7 @@ class SearchController extends Controller
                     'eligible'      => false,
                     'progress'      => "0/{$requiredQsos} QSOs",
                     'operator_type' => $operatorType,
+                    'counted'       => 0,
                 ];
             } else {
                 $diploma = $this->diplomaService->checkEligibility($qsoData, $conditions, $eventDxccInfo);

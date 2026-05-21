@@ -101,7 +101,7 @@ class DiplomaService
             || !empty($conditions['bands']);
 
         if (!$hasThresholds) {
-            return ['eligible' => false, 'progress' => 'No diploma conditions configured.', 'operator_type' => 'default'];
+            return ['eligible' => false, 'progress' => 'No diploma conditions configured.', 'operator_type' => 'default', 'counted' => count($qsos)];
         }
 
         $counted = $this->applyCountingRules($qsos, $conditions['countingRules'] ?? null);
@@ -156,6 +156,7 @@ class DiplomaService
             'eligible'      => $ok,
             'progress'      => count($reasons) > 0 ? implode(' · ', $reasons) : 'No conditions set.',
             'operator_type' => 'default',
+            'counted'       => count($counted),
         ];
     }
 
@@ -222,7 +223,7 @@ class DiplomaService
         }
 
         if (empty($operatorCriteria) || ($operatorCriteria['minQsos'] === 0 && empty($operatorCriteria['modes']) && empty($operatorCriteria['bands']))) {
-            return ['eligible' => false, 'progress' => 'No criteria defined for operator type: ' . $operatorType, 'operator_type' => $operatorType];
+            return ['eligible' => false, 'progress' => 'No criteria defined for operator type: ' . $operatorType, 'operator_type' => $operatorType, 'counted' => count($qsos)];
         }
         
         // Apply the criteria for this operator type
@@ -278,6 +279,7 @@ class DiplomaService
             'eligible'      => $ok,
             'progress'      => count($reasons) > 0 ? implode(' · ', $reasons) : 'No conditions set.',
             'operator_type' => $operatorType,
+            'counted'       => count($counted),
         ];
     }
 

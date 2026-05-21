@@ -61,6 +61,7 @@ return [
         'eligible'          => '✓ Idoneo per il diploma!',
         'notEligible'       => '○ Non ancora idoneo',
         'total'             => 'Totale',
+        'totalValid'        => 'Totale validi',
         'operatorTypeSameDxcc' => 'Stesso DXCC',
         'operatorTypeSameCont' => 'Stesso continente',
         'operatorTypeDx'       => 'DX',

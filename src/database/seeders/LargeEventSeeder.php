@@ -45,6 +45,8 @@ use Illuminate\Support\Facades\Hash;
  *   JA1TX  Japan(AS)  2 QSOs 20m/SSB + 40m/CW (2 combos) → differentContinent 2/2  ELIGIBLE
  *   DL1TX  Germany(EU,≠HB9) 1 QSO 20m/FT8 → sameContinentDifferentDxcc 1/1  ELIGIBLE
  *   F5TX   France (EU,≠HB9) 1 QSO 40m/SSB → sameContinentDifferentDxcc 1/1  ELIGIBLE
+ *   VK2TX  Australia(OC) 10 QSOs: 8×20m/SSB + 1×40m/CW + 1×15m/FT8 → 3 unique combos ≥ 2 ELIGIBLE
+ *   ZL2TX  New Zealand(OC) 10 QSOs: all 20m/SSB → only 1 unique combo < 2  NOT eligible
  *
  * ─── Usage ───────────────────────────────────────────────────────────────────
  *   make seed-large              # 6 000 QSOs target
@@ -197,6 +199,46 @@ class LargeEventSeeder extends Seeder
                 ['band' => '40m', 'mode' => 'SSB'],   // 1 QSO — threshold is 1 → ELIGIBLE
             ],
             'expected'  => 'ELIGIBLE (1/1 QSOs)',
+        ],
+        [
+            'callsign'  => 'VK2TX',
+            'origin'    => 'Australia',
+            'continent' => 'OC',
+            'category'  => 'differentContinent',
+            'qsos'      => [
+                // 8 on the same band/mode — max_per_band_mode=1 collapses them to 1 counted
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '40m', 'mode' => 'CW'],    // unique combo 2
+                ['band' => '15m', 'mode' => 'FT8'],   // unique combo 3 → total 3 counted ≥ 2 → ELIGIBLE
+            ],
+            'expected'  => 'ELIGIBLE (3 unique b/m combos ≥ 2; 10 QSOs uploaded, 3 counted)',
+        ],
+        [
+            'callsign'  => 'ZL2TX',
+            'origin'    => 'New Zealand',
+            'continent' => 'OC',
+            'category'  => 'differentContinent',
+            'qsos'      => [
+                // All 10 on the same band/mode — max_per_band_mode=1 → only 1 counted < 2
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'SSB'],
+            ],
+            'expected'  => 'NOT eligible (1 unique b/m combo < 2; 10 QSOs uploaded, 1 counted)',
         ],
     ];
 
@@ -721,18 +763,27 @@ class LargeEventSeeder extends Seeder
 
         $this->command?->info(sprintf(
             '  %s  %s  %s  %s  %s',
-            $pad('Callsign', 8), $pad('Origin', 12), $pad('Category', 28), $pad('QSOs', 18), 'Expected result'
+            $pad('Callsign', 8), $pad('Origin', 20), $pad('Category', 28), $pad('QSOs', 30), 'Expected result'
         ));
-        $this->command?->info('  ' . str_repeat('─', 95));
+        $this->command?->info('  ' . str_repeat('─', 110));
 
         foreach (self::DX_TEST as $dx) {
-            $qsoDesc = implode(', ', array_map(fn($q) => $q['band'] . '/' . $q['mode'], $dx['qsos']));
+            // Condense repeated band/mode entries to "N×band/mode" notation
+            $counts = [];
+            foreach ($dx['qsos'] as $q) {
+                $key = $q['band'] . '/' . $q['mode'];
+                $counts[$key] = ($counts[$key] ?? 0) + 1;
+            }
+            $qsoDesc = implode(' + ', array_map(
+                fn($bm, $n) => ($n > 1 ? "{$n}×" : '') . $bm,
+                array_keys($counts), $counts
+            ));
             $this->command?->info(sprintf(
                 '  %s  %s  %s  %s  %s',
                 $pad($dx['callsign'],  8),
-                $pad($dx['origin'] . ' (' . $dx['continent'] . ')', 12),
+                $pad($dx['origin'] . ' (' . $dx['continent'] . ')', 20),
                 $pad($dx['category'], 28),
-                $pad($qsoDesc, 18),
+                $pad($qsoDesc, 30),
                 $dx['expected']
             ));
         }

@@ -715,18 +715,26 @@ function renderResults(data) {
     const isCellAllowed = (b, m) => !hasFilter || (!!_allowed[b] && _allowed[b].includes(m));
 
     // ── Pre-compute all totals so percentages are available during render ───────
-    const bandTotals = {};
-    const rowTotals  = {};
-    let grandTotal   = 0;
+    const maxPerBandMode = (data.diploma && data.diploma.max_per_band_mode) || 0;
+    const cap = n => maxPerBandMode ? Math.min(n, maxPerBandMode) : n;
+
+    const bandTotals      = {};  // raw
+    const bandValidTotals = {};  // after max_per_band_mode cap
+    const rowTotals       = {};
+    let grandTotal        = 0;
+    let validGrandTotal   = 0;
 
     for (const mode of modes) {
         rowTotals[mode] = 0;
         for (const band of IARU_BAND_ORDER) {
             if (!isCellAllowed(band, mode)) continue;
-            const count = (data.matrix[band] || {})[mode] || 0;
-            rowTotals[mode]  += count;
-            bandTotals[band]  = (bandTotals[band] || 0) + count;
-            grandTotal        += count;
+            const raw   = (data.matrix[band] || {})[mode] || 0;
+            const valid = cap(raw);
+            rowTotals[mode]       += raw;
+            bandTotals[band]       = (bandTotals[band]      || 0) + raw;
+            bandValidTotals[band]  = (bandValidTotals[band] || 0) + valid;
+            grandTotal            += raw;
+            validGrandTotal       += valid;
         }
     }
 
@@ -780,27 +788,32 @@ function renderResults(data) {
     }
 
     // ── Totals row ──────────────────────────────────────────────────────────────
-    // When max_per_band_mode is active and reduces the effective count, show
-    // the counted (valid) total alongside the raw total so operators understand
-    // why their raw QSO count doesn't match the eligibility progress.
-    const countedQsos = (data.diploma != null && data.diploma.counted != null) ? data.diploma.counted : grandTotal;
-    const hasCountingReduction = countedQsos < grandTotal;
+    // When max_per_band_mode is active and reduces the count, every band column
+    // and the grand total cell show "valid/raw" so operators see exactly which
+    // bands are capped and by how much.
+    const hasCountingReduction = validGrandTotal < grandTotal;
     const totalLabel = hasCountingReduction ? _t.totalValid : _t.total;
-    const totalCell  = hasCountingReduction
-        ? `<span class="font-bold text-gray-900">${countedQsos}</span><span class="text-gray-500 font-normal">/${grandTotal}</span>`
-        : `${grandTotal}`;
+
+    const validTotalCell = (valid, raw) => {
+        if (!hasCountingReduction) return raw > 0 ? `${raw}` : '0';
+        if (raw === 0) return '0';
+        return valid < raw
+            ? `<span class="font-bold">${valid}</span><span class="text-gray-500 font-normal">/${raw}</span>`
+            : `${raw}`;
+    };
 
     html += `<tr>
         <td class="px-4 py-2 text-xs font-semibold tracking-wider uppercase text-gray-600 border-r border-gray-300 sticky left-0 whitespace-nowrap" style="${thBg}">${totalLabel}</td>`;
 
     for (const band of IARU_BAND_ORDER) {
-        const t = isBandAllowed(band) ? (bandTotals[band] || 0) : 0;
-        html += t > 0
-            ? `<td class="px-2 py-2 text-center font-semibold text-gray-700 border-r border-gray-300" style="${thBg}">${t}</td>`
-            : `<td class="px-2 py-2 text-center text-gray-400 border-r border-gray-300" style="${thBg}">0</td>`;
+        const raw   = isBandAllowed(band) ? (bandTotals[band]      || 0) : 0;
+        const valid = isBandAllowed(band) ? (bandValidTotals[band] || 0) : 0;
+        const cell  = validTotalCell(valid, raw);
+        html += `<td class="px-2 py-2 text-center font-semibold text-gray-700 border-r border-gray-300 whitespace-nowrap" style="${thBg}">${cell}</td>`;
     }
 
-    html += `<td class="px-4 py-2 text-center font-bold text-gray-900 border-l border-gray-300 whitespace-nowrap" style="${thBg}">${totalCell}</td>
+    const grandCell = validTotalCell(validGrandTotal, grandTotal);
+    html += `<td class="px-4 py-2 text-center font-bold text-gray-900 border-l border-gray-300 whitespace-nowrap" style="${thBg}">${grandCell}</td>
     </tr>`;
 
     html += `</tbody></table></div>`;

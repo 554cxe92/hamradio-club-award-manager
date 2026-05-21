@@ -80,10 +80,11 @@ class SearchController extends Controller
                 $operatorType = $this->diplomaService->classifyCallsign($callsign, $eventDxccInfo);
                 $requiredQsos = $this->diplomaService->getApplicableMinQsos($operatorType, $conditions);
                 $diploma = [
-                    'eligible'      => false,
-                    'progress'      => "0/{$requiredQsos} QSOs",
-                    'operator_type' => $operatorType,
-                    'counted'       => 0,
+                    'eligible'          => false,
+                    'progress'          => "0/{$requiredQsos} QSOs",
+                    'operator_type'     => $operatorType,
+                    'counted'           => 0,
+                    'max_per_band_mode' => 0,
                 ];
             } else {
                 $diploma = $this->diplomaService->checkEligibility($qsoData, $conditions, $eventDxccInfo);

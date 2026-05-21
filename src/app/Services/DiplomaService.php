@@ -101,9 +101,10 @@ class DiplomaService
             || !empty($conditions['bands']);
 
         if (!$hasThresholds) {
-            return ['eligible' => false, 'progress' => 'No diploma conditions configured.', 'operator_type' => 'default', 'counted' => count($qsos)];
+            return ['eligible' => false, 'progress' => 'No diploma conditions configured.', 'operator_type' => 'default', 'counted' => count($qsos), 'max_per_band_mode' => 0];
         }
 
+        $maxPerBandMode = (int) ($conditions['countingRules']['maxPerBandMode'] ?? 0);
         $counted = $this->applyCountingRules($qsos, $conditions['countingRules'] ?? null);
 
         $reasons = [];
@@ -153,10 +154,11 @@ class DiplomaService
         }
 
         return [
-            'eligible'      => $ok,
-            'progress'      => count($reasons) > 0 ? implode(' · ', $reasons) : 'No conditions set.',
-            'operator_type' => 'default',
-            'counted'       => count($counted),
+            'eligible'          => $ok,
+            'progress'          => count($reasons) > 0 ? implode(' · ', $reasons) : 'No conditions set.',
+            'operator_type'     => 'default',
+            'counted'           => count($counted),
+            'max_per_band_mode' => $maxPerBandMode,
         ];
     }
 
@@ -223,10 +225,11 @@ class DiplomaService
         }
 
         if (empty($operatorCriteria) || ($operatorCriteria['minQsos'] === 0 && empty($operatorCriteria['modes']) && empty($operatorCriteria['bands']))) {
-            return ['eligible' => false, 'progress' => 'No criteria defined for operator type: ' . $operatorType, 'operator_type' => $operatorType, 'counted' => count($qsos)];
+            return ['eligible' => false, 'progress' => 'No criteria defined for operator type: ' . $operatorType, 'operator_type' => $operatorType, 'counted' => count($qsos), 'max_per_band_mode' => 0];
         }
-        
+
         // Apply the criteria for this operator type
+        $maxPerBandMode = (int) ($operatorCriteria['countingRules']['maxPerBandMode'] ?? 0);
         $counted = $this->applyCountingRules($qsos, $operatorCriteria['countingRules'] ?? null);
         
         $reasons = [];
@@ -276,10 +279,11 @@ class DiplomaService
         }
 
         return [
-            'eligible'      => $ok,
-            'progress'      => count($reasons) > 0 ? implode(' · ', $reasons) : 'No conditions set.',
-            'operator_type' => $operatorType,
-            'counted'       => count($counted),
+            'eligible'          => $ok,
+            'progress'          => count($reasons) > 0 ? implode(' · ', $reasons) : 'No conditions set.',
+            'operator_type'     => $operatorType,
+            'counted'           => count($counted),
+            'max_per_band_mode' => $maxPerBandMode,
         ];
     }
 

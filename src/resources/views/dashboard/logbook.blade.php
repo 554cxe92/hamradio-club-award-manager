@@ -19,12 +19,17 @@
             @if($events->isNotEmpty())
             <div>
                 <label class="block text-xs font-medium text-gray-500 mb-1">{{ __('app.logbook.event') }}</label>
-                <select name="event_id" @change="$el.closest('form').submit()" class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
-                    <option value="">{{ __('app.logbook.filterAllEvents') }}</option>
-                    @foreach($events as $ev)
-                        <option value="{{ $ev->id }}" @selected(($filters['event_id'] ?? '') == $ev->id)>{{ $ev->callsign }}</option>
-                    @endforeach
-                </select>
+                <div class="relative">
+                    <select name="event_id" @change="$el.closest('form').submit()" class="appearance-none h-8 border border-gray-300 rounded px-2 pr-7 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="">{{ __('app.logbook.filterAllEvents') }}</option>
+                        @foreach($events as $ev)
+                            <option value="{{ $ev->id }}" @selected(($filters['event_id'] ?? '') == $ev->id)>{{ $ev->callsign }}</option>
+                        @endforeach
+                    </select>
+                    <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2 text-gray-400">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 20 20"><path d="M6 8l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </span>
+                </div>
             </div>
             @endif
             {{-- Callsign --}}
@@ -32,33 +37,33 @@
                 <label class="block text-xs font-medium text-gray-500 mb-1">{{ __('app.logbook.call') }}</label>
                 <input type="text" name="call" value="{{ $filters['call'] ?? '' }}"
                        placeholder="HB9…"
-                       class="w-28 border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                       class="w-28 h-8 border border-gray-300 rounded px-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
             </div>
             {{-- Date from --}}
             <div>
                 <label class="block text-xs font-medium text-gray-500 mb-1">{{ __('app.logbook.filterFrom') }}</label>
                 <input type="datetime-local" name="date_from" value="{{ $filters['date_from'] ?? '' }}"
-                       class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                       class="h-8 border border-gray-300 rounded px-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
             </div>
             {{-- Date to --}}
             <div>
                 <label class="block text-xs font-medium text-gray-500 mb-1">{{ __('app.logbook.filterTo') }}</label>
                 <input type="datetime-local" name="date_to" value="{{ $filters['date_to'] ?? '' }}"
-                       class="border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                       class="h-8 border border-gray-300 rounded px-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
             </div>
             {{-- Band (narrow) --}}
             <div>
                 <label class="block text-xs font-medium text-gray-500 mb-1">{{ __('app.logbook.band') }}</label>
                 <input type="text" name="band" value="{{ $filters['band'] ?? '' }}"
                        placeholder="40m"
-                       class="w-16 border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                       class="w-16 h-8 border border-gray-300 rounded px-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
             </div>
             {{-- Mode (narrow) --}}
             <div>
                 <label class="block text-xs font-medium text-gray-500 mb-1">{{ __('app.logbook.mode') }}</label>
                 <input type="text" name="mode" value="{{ $filters['mode'] ?? '' }}"
                        placeholder="SSB"
-                       class="w-16 border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                       class="w-16 h-8 border border-gray-300 rounded px-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
             </div>
             {{-- Country autocomplete --}}
             <div class="relative" @click.outside="filterCountryOpen = false">
@@ -70,7 +75,7 @@
                            @input="filterCountrySuggest()"
                            @keydown.escape="filterCountryOpen = false"
                            placeholder="Switzerland…"
-                           class="w-36 border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 pr-6">
+                           class="w-36 h-8 border border-gray-300 rounded px-2 pr-6 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
                     <button type="button" x-show="filterDxccNumber" @click="filterCountryClear()"
                             class="absolute right-1.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 leading-none">&#x2715;</button>
                 </div>
@@ -87,7 +92,7 @@
             {{-- Clear --}}
             <div class="self-end">
                 <a href="{{ route('dashboard.logbook', request('profile_id') ? ['profile_id' => request('profile_id')] : []) }}"
-                   class="inline-block px-4 py-1.5 text-sm bg-gray-100 text-gray-700 rounded hover:bg-gray-200">{{ __('app.logbook.clearBtn') }}</a>
+                   class="inline-flex items-center h-8 px-4 text-sm bg-gray-100 text-gray-700 rounded hover:bg-gray-200">{{ __('app.logbook.clearBtn') }}</a>
             </div>
             {{-- Hidden submit — ensures Enter key always submits the form --}}
             <button type="submit" class="hidden"></button>

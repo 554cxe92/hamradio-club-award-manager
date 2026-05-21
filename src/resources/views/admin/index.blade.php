@@ -1077,24 +1077,34 @@
                     <div class="flex flex-wrap items-center gap-2 text-sm">
                         <span class="text-gray-400 text-xs font-medium uppercase tracking-wide">{{ __('app.session.filterFrom') }}</span>
                         <input type="datetime-local" x-model="sessionsFilterFrom"
-                               class="border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                               class="h-7 border border-gray-300 rounded px-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
                         <span class="text-gray-400 text-xs font-medium uppercase tracking-wide">{{ __('app.session.filterTo') }}</span>
                         <input type="datetime-local" x-model="sessionsFilterTo"
-                               class="border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
-                        <select x-model="sessionsFilterBand"
-                                class="border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
-                            <option value="">{{ __('app.session.filterAllBands') }}</option>
-                            <template x-for="b in sessionsFilterBands" :key="b">
-                                <option :value="b" x-text="b"></option>
-                            </template>
-                        </select>
-                        <select x-model="sessionsFilterMode"
-                                class="border border-gray-300 rounded px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
-                            <option value="">{{ __('app.session.filterAllModes') }}</option>
-                            <template x-for="m in sessionsFilterModes" :key="m">
-                                <option :value="m" x-text="m"></option>
-                            </template>
-                        </select>
+                               class="h-7 border border-gray-300 rounded px-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <div class="relative">
+                            <select x-model="sessionsFilterBand"
+                                    class="appearance-none h-7 border border-gray-300 rounded px-2 pr-6 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                                <option value="">{{ __('app.session.filterAllBands') }}</option>
+                                <template x-for="b in sessionsFilterBands" :key="b">
+                                    <option :value="b" x-text="b"></option>
+                                </template>
+                            </select>
+                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-1.5 text-gray-400">
+                                <svg class="w-3 h-3" fill="none" viewBox="0 0 20 20"><path d="M6 8l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </span>
+                        </div>
+                        <div class="relative">
+                            <select x-model="sessionsFilterMode"
+                                    class="appearance-none h-7 border border-gray-300 rounded px-2 pr-6 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                                <option value="">{{ __('app.session.filterAllModes') }}</option>
+                                <template x-for="m in sessionsFilterModes" :key="m">
+                                    <option :value="m" x-text="m"></option>
+                                </template>
+                            </select>
+                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-1.5 text-gray-400">
+                                <svg class="w-3 h-3" fill="none" viewBox="0 0 20 20"><path d="M6 8l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </span>
+                        </div>
                         <button x-show="sessionsFilterFrom || sessionsFilterTo || sessionsFilterBand || sessionsFilterMode"
                                 @click="sessionsFilterFrom=''; sessionsFilterTo=''; sessionsFilterBand=''; sessionsFilterMode=''"
                                 class="text-xs text-gray-400 hover:text-red-500 transition">

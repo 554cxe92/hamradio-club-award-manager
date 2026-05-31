@@ -24,6 +24,10 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 
 ### Added
 
+- **QRZ status images dashboard:** New admin tab "QRZ Status" (`/admin/qrz-status`) that displays the on-air status image for all events. Admins can see the image URL, HTML embed code, and live preview for each event — even before the event starts. This allows admins to prepare their QRZ.com profile biography in advance.
+
+- **`QrzStatusController`:** New controller for QRZ status dashboard with `index()` (view all events) and `getEventStatus()` (trigger QRZ sync for an event).
+
 - **`/log-tail` endpoint:** `GET /log-tail?token=DEPLOY_TOKEN&lines=N` — returns the last N lines of `storage/logs/laravel.log` as plain text. Useful for diagnosing production errors without SSH access.
 
 - **`/run-fresh` endpoint:** `GET /run-fresh?token=DEPLOY_TOKEN&confirm=yes` — drops all DB tables and re-runs all migrations (`migrate:fresh --force`), then clears caches. Protected by the same deploy token plus a required `confirm=yes` parameter. Intended for one-time use when a full DB reset is needed on production. Remove from `routes/web.php` after use.

@@ -19,7 +19,7 @@
 
     {{-- Tab bar — hidden when an admin-only panel (users/backup/config/tools) is active --}}
     <div class="border-b border-gray-200 mb-6"
-         x-show="!['users','backup','config','tools','schedule'].includes(activeTab)">
+         x-show="!['users','backup','config','tools','schedule','qrz-status'].includes(activeTab)">
         <nav class="-mb-px flex space-x-6 overflow-x-auto">
             <template x-for="tab in tabs" :key="tab.id">
                 <button
@@ -745,6 +745,40 @@
             </template>
         </div>
     </div>
+
+     {{-- ── QRZ Status tab ──────────────────────────────────────────────────── --}}
+     <div x-show="activeTab === 'qrz-status'" x-cloak>
+         <div class="bg-white border border-gray-200 rounded-lg p-6">
+             <h2 class="text-lg font-semibold text-gray-800 mb-4">QRZ.com On-Air Status Images</h2>
+             <p class="text-sm text-gray-500 mb-6">Add these image links to your QRZ.com profile biography to display your on-air status:</p>
+             
+             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                 @foreach($events as $event)
+                 <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                     <h3 class="text-sm font-bold text-blue-900 mb-2">{{ $event->callsign }}{{ $event->name ? ' — ' . $event->name : '' }}</h3>
+                     <div class="space-y-3">
+                         <div>
+                             <p class="text-xs text-blue-700 mb-1">Image URL:</p>
+                             <code class="bg-white border border-blue-200 px-2 py-1 rounded text-[10px] font-mono text-blue-800 select-all block">
+                                 {{ route('event.status-image', $event->slug) }}
+                             </code>
+                         </div>
+                         <div>
+                             <p class="text-xs text-blue-700 mb-1">HTML Code:</p>
+                             <code class="bg-white border border-blue-200 px-2 py-1 rounded text-[10px] font-mono text-blue-800 select-all block">
+                                 &lt;img src="{{ route('event.status-image', $event->slug) }}" /&gt;
+                             </code>
+                         </div>
+                         <div>
+                             <p class="text-xs text-blue-700 mb-1">Preview:</p>
+                             <img src="{{ route('event.status-image', $event->slug) }}" alt="Status Preview" class="h-20 border border-blue-200 rounded">
+                         </div>
+                     </div>
+                 </div>
+                 @endforeach
+             </div>
+         </div>
+     </div>
 
     {{-- ── Backup/Restore tab ──────────────────────────────────────────────────── --}}
     <div x-show="activeTab === 'backup'" x-cloak>
@@ -2984,16 +3018,17 @@ function adminPanel() {
         t,
         activeTab: 'events',
         tabs: [
-            { id: 'events',   label: t.tabEvents },
-            { id: 'awards',   label: t.tabAwards },
-            { id: 'logs',     label: t.tabLogs },
-            { id: 'lotw',     label: t.tabLotw },
-            { id: 'qrz',      label: t.tabQrz },
-            { id: 'sessions', label: t.tabSessions },
-            { id: 'rejected', label: t.tabRejected },
-            { id: 'stats',    label: t.tabStats },
-            { id: 'logbook',  label: t.tabLogbook },
-        ],
+             { id: 'events',      label: t.tabEvents },
+             { id: 'awards',      label: t.tabAwards },
+             { id: 'logs',        label: t.tabLogs },
+             { id: 'lotw',        label: t.tabLotw },
+             { id: 'qrz',         label: t.tabQrz },
+             { id: 'qrz-status',  label: t.tabQrzStatus ?? 'QRZ Status' },
+             { id: 'sessions',    label: t.tabSessions },
+             { id: 'rejected',    label: t.tabRejected },
+             { id: 'stats',       label: t.tabStats },
+             { id: 'logbook',     label: t.tabLogbook },
+          ],
         // ── New event form
         newEvent: { slug: '', callsign: '', name: '', start_date: '', end_date: '' },
         newEventSlugTouched: false,

@@ -172,6 +172,10 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
 
         // QRZ.com
         Route::post('/events/{event}/qrz-submit',  [QrzController::class, 'submit'])->name('events.qrz-submit');
+        
+        // QRZ Status Dashboard
+        Route::get('/qrz-status', [QrzStatusController::class, 'index'])->name('qrz-status.index');
+        Route::get('/qrz-status/{event}', [QrzStatusController::class, 'getEventStatus'])->name('qrz-status.event');
 
         // Session Audit Trail
         Route::get   ('/sessions',                       [SessionAuditController::class, 'indexAll'])->name('sessions.index');

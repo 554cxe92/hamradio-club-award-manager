@@ -18,28 +18,34 @@ class StatusController extends Controller
         $activeSession = $event->operatorSessions()->whereNull('ended_at')->first();
         
         if ($activeSession) {
-            // Format the detailed text with event callsign, operator callsign, band, and mode
-            $text1 = "{$event->callsign} ON AIR \u{00B7} {$activeSession->band} \u{00B7} {$activeSession->mode}";
-            $text2 = "Operator: {$activeSession->operator_callsign}";
-            $isOnAir = true;
-        } else {
-            $text1 = 'OFF AIR';
-            $text2 = '';
-            $isOnAir = false;
-        }
+             // Format the detailed text with event callsign, operator callsign, band, and mode
+             $text1 = "{$event->callsign} ON AIR \u{00B7} {$activeSession->band} \u{00B7} {$activeSession->mode}";
+             $text2 = "Operator: {$activeSession->operator_callsign}";
+             $isOnAir = true;
+             $cy = 45; // Center LED with first line when two lines
+             $text1Y = 45;
+             $text2Y = 75;
+         } else {
+             $text1 = 'OFF AIR';
+             $text2 = '';
+             $isOnAir = false;
+             $cy = 60; // Center LED vertically in single-line layout
+             $text1Y = 60;
+             $text2Y = 75;
+         }
         
-        $color = $isOnAir ? '#ef4444' : '#22c55e'; // Red vs Green
-        $width = 400;
-        $height = 120;
+         $color = $isOnAir ? '#ef4444' : '#22c55e'; // Red vs Green
+         $width = 400;
+         $height = 120;
 
-        $svg = <<<SVG
+         $svg = <<<SVG
 <svg width="{$width}" height="{$height}" viewBox="0 0 {$width} {$height}" xmlns="http://www.w3.org/2000/svg">
-    <rect width="{$width}" height="{$height}" rx="12" fill="#374151"/>
-    <circle cx="25" cy="60" r="12" fill="{$color}">
-        {$this->getPulsateAnimation($isOnAir)}
-    </circle>
-    <text x="50" y="50" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="white">{$text1}</text>
-    <text x="50" y="75" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="white">{$text2}</text>
+     <rect width="{$width}" height="{$height}" rx="12" fill="#374151"/>
+     <circle cx="25" cy="{$cy}" r="12" fill="{$color}">
+         {$this->getPulsateAnimation($isOnAir)}
+     </circle>
+     <text x="50" y="{$text1Y}" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="white" dominant-baseline="middle">{$text1}</text>
+     <text x="50" y="{$text2Y}" font-family="Arial, sans-serif" font-size="20" font-weight="bold" fill="white" dominant-baseline="middle">{$text2}</text>
 </svg>
 SVG;
 

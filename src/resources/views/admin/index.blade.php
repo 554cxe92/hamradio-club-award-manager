@@ -411,7 +411,21 @@
                                 } catch(e) { alert(e.message); }
                                 finally { this.saving = false; }
                             },
-                            reset() { this.form = { ...this.orig }; this.editing = false; }
+                            reset() { this.form = { ...this.orig }; this.editing = false; },
+                            async patchUser(id, data) {
+                                try {
+                                    const res = await fetch(`/admin/users/${id}`, {
+                                        method: 'PATCH',
+                                        headers: {
+                                            'Content-Type': 'application/json',
+                                            'Accept': 'application/json',
+                                            'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content ?? '',
+                                        },
+                                        body: JSON.stringify(data),
+                                    });
+                                    if (!res.ok) throw new Error((await res.json()).message ?? 'Error');
+                                } catch(e) { alert(e.message); window.location.reload(); }
+                            }
                         }"
                         class="{{ $user->is_active ? '' : 'bg-gray-50 [&>td:not(:last-child)]:opacity-50' }}">
                         <td class="px-4 py-3 font-mono font-bold text-gray-900">

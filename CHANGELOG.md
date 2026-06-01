@@ -8,6 +8,8 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 
 ### Fixed
 
+- **User role update silent failure:** The role `<select>` and "force password change" checkbox in the admin Users tab called `patchUser()` which was never defined in the per-row Alpine.js component. The global component had `updateUserRole()` (different name, different scope), so all inline user updates silently failed — no request was ever sent to the server. Fixed by adding a `patchUser(id, data)` method directly to the per-row `x-data` block, consistent with the existing `save()` method in the same component.
+
 - **Translations (DE / FR / IT):** Added all missing translation keys that existed in the EN reference file but were absent in the other three locales:
   - `cockpit.*` section (all 11 keys) — missing entirely from DE, FR, IT
   - `session.columnEvent`, `session.all`, `session.none`, `session.statusRunning`, `session.statusEnded`, `session.filterFrom`, `session.filterTo`, `session.filterAllBands`, `session.filterAllModes`, `session.clearFilter` — missing from DE, IT
@@ -23,6 +25,8 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 - **`.env.example`:** Added `DEPLOY_TOKEN=` entry with comment. Without this token set in both `deploy.env` and `src/.env.production`, the `/run-migrate` endpoint returns 403 and post-deploy cache clearing never happens.
 
 ### Added
+
+- **13cm (2.4 GHz) satellite band support:** Added `13cm` to all band lists in the system — on-air session selector (`SessionController::BANDS`), event allowed-bands matrix, admin logbook band filter, and both Gantt charts (admin panel and public event page). Enables operators to register on-air sessions and log QSOs on the 13cm band, which is the uplink band for the QO-100 geostationary satellite transponder. Also corrected a pre-existing inconsistency where `70cm` was present in view band lists but missing from `SessionController::BANDS`, preventing operators from starting a 70cm on-air session from the cockpit.
 
 - **QRZ status images dashboard:** New admin tab "QRZ Status" (`/admin/qrz-status`) that displays the on-air status image for all events. Admins can see the image URL, HTML embed code, and live preview for each event — even before the event starts. This allows admins to prepare their QRZ.com profile biography in advance.
 

@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 
 class SessionController extends Controller
 {
-    public const BANDS = ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m'];
+    public const BANDS = ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm','13cm'];
     public const MODES = ['CW','SSB','USB','LSB','FM','AM','FT8','FT4','RTTY','PSK31','DIGI'];
 
     /**

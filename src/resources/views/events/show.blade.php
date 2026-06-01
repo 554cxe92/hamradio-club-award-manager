@@ -464,7 +464,7 @@
 @push('scripts')
 <script>
 function bandGantt() {
-    const IARU = ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m'];
+    const IARU = ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm','13cm'];
     const MODE_COLORS = {
         CW:'#3b82f6', SSB:'#22c55e', USB:'#4ade80', LSB:'#10b981',
         FT8:'#9333ea', FT4:'#4f46e5', RTTY:'#f97316', PSK31:'#ec4899',
@@ -636,7 +636,7 @@ const _allowed = @json($event->allowed_bands_modes ?? []);
 
 // HF + lower VHF bands (160m → 4m)
 const IARU_BAND_ORDER = [
-    '160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','4m'
+    '160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','4m','2m','70cm','13cm'
 ];
 
 // Override HTMX to handle JSON response manually

@@ -1553,7 +1553,7 @@
                             <div class="flex items-center gap-2 flex-wrap">
                                 <select x-model="row.band"
                                         class="border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-indigo-400">
-                                    <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm']" :key="b">
+                                    <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm','13cm']" :key="b">
                                         <option :value="b" :selected="row.band === b" x-text="b"></option>
                                     </template>
                                 </select>
@@ -1641,7 +1641,7 @@
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <select x-model="row.band"
                                             class="border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-indigo-400">
-                                        <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm']" :key="b">
+                                        <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm','13cm']" :key="b">
                                             <option :value="b" :selected="row.band === b" x-text="b"></option>
                                         </template>
                                     </select>
@@ -1730,7 +1730,7 @@
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <select x-model="row.band"
                                             class="border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-indigo-400">
-                                        <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm']" :key="b">
+                                        <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm','13cm']" :key="b">
                                             <option :value="b" :selected="row.band === b" x-text="b"></option>
                                         </template>
                                     </select>
@@ -1819,7 +1819,7 @@
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <select x-model="row.band"
                                             class="border border-gray-300 rounded px-2 py-1.5 text-sm font-mono focus:outline-none focus:ring-1 focus:ring-indigo-400">
-                                        <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm']" :key="b">
+                                        <template x-for="b in ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm','13cm']" :key="b">
                                             <option :value="b" :selected="row.band === b" x-text="b"></option>
                                         </template>
                                     </select>
@@ -2429,6 +2429,7 @@
                         <option value="6m">6m</option>
                         <option value="2m">2m</option>
                         <option value="70cm">70cm</option>
+                        <option value="13cm">13cm</option>
                     </select>
                 </div>
                 <div>
@@ -3243,7 +3244,7 @@ function adminPanel() {
         // ── Band/Mode restriction modal
         bandModeModal: {
             open: false, eventId: null, callsign: '',
-            bands: ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm'],
+            bands: ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm','13cm'],
             modes: ['CW','SSB','FT8','FT4','RTTY','PSK31','AM','FM'],
             matrix: {},
             saving: false, error: '',
@@ -3976,7 +3977,7 @@ function adminPanel() {
         },
 
         // ─── Sessions Gantt helpers ──────────────────────────────────────────────
-        _GANTT_IARU: ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m'],
+        _GANTT_IARU: ['160m','80m','60m','40m','30m','20m','17m','15m','12m','10m','6m','2m','70cm','13cm'],
         _GANTT_COLORS: {
             CW:'#3b82f6', SSB:'#22c55e', USB:'#4ade80', LSB:'#10b981',
             FT8:'#9333ea', FT4:'#4f46e5', RTTY:'#f97316', PSK31:'#ec4899',

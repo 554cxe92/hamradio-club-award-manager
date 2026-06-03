@@ -44,7 +44,7 @@ class EventAdminController extends Controller
         if (config('app.mode') === 'PROD' && $hasStarted) {
             $locked = array_intersect(
                 array_keys($request->all()),
-                ['start_date', 'end_date', 'diploma_conditions', 'allowed_bands_modes']
+                ['start_date', 'end_date']
             );
             if (!empty($locked)) {
                 return response()->json([

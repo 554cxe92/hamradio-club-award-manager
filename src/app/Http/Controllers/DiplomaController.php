@@ -37,7 +37,7 @@ class DiplomaController extends Controller
         // Actually, in the public search, users search for THEIR callsign to see if HB9VC contacted them.
         $qsos = Qso::where('call', $callsign)
             ->whereHas('log', fn($q) => $q->where('event_id', $event->id))
-            ->get(['band', 'mode'])
+            ->get(['band', 'mode', 'call', 'dxcc', 'cont'])
             ->toArray();
 
         abort_if(empty($qsos), 404, 'No contacts found for this callsign.');

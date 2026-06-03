@@ -43,7 +43,10 @@ use setasign\Fpdi\Fpdi;
  */
 class DiplomaGeneratorService
 {
-    public function __construct(private DiplomaService $diploma) {}
+    public function __construct(
+        private DiplomaService    $diploma,
+        private DxccLookupService $dxccLookup,
+    ) {}
 
     /**
      * Generate (or return cached) diploma PDF for the given callsign + event.
@@ -56,11 +59,8 @@ class DiplomaGeneratorService
     public function generate(Event $event, $profile, array $qsos): string
     {
         $conditions    = $event->diploma_conditions ?? [];
-        $eventDxccInfo = [];
-        if ($event->home_dxcc && $event->home_continent) {
-            $eventDxccInfo = ['dxcc' => $event->home_dxcc, 'cont' => $event->home_continent];
-        }
-        $result = $this->diploma->checkEligibility($qsos, $conditions, $eventDxccInfo);
+        $eventDxccInfo = $this->resolveEventDxccInfo($event);
+        $result        = $this->diploma->checkEligibility($qsos, $conditions, $eventDxccInfo);
 
         if (! $result['eligible']) {
             throw new \RuntimeException('Not eligible: ' . $result['progress']);
@@ -101,6 +101,15 @@ class DiplomaGeneratorService
     }
 
     // ─── Internal ───────────────────────────────────────────────────────────────
+
+    private function resolveEventDxccInfo(Event $event): array
+    {
+        if ($event->home_dxcc && $event->home_continent) {
+            return ['dxcc' => $event->home_dxcc, 'cont' => $event->home_continent];
+        }
+        $lookup = $this->dxccLookup->lookup($event->callsign);
+        return $lookup ? ['dxcc' => $lookup['dxcc'], 'cont' => $lookup['cont']] : [];
+    }
 
     public function renderPdf(Event $event, AwardRecord $award): string
     {

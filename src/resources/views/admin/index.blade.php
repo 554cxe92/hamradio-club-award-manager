@@ -188,33 +188,19 @@
 
                                 {{-- Diploma criteria --}}
                                 @php $hasConditions = !empty($event->diploma_conditions); @endphp
-                                @if($eventLocked)
-                                <button disabled title="{{ __('app.admin.diplomaCriteriaLocked') }}"
-                                        class="px-2 py-1 rounded text-sm border {{ $hasConditions ? 'text-gray-400 border-gray-300' : 'text-gray-300 border-gray-200' }} cursor-not-allowed opacity-50">
-                                    🏆
-                                </button>
-                                @else
                                 <button @click="openConditions({{ $event->id }}, '{{ $event->callsign }}', {{ json_encode($event->diploma_conditions ?: []) }})"
                                         title="{{ __('app.admin.diplomaCriteria') }}{{ $hasConditions ? ' ('.__('app.admin.diplomaConfigured').')' : '' }}"
                                         class="px-2 py-1 rounded text-sm border {{ $hasConditions ? 'text-gray-700 border-gray-400' : 'text-gray-400 border-gray-200' }} hover:text-gray-700 hover:border-gray-400">
                                     🏆
                                 </button>
-                                @endif
 
                                 {{-- Band/Mode matrix --}}
                                 @php $hasBandFilter = !empty($event->allowed_bands_modes); @endphp
-                                @if($eventLocked)
-                                <button disabled title="{{ __('app.admin.bandModeLocked') }}"
-                                        class="px-2 py-1 rounded text-sm border {{ $hasBandFilter ? 'text-gray-400 border-gray-300' : 'text-gray-300 border-gray-200' }} cursor-not-allowed opacity-50">
-                                    📻
-                                </button>
-                                @else
                                 <button @click="openBandMode({{ $event->id }}, '{{ $event->callsign }}', {{ json_encode($event->allowed_bands_modes ?: []) }})"
                                         title="{{ __('app.admin.bandModeFilter') }}{{ $hasBandFilter ? ' ('.__('app.admin.filterActive').')' : '' }}"
                                         class="px-2 py-1 rounded text-sm border {{ $hasBandFilter ? 'text-gray-700 border-gray-400' : 'text-gray-400 border-gray-200' }} hover:text-gray-700 hover:border-gray-400">
                                     📻
                                 </button>
-                                @endif
 
                                 {{-- ADIF export --}}
                                 <a href="{{ route('admin.events.adif', $event->id) }}"

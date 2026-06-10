@@ -2175,11 +2175,7 @@
                     <p class="mt-1 text-xs text-gray-400">{{ __('app.admin.maxSize') }}</p>
                 </div>
 
-                {{-- Force operator checkbox --}}
-                <label class="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
-                    <input type="checkbox" x-model="uploadModal.forceOperator" class="rounded border-gray-300 text-indigo-600">
-                    {{ __('app.admin.forceOperator') }}
-                </label>
+
 
                 {{-- Error message --}}
                 <p x-show="uploadModal.error" x-text="uploadModal.error" class="text-sm text-red-600" x-cloak></p>

@@ -61,17 +61,7 @@
                     <p class="mt-1 text-xs text-gray-400">{{ __('app.upload.fileLimits') }}</p>
                 </div>
 
-                {{-- Admin options --}}
-                @if(auth()->user()->isAdmin())
-                    <div class="pt-1 border-t border-gray-100">
-                        <p class="text-xs font-medium text-gray-500 mb-2">{{ __('app.upload.adminOptions') }}</p>
-                        <label class="flex items-center gap-2 text-sm text-gray-600">
-                            <input type="checkbox" name="force_set_operator" value="1"
-                                   class="rounded border-gray-300">
-                            {{ __('app.upload.forceOperator') }}
-                        </label>
-                    </div>
-                @endif
+
 
                 <button type="submit"
                         class="relative inline-flex items-center justify-center px-5 py-2.5 bg-blue-700 hover:bg-blue-800

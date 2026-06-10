@@ -58,7 +58,6 @@ class AdifUploadService
         Event        $event,
         Profile      $targetProfile,
         int          $targetUserId,
-        bool         $forceSetOperator = false,
     ): array {
         // ── Parse ────────────────────────────────────────────────────────────
         $content = file_get_contents($file->getRealPath());
@@ -72,20 +71,18 @@ class AdifUploadService
         $targetCallsign      = strtoupper($targetProfile->callsign);
         $filteredOutOperator = 0;
 
-        if (!$forceSetOperator) {
-            $before  = count($records);
-            $records = array_filter($records, function (array $r) use ($targetCallsign) {
-                $op = strtoupper($r['OPERATOR'] ?? $r['STATION_CALLSIGN'] ?? '');
-                return $op === '' || $op === $targetCallsign;
-            });
-            $filteredOutOperator = $before - count($records);
+        $before  = count($records);
+        $records = array_filter($records, function (array $r) use ($targetCallsign) {
+            $op = strtoupper($r['OPERATOR'] ?? $r['STATION_CALLSIGN'] ?? '');
+            return $op === '' || $op === $targetCallsign;
+        });
+        $filteredOutOperator = $before - count($records);
 
-            if (empty($records)) {
-                throw new \RuntimeException(
-                    "No QSOs found with operator callsign {$targetCallsign}. "
-                    . "All records have a different OPERATOR/STATION_CALLSIGN."
-                );
-            }
+        if (empty($records)) {
+            throw new \RuntimeException(
+                "No QSOs found with operator callsign {$targetCallsign}. "
+                . "All records have a different OPERATOR/STATION_CALLSIGN."
+            );
         }
 
         // ── Filter: station callsign (event callsign) ─────────────────────────

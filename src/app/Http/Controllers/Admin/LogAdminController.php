@@ -225,18 +225,18 @@ class LogAdminController extends Controller
             ->selectRaw("
                 {$sessionTable}.user_id,
                 {$sessionTable}.id AS session_id,
-                TIMESTAMPDIFF(SECOND, {$sessionTable}.started_at, {$sessionTable}.ended_at) AS session_seconds,
-                COUNT(DISTINCT {$qsoTable}.id) AS session_qso_count
+                COUNT(DISTINCT {$qsoTable}.id) AS session_qso_count,
+                TIMESTAMPDIFF(SECOND, MIN({$qsoTable}.qso_date), MAX({$qsoTable}.qso_date)) AS qso_span_seconds
             ")
-            ->groupBy("{$sessionTable}.id", "{$sessionTable}.user_id", "{$sessionTable}.started_at", "{$sessionTable}.ended_at")
+            ->groupBy("{$sessionTable}.id", "{$sessionTable}.user_id")
             ->having('session_qso_count', '>', 0)
-            ->having('session_seconds', '>', 0)
+            ->having('qso_span_seconds', '>', 0)
             ->get();
 
         $sessionRates = $perSessionStats
             ->groupBy('user_id')
             ->map(fn($sessions) => $sessions->avg(
-                fn($s) => $s->session_qso_count / ($s->session_seconds / 3600)
+                fn($s) => $s->session_qso_count / ($s->qso_span_seconds / 3600)
             ));
 
         // Fallback rate: per-ADIF-file span (MIN to MAX qso_date), averaged per operator.

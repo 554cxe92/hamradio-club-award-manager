@@ -208,7 +208,7 @@ class LogAdminController extends Controller
         // are excluded by the HAVING clause so they cannot inflate the denominator.
         $perSessionQuery = OperatorSession::join($profileTable, "{$profileTable}.user_id", '=', "{$sessionTable}.user_id")
             ->join($logTable, "{$logTable}.profile_id", '=', "{$profileTable}.id")
-            ->leftJoin($qsoTable, function ($join) {
+            ->leftJoin($qsoTable, function ($join) use ($qsoTable, $logTable, $sessionTable) {
                 $join->on("{$qsoTable}.log_id", '=', "{$logTable}.id")
                      ->whereColumn("{$qsoTable}.qso_date", '>=', "{$sessionTable}.started_at")
                      ->whereColumn("{$qsoTable}.qso_date", '<=', "{$sessionTable}.ended_at");

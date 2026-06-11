@@ -169,16 +169,19 @@ class LogAdminController extends Controller
 
     public function operatorStats(Request $request): JsonResponse
     {
-        $qsoTable = (new Qso())->getTable();
-        $logTable = (new QsoLog())->getTable();
+        $qsoTable     = (new Qso())->getTable();
+        $logTable     = (new QsoLog())->getTable();
         $profileTable = (new Profile())->getTable();
 
+        $eventId = $request->filled('event_id') ? $request->integer('event_id') : null;
+
+        // Total QSO count per operator
         $query = Qso::from($qsoTable)
             ->join($logTable, "{$qsoTable}.log_id", '=', "{$logTable}.id")
             ->join($profileTable, "{$logTable}.profile_id", '=', "{$profileTable}.id");
 
-        if ($request->filled('event_id')) {
-            $query->where("{$logTable}.event_id", $request->integer('event_id'));
+        if ($eventId) {
+            $query->where("{$logTable}.event_id", $eventId);
         }
 
         $stats = $query->selectRaw("{$profileTable}.callsign, {$profileTable}.user_id, count(*) as count")
@@ -186,25 +189,51 @@ class LogAdminController extends Controller
             ->orderByDesc('count')
             ->get();
 
-        // Compute session hours per operator for QSOs/hour rate
+        // Session hours per operator (displayed in the table, not used for rate)
         $sessionQuery = OperatorSession::whereNotNull('ended_at');
-        if ($request->filled('event_id')) {
-            $sessionQuery->where('event_id', $request->integer('event_id'));
+        if ($eventId) {
+            $sessionQuery->where('event_id', $eventId);
         }
         $sessionHours = $sessionQuery
             ->selectRaw('user_id, SUM(TIMESTAMPDIFF(SECOND, started_at, ended_at)) as total_seconds')
             ->groupBy('user_id')
             ->pluck('total_seconds', 'user_id');
 
-        $result = $stats->map(function ($row) use ($sessionHours) {
+        // Per-file QSO rate: group by individual ADIF upload and compute
+        // count / span_hours for each file, then average per operator.
+        // Files where all QSOs share the same timestamp (span = 0) are excluded
+        // to avoid division by zero and to prevent single-burst uploads from
+        // skewing the average.
+        $perFileQuery = QsoLog::join($qsoTable, "{$logTable}.id", '=', "{$qsoTable}.log_id")
+            ->join($profileTable, "{$logTable}.profile_id", '=', "{$profileTable}.id");
+
+        if ($eventId) {
+            $perFileQuery->where("{$logTable}.event_id", $eventId);
+        }
+
+        $perFileStats = $perFileQuery
+            ->selectRaw("
+                {$profileTable}.user_id,
+                COUNT({$qsoTable}.id) AS qso_count,
+                TIMESTAMPDIFF(SECOND, MIN({$qsoTable}.qso_date), MAX({$qsoTable}.qso_date)) AS span_seconds
+            ")
+            ->groupBy("{$logTable}.id", "{$profileTable}.user_id")
+            ->having('span_seconds', '>', 0)
+            ->get();
+
+        $avgRates = $perFileStats
+            ->groupBy('user_id')
+            ->map(fn($files) => $files->avg(fn($f) => $f->qso_count / ($f->span_seconds / 3600)));
+
+        $result = $stats->map(function ($row) use ($sessionHours, $avgRates) {
             $seconds = (int) ($sessionHours[$row->user_id] ?? 0);
-            $hours = $seconds / 3600;
+            $avgRate = $avgRates[$row->user_id] ?? null;
 
             return [
                 'callsign'      => $row->callsign,
                 'count'         => $row->count,
-                'session_hours' => round($hours, 1),
-                'qso_per_hour'  => $hours > 0 ? round($row->count / $hours, 1) : null,
+                'session_hours' => round($seconds / 3600, 1),
+                'qso_per_hour'  => $avgRate !== null ? round($avgRate, 1) : null,
             ];
         });
 

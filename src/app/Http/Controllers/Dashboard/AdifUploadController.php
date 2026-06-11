@@ -79,15 +79,12 @@ class AdifUploadController extends Controller
             return response()->json(['error' => 'You are not authorized to upload logs for this event.'], 403);
         }
 
-        $forceSetOperator = $isAdmin && $request->boolean('force_set_operator');
-
         try {
             $result = $this->uploadService->process(
-                file:             $request->file('file'),
-                event:            $event,
-                targetProfile:    $profile,
-                targetUserId:     $targetUser->id,
-                forceSetOperator: $forceSetOperator,
+                file:          $request->file('file'),
+                event:         $event,
+                targetProfile: $profile,
+                targetUserId:  $targetUser->id,
             );
 
             return response()->json($result);

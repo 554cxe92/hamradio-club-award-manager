@@ -228,7 +228,7 @@ class LogAdminController extends Controller
                 TIMESTAMPDIFF(SECOND, {$sessionTable}.started_at, {$sessionTable}.ended_at) AS session_seconds,
                 COUNT(DISTINCT {$qsoTable}.id) AS session_qso_count
             ")
-            ->groupBy("{$sessionTable}.id", "{$sessionTable}.user_id")
+            ->groupBy("{$sessionTable}.id", "{$sessionTable}.user_id", "{$sessionTable}.started_at", "{$sessionTable}.ended_at")
             ->having('session_qso_count', '>', 0)
             ->having('session_seconds', '>', 0)
             ->get();

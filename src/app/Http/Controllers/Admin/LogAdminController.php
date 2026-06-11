@@ -172,6 +172,7 @@ class LogAdminController extends Controller
         $qsoTable     = (new Qso())->getTable();
         $logTable     = (new QsoLog())->getTable();
         $profileTable = (new Profile())->getTable();
+        $sessionTable = (new OperatorSession())->getTable();
 
         $eventId = $request->filled('event_id') ? $request->integer('event_id') : null;
 
@@ -189,7 +190,7 @@ class LogAdminController extends Controller
             ->orderByDesc('count')
             ->get();
 
-        // Session hours per operator (displayed in the table, not used for rate)
+        // Session hours per operator (displayed in the table)
         $sessionQuery = OperatorSession::whereNotNull('ended_at');
         if ($eventId) {
             $sessionQuery->where('event_id', $eventId);
@@ -199,11 +200,48 @@ class LogAdminController extends Controller
             ->groupBy('user_id')
             ->pluck('total_seconds', 'user_id');
 
-        // Per-file QSO rate: group by individual ADIF upload and compute
-        // count / span_hours for each file, then average per operator.
-        // Files where all QSOs share the same timestamp (span = 0) are excluded
-        // to avoid division by zero and to prevent single-burst uploads from
-        // skewing the average.
+        // Primary rate: per-session QSO count / session duration, averaged per operator.
+        // Only sessions that contain at least one QSO within their time window contribute.
+        // This correctly handles multiple non-contiguous sessions — the idle gap between
+        // sessions is never included in the denominator.
+        // Ghost sessions (operator registered but logged no QSOs inside the window)
+        // are excluded by the HAVING clause so they cannot inflate the denominator.
+        $perSessionQuery = OperatorSession::join($profileTable, "{$profileTable}.user_id", '=', "{$sessionTable}.user_id")
+            ->join($logTable, "{$logTable}.profile_id", '=', "{$profileTable}.id")
+            ->leftJoin($qsoTable, function ($join) {
+                $join->on("{$qsoTable}.log_id", '=', "{$logTable}.id")
+                     ->whereColumn("{$qsoTable}.qso_date", '>=', "{$sessionTable}.started_at")
+                     ->whereColumn("{$qsoTable}.qso_date", '<=', "{$sessionTable}.ended_at");
+            })
+            ->whereNotNull("{$sessionTable}.ended_at");
+
+        if ($eventId) {
+            $perSessionQuery
+                ->where("{$sessionTable}.event_id", $eventId)
+                ->where("{$logTable}.event_id", $eventId);
+        }
+
+        $perSessionStats = $perSessionQuery
+            ->selectRaw("
+                {$sessionTable}.user_id,
+                {$sessionTable}.id AS session_id,
+                TIMESTAMPDIFF(SECOND, {$sessionTable}.started_at, {$sessionTable}.ended_at) AS session_seconds,
+                COUNT(DISTINCT {$qsoTable}.id) AS session_qso_count
+            ")
+            ->groupBy("{$sessionTable}.id", "{$sessionTable}.user_id")
+            ->having('session_qso_count', '>', 0)
+            ->having('session_seconds', '>', 0)
+            ->get();
+
+        $sessionRates = $perSessionStats
+            ->groupBy('user_id')
+            ->map(fn($sessions) => $sessions->avg(
+                fn($s) => $s->session_qso_count / ($s->session_seconds / 3600)
+            ));
+
+        // Fallback rate: per-ADIF-file span (MIN to MAX qso_date), averaged per operator.
+        // Used only when no valid session-based rate exists for an operator — i.e. the
+        // operator never registered on air, or all their sessions contained zero QSOs.
         $perFileQuery = QsoLog::join($qsoTable, "{$logTable}.id", '=', "{$qsoTable}.log_id")
             ->join($profileTable, "{$logTable}.profile_id", '=', "{$profileTable}.id");
 
@@ -221,19 +259,19 @@ class LogAdminController extends Controller
             ->having('span_seconds', '>', 0)
             ->get();
 
-        $avgRates = $perFileStats
+        $fileRates = $perFileStats
             ->groupBy('user_id')
             ->map(fn($files) => $files->avg(fn($f) => $f->qso_count / ($f->span_seconds / 3600)));
 
-        $result = $stats->map(function ($row) use ($sessionHours, $avgRates) {
+        $result = $stats->map(function ($row) use ($sessionHours, $sessionRates, $fileRates) {
             $seconds = (int) ($sessionHours[$row->user_id] ?? 0);
-            $avgRate = $avgRates[$row->user_id] ?? null;
+            $rate    = $sessionRates[$row->user_id] ?? $fileRates[$row->user_id] ?? null;
 
             return [
                 'callsign'      => $row->callsign,
                 'count'         => $row->count,
                 'session_hours' => round($seconds / 3600, 1),
-                'qso_per_hour'  => $avgRate !== null ? round($avgRate, 1) : null,
+                'qso_per_hour'  => $rate !== null ? round($rate, 1) : null,
             ];
         });
 

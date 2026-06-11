@@ -16,6 +16,25 @@
     <link rel="manifest" href="/manifest.json">
     @stack('styles')
 
+    {{-- Matomo Analytics --}}
+    @if(config('matomo.enabled'))
+    <!-- Matomo -->
+    <script>
+      var _paq = window._paq = window._paq || [];
+      _paq.push(['trackPageView']);
+      _paq.push(['enableLinkTracking']);
+      (function() {
+        var u="//{{ parse_url(config('matomo.url'), PHP_URL_HOST) }}/";
+        _paq.push(['setTrackerUrl', u+'matomo.php']);
+        _paq.push(['setSiteId', '{{ config('matomo.site_id') }}']);
+        var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+        g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
+      })();
+    </script>
+    <noscript><p><img referrerpolicy="no-referrer-when-downgrade" src="//{{ parse_url(config('matomo.url'), PHP_URL_HOST) }}/matomo.php?idsite={{ config('matomo.site_id') }}&amp;rec=1" style="border:0;" alt="" /></p></noscript>
+    <!-- End Matomo Code -->
+    @endif
+
     <script>
         // Register service worker only for the mobile cockpit PWA
         if ('serviceWorker' in navigator) {

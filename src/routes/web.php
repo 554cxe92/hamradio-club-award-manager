@@ -33,6 +33,7 @@ use App\Http\Controllers\Dashboard\DxccEnrichController;
 use App\Http\Controllers\Dashboard\LogbookController;
 use App\Http\Controllers\Dashboard\QsoNotesController;
 use App\Http\Controllers\Dashboard\SessionController;
+use App\Http\Controllers\Dashboard\PropagationController;
 use App\Http\Controllers\Dashboard\UploadsController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
@@ -107,6 +108,9 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post ('/session/qrz/lookup',    [SessionController::class, 'qrzLookup'])->name('session.qrz.lookup');
         Route::post ('/session/qrz/search',    [SessionController::class, 'qrzSearch'])->name('session.qrz.search');
         Route::get  ('/callbook/lookup',        [SessionController::class, 'callbookLookup'])->name('callbook.lookup');
+
+        Route::get  ('/propagation',      [PropagationController::class, 'show'])->name('propagation');
+        Route::post ('/propagation/chat', [PropagationController::class, 'chat'])->name('propagation.chat');
 
         Route::get   ('/profile', [App\Http\Controllers\Dashboard\ProfileController::class, 'show'])->name('profile');
         Route::patch('/profile', [App\Http\Controllers\Dashboard\ProfileController::class, 'update'])->name('profile.update');

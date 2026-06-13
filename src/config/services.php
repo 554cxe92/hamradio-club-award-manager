@@ -53,4 +53,10 @@ return [
         'password' => env('HAMQTH_PASSWORD'),
     ],
 
+    'ollama' => [
+        'base_url' => env('OLLAMA_BASE_URL', 'https://ollama.com'),
+        'api_key'  => env('OLLAMA_API_KEY'),
+        'model'    => env('OLLAMA_CLOUD_MODEL', 'cogito-2.1:671b-cloud'),
+    ],
+
 ];

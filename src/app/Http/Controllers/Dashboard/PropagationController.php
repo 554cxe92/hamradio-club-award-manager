@@ -59,7 +59,7 @@ class PropagationController extends Controller
 
     private function buildSystemPrompt(array $solar, array $matrix): string
     {
-        $gridsquare = config('club.gridsquare', 'JN47hl');
+        $gridsquare = config('club.gridsquare', 'JJ00aa');
         $callsign   = config('club.callsign', 'XX0XXX');
 
         $kStatus = match (true) {

@@ -83,7 +83,7 @@ class PropagationMatrixService
     public function isDay(): bool
     {
         ['lat' => $lat, 'lon' => $lon] = $this->gridsquareToLatLon(
-            config('club.gridsquare', 'JN47hl')
+            config('club.gridsquare', 'JJ00aa')
         );
 
         $now  = time();

@@ -4,7 +4,7 @@ return [
 
     'name'        => env('CLUB_NAME', 'My Radio Club'),
     'callsign'    => env('CLUB_CALLSIGN', 'XX0XXX'),
-    'gridsquare'  => env('CLUB_GRIDSQUARE', 'AA00aa'),
+    'gridsquare'  => env('CLUB_GRIDSQUARE', 'JJ00aa'),
 
     /*
      | Text shown in the footer, e.g. "My Radio Club · XX0XXX · Award Logbook".

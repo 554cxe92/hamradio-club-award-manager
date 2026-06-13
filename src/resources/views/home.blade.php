@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', __('app.home.title') . ' — ' . env('CLUB_NAME', 'HB9VC Award Logbook'))
+@section('title', __('app.home.title') . ' — ' . config('club.name'))
 
 @section('content')
 <div class="max-w-5xl mx-auto px-3 sm:px-4 py-6 sm:py-10 space-y-6 sm:space-y-8">
@@ -7,7 +7,7 @@
     {{-- Hero --}}
     <div class="text-center space-y-1 sm:space-y-2">
         <h1 class="text-2xl sm:text-4xl font-bold tracking-tight text-gray-900">
-            {{ env('CLUB_NAME', 'RACS Radioclub') }} Award Logbook
+            {{ config('club.name') }} Award Logbook
         </h1>
         <p class="text-sm sm:text-xl text-gray-500">{{ __('app.home.eventsSubtitle') }}</p>
     </div>

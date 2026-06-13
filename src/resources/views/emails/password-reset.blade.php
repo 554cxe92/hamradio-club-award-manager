@@ -25,7 +25,7 @@
 
         <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;">
         <p style="font-size: 11px; color: #9ca3af; margin: 0;">
-            {{ config('app.name') }} · {{ env('CLUB_NAME', 'RACS Radioclub') }}
+            {{ config('app.name') }} · {{ config('club.name') }}
         </p>
     </div>
 </body>

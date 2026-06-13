@@ -14,7 +14,7 @@ services:
       - ./src:/var/www/html
       - uploads:/var/www/html/storage/app/uploads
     environment:
-      APP_NAME: "HB9VC Award Logbook"
+      APP_NAME: "HAM Radio Club Award Manager"
       APP_ENV: local
       APP_MODE: ${APP_MODE:-TEST}
       APP_KEY: base64:VDcA0w2G5mdAK89tgXUPjc2kTJZmL9McdpBf0mfyWhU=
@@ -35,15 +35,15 @@ services:
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-noreply@hb9vc.ch}
-      MAIL_FROM_NAME: "HB9VC Award Logbook"
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-noreply@example.com}
+      MAIL_FROM_NAME: ${CLUB_NAME:-My Radio Club}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       UPLOADS_DIR: /var/www/html/storage/app/uploads
-      CLUB_NAME: ${CLUB_NAME:-RACS Radioclub}
-      CLUB_CALLSIGN: ${CLUB_CALLSIGN:-HB9VC}
-      CLUB_GRIDSQUARE: ${CLUB_GRIDSQUARE:-JN46}
+      CLUB_NAME: ${CLUB_NAME:-My Radio Club}
+      CLUB_CALLSIGN: ${CLUB_CALLSIGN:-XX0XXX}
+      CLUB_GRIDSQUARE: ${CLUB_GRIDSQUARE:-AA00aa}
       CLUB_FOOTER_TEXT: ${CLUB_FOOTER_TEXT:-}
-      CLUB_LOGO_URL: ${CLUB_LOGO_URL:-/racs_logo.png}
+      CLUB_LOGO_URL: ${CLUB_LOGO_URL:-/club_logo.png}
       CALLBOOK_DRIVER: ${CALLBOOK_DRIVER:-qrz}
       HAMQTH_USERNAME: ${HAMQTH_USERNAME:-HB9HWY}
       HAMQTH_PASSWORD: ${HAMQTH_PASSWORD}

@@ -35,13 +35,6 @@ return [
         ],
     ],
 
-    // LoTW signing proxy (tqsl-signing-proxy service)
-    // Leave empty to use local tqsl (Docker dev only).
-    'lotw_proxy' => [
-        'url' => env('LOTW_PROXY_URL'),
-        'key' => env('LOTW_PROXY_KEY'),
-    ],
-
     // Callbook lookup (used by CallbookService for real-time callsign lookups)
     // CALLBOOK_DRIVER: single driver ('hamqth' or 'qrz') or a JSON array for
     // fallback chain, e.g. '["qrz","hamqth"]'. HamQTH is free; QRZ requires

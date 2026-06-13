@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', config('app.name', 'HB9VC Award Logbook'))</title>
+    <title>@yield('title', config('app.name'))</title>
     <link rel="icon" href="/favicon.ico" sizes="any">
 
     {{-- Tailwind CSS via CDN (replaced by Vite build in production) --}}
@@ -143,6 +143,9 @@
                         @endforeach
                     </div>
                 </div>
+
+                <img src="/swiss-made.png" alt="Swiss Made"
+                     class="h-[40px] sm:h-[52px] w-auto object-contain ml-px">
             </nav>
         </div>
     </header>
@@ -208,7 +211,7 @@
 
     {{-- ── Footer ─────────────────────────────────────────────────────────── --}}
     <footer class="bg-white border-t border-gray-200 text-center text-[10px] sm:text-xs text-gray-400 py-3 sm:py-4 px-3 space-y-1">
-        <div>{{ config('club.footer_text') ?? config('club.name') . ' · ' . config('club.callsign') . ' · Award Logbook' }}</div>
+        <div>{{ config('club.footer_text') ?: config('club.name') . ' · ' . config('club.callsign') . ' · Award Logbook' }}</div>
         <div>{{ config('version.version') }} &middot; {{ config('version.build_date') }} &copy; 2026 Christian Ioiart (HB9HWY) &middot; <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener" class="underline hover:text-gray-600">AGPLv3</a> &middot; <a href="{{ config('version.source_url') }}" target="_blank" rel="noopener" class="underline hover:text-gray-600">Source</a></div>
     </footer>
 

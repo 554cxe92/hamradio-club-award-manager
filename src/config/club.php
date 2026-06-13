@@ -2,12 +2,12 @@
 
 return [
 
-    'name'        => env('CLUB_NAME', 'RACS Radioclub'),
-    'callsign'    => env('CLUB_CALLSIGN', 'HB9VC'),
-    'gridsquare'  => env('CLUB_GRIDSQUARE', 'JN46'),
+    'name'        => env('CLUB_NAME', 'My Radio Club'),
+    'callsign'    => env('CLUB_CALLSIGN', 'XX0XXX'),
+    'gridsquare'  => env('CLUB_GRIDSQUARE', 'AA00aa'),
 
     /*
-     | Text shown in the footer, e.g. "RACS Radioclub · HB9VC · Award Logbook".
+     | Text shown in the footer, e.g. "My Radio Club · XX0XXX · Award Logbook".
      | Defaults to "<CLUB_NAME> · <CLUB_CALLSIGN> · Award Logbook".
      */
     'footer_text' => env('CLUB_FOOTER_TEXT'),
@@ -17,6 +17,6 @@ return [
      | Drop a replacement file on the server and point this var to it —
      | no code change needed.
      */
-    'logo_url'    => env('CLUB_LOGO_URL', '/racs_logo.png'),
+    'logo_url'    => env('CLUB_LOGO_URL', '/club_logo.png'),
 
 ];

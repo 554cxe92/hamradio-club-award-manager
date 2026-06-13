@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', $event->callsign . ' — ' . env('CLUB_NAME', 'HB9VC'))
+@section('title', $event->callsign . ' — ' . config('club.name'))
 
 @push('styles')
 <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>

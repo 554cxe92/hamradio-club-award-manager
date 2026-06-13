@@ -82,7 +82,7 @@ class PropagationController extends Controller
 
         return <<<EOT
 You are an expert amateur radio propagation analyst and experienced DX operator (callsign elmer).
-The station is {$callsign} located at gridsquare {$gridsquare} (central Europe).
+The station is {$callsign} located at gridsquare {$gridsquare}.
 Answer concisely and practically in plain text. No markdown. Focus on actionable operating advice.
 Keep replies under 120 words unless a detailed question is asked.
 

@@ -42,7 +42,8 @@ class FullBackupService
     {
         $this->pendingCleanup = [];
         $timestamp = date('Y-m-d_H-i-s');
-        $zipPath   = $this->backupDir . "/hb9vc_backup_{$timestamp}.zip";
+        $prefix    = \Illuminate\Support\Str::slug(config('club.callsign', 'club'), '-');
+        $zipPath   = $this->backupDir . "/{$prefix}_backup_{$timestamp}.zip";
 
         $zip = new ZipArchive();
         if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {

@@ -6,6 +6,7 @@ use App\Models\Event;
 use App\Models\Qso;
 use App\Models\QsoLog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdifExportController extends Controller
@@ -32,8 +33,10 @@ class AdifExportController extends Controller
             ->get();
 
         $lines   = [];
-        $lines[] = 'HB9VC Award Logbook - ADIF export';
-        $lines[] = '<PROGRAMID:16>HB9VC-Logbook';
+        $appName = config('club.name', config('app.name'));
+        $lines[] = $appName . ' - ADIF export';
+        $programId = Str::slug($appName, '-');
+        $lines[] = '<PROGRAMID:' . strlen($programId) . '>' . $programId;
         $lines[] = '<EOH>';
         $lines[] = '';
 

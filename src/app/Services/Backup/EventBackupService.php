@@ -65,7 +65,8 @@ class EventBackupService
         $slug = $event->slug;
         $timestamp = date('Y-m-d_H-i-s');
         $safeSlug = Str::slug($slug);
-        $filename = "hb9vc_event_{$safeSlug}_{$timestamp}.zip";
+        $prefix   = \Illuminate\Support\Str::slug(config('club.callsign', 'club'), '-');
+        $filename = "{$prefix}_event_{$safeSlug}_{$timestamp}.zip";
         $zipPath  = $this->backupDir . '/' . $filename;
 
         $zip = new ZipArchive();

@@ -18,6 +18,7 @@ use setasign\Fpdi\PdfParser\Type\PdfString;
 use setasign\Fpdi\PdfParser\Type\PdfType;
 use setasign\Fpdi\PdfReader\PageBoundaries;
 use setasign\Fpdi\PdfReader\PdfReader;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DiplomaAdminController extends Controller
@@ -462,8 +463,10 @@ class DiplomaAdminController extends Controller
         $logs = $event->logs()->with('profile')->get();
 
         $lines   = [];
-        $lines[] = 'HB9VC Award Logbook - ADIF export';
-        $lines[] = '<PROGRAMID:16>HB9VC-Logbook';
+        $appName = config('club.name', config('app.name'));
+        $lines[] = $appName . ' - ADIF export';
+        $programId = Str::slug($appName, '-');
+        $lines[] = '<PROGRAMID:' . strlen($programId) . '>' . $programId;
         $lines[] = '<EOH>';
         $lines[] = '';
 

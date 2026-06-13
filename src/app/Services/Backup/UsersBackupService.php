@@ -52,7 +52,8 @@ class UsersBackupService
     public function export(): string
     {
         $timestamp = date('Y-m-d_H-i-s');
-        $filename  = "hb9vc_users_{$timestamp}.zip";
+        $prefix    = \Illuminate\Support\Str::slug(config('club.callsign', 'club'), '-');
+        $filename  = "{$prefix}_users_{$timestamp}.zip";
         $zipPath   = $this->backupDir . '/' . $filename;
 
         $zip = new ZipArchive();

@@ -99,7 +99,7 @@ function cockpit() {
         },
 
         get gridsquarePlaceholder() {
-            return this.gpsGridsquare || 'JN47';
+            return this.gpsGridsquare || '{{ substr(config('club.gridsquare', 'AA00'), 0, 4) }}';
         },
 
         // ── Timer ──────────────────────────────────────────────────────────

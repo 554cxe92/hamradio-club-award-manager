@@ -234,7 +234,7 @@ class LoTWService
     {
         $lines   = [];
         $lines[] = $this->f('ADIF_VER', '3.1.0') . ' '
-                 . $this->f('PROGRAMID', 'HB9VC Award Logbook') . ' '
+                 . $this->f('PROGRAMID', config('club.name', config('app.name'))) . ' '
                  . '<EOH>';
 
         foreach ($qsos as $q) {

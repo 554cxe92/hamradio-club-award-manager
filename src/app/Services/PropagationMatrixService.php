@@ -29,7 +29,7 @@ class PropagationMatrixService
         '10m'  => '12m-10m',
     ];
 
-    // Path modifiers: score delta for each band × continent from central Europe (JN47)
+    // Path modifiers: score delta for each band × continent (assumes mid-latitude EU station; adjust for other regions)
     // Reflects path distance, propagation mode, and typical opening characteristics
     const PATH_MODIFIERS = [
         '160m' => ['EU' =>  2, 'NA' => -3, 'SA' => -3, 'AF' => -2, 'AS' => -3, 'OC' => -4],
@@ -82,13 +82,36 @@ class PropagationMatrixService
 
     public function isDay(): bool
     {
-        // Approximate sunrise/sunset for central Europe (JN47hl ≈ 47.5°N, 8.75°E)
-        $lat  = 47.5;
-        $lon  = 8.75;
+        ['lat' => $lat, 'lon' => $lon] = $this->gridsquareToLatLon(
+            config('club.gridsquare', 'JN47hl')
+        );
+
         $now  = time();
         $info = date_sun_info($now, $lat, $lon);
 
         return $now >= $info['sunrise'] && $now <= $info['sunset'];
+    }
+
+    private function gridsquareToLatLon(string $grid): array
+    {
+        $g   = strtoupper($grid);
+        $lon = (ord($g[0]) - ord('A')) * 20 - 180;
+        $lat = (ord($g[1]) - ord('A')) * 10 - 90;
+
+        if (strlen($g) >= 4) {
+            $lon += (int) $g[2] * 2;
+            $lat += (int) $g[3];
+        }
+
+        if (strlen($g) >= 6) {
+            $lon += (ord($g[4]) - ord('A')) * (2 / 24) + (1 / 24);
+            $lat += (ord($g[5]) - ord('A')) * (1 / 24) + (0.5 / 24);
+        } else {
+            $lon += 1.0;
+            $lat += 0.5;
+        }
+
+        return ['lat' => $lat, 'lon' => $lon];
     }
 
     private function sfiAdjustment(string $band, int $sfi): int

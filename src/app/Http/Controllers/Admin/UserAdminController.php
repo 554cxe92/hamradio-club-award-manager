@@ -99,6 +99,7 @@ class UserAdminController extends Controller
         }
 
         $callsigns = Profile::where('callsign', 'like', $q . '%')
+            ->whereHas('user', fn ($q) => $q->where('is_active', true))
             ->orderBy('callsign')
             ->limit(10)
             ->pluck('callsign');

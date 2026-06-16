@@ -75,9 +75,23 @@ class DiplomaGeneratorService
                 ->lockForUpdate()
                 ->first();
 
-            // Return cached PDF if it still exists on disk
+            // Return cached PDF if it still exists on disk and mode hasn't changed.
+            // If the mode category has shifted, update the record in place (preserving
+            // the award_no) and fall through to re-render the PDF.
             if ($award?->pdf_path && Storage::disk('uploads')->exists($award->pdf_path)) {
-                return $award->pdf_path;
+                $storedMode = $award->mode;
+
+                if ($storedMode && $storedMode !== 'Mixed') {
+                    $newMode = $this->diploma->computeAwardMode($qsos);
+                    if ($newMode !== $storedMode) {
+                        $award->update(['mode' => $newMode]);
+                        // Fall through to re-render with the updated mode.
+                    } else {
+                        return $award->pdf_path;
+                    }
+                } else {
+                    return $award->pdf_path;
+                }
             }
 
             // Create record if it doesn't exist yet

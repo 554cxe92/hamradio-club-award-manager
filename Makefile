@@ -90,7 +90,7 @@
 #
 # ─────────────────────────────────────────────────────────────────────────
 
-.PHONY: init up down build logs shell artisan composer migrate migrate-fresh seed seed-large tinker test-db sync-test-db test-db-backup test-db-restore test-db-schema test test-unit test-full test-dataset clean-data cty-fetch font tag deploy fresh
+.PHONY: init up down build logs shell artisan composer migrate migrate-fresh seed seed-large adif tinker test-db sync-test-db test-db-backup test-db-restore test-db-schema test test-unit test-full test-dataset clean-data cty-fetch font tag deploy fresh
 
 # Load stack versions from versions.env
 include versions.env
@@ -169,6 +169,11 @@ seed: ## Run database seeders
 SEED_QSOS ?= 6000
 seed-large: ## Seed a realistic 4-week special event (use SEED_QSOS=N to override QSO count)
 	$(COMPOSE) exec -e SEED_QSOS=$(SEED_QSOS) app php artisan db:seed --class=LargeEventSeeder
+
+CALL  ?= HB9XYZ
+COUNT ?= 200
+adif: ## Fresh DB + diploma test QSOs (use CALL=<callsign> COUNT=<n>)
+	$(COMPOSE) exec app php artisan adif:generate $(CALL) $(COUNT)
 
 tinker: ## Open Laravel Tinker REPL
 	$(COMPOSE) exec app php artisan tinker

@@ -16,14 +16,17 @@ class QsoSeeder extends Seeder
     public function run(): void
     {
         // ── Admin user ───────────────────────────────────────────────────────
-        $admin = User::firstOrCreate(
-            ['email' => 'admin@hb9vc.ch'],
-            ['name' => 'Admin', 'password' => Hash::make('HB9ADM'), 'role' => 'admin']
-        );
-        $adminProfile = Profile::firstOrCreate(
-            ['user_id' => $admin->id],
-            ['callsign' => 'HB9ADM']
-        );
+        // Look up by callsign first so running after LargeEventSeeder doesn't conflict.
+        $adminProfile = Profile::where('callsign', 'HB9ADM')->first();
+        if ($adminProfile) {
+            $admin = $adminProfile->user;
+        } else {
+            $admin = User::firstOrCreate(
+                ['email' => 'admin@hb9vc.ch'],
+                ['name' => 'Admin', 'password' => Hash::make('HB9ADM'), 'role' => 'admin']
+            );
+            $adminProfile = Profile::create(['user_id' => $admin->id, 'callsign' => 'HB9ADM']);
+        }
 
         // ── Operators ────────────────────────────────────────────────────────
         $operators = [];

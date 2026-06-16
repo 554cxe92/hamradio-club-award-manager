@@ -46,3 +46,6 @@ hb9vc_docs/
 # OS
 .DS_Store
 Thumbs.db
+
+# Third-party data files fetched at test time by make cty-fetch
+src/tests/fixtures/cty.dat

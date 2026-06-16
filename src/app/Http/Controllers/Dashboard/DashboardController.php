@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Models\OperatorSession;
 use App\Models\Qso;
 use App\Models\QsoLog;
 use App\Models\Event;
 use App\Models\EventUploader;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -46,9 +48,25 @@ class DashboardController extends Controller
                         ->where('end_date', '>=', now());
         }
 
+        // Batch: QSOs logged by this operator per event
+        $qsoCountsByEvent = $profile
+            ? Qso::join('qso_logs', 'qsos.log_id', '=', 'qso_logs.id')
+                ->where('qso_logs.profile_id', $profile->id)
+                ->select('qso_logs.event_id', DB::raw('COUNT(*) as total'))
+                ->groupBy('qso_logs.event_id')
+                ->pluck('total', 'event_id')
+            : collect();
+
+        // Batch: on-air seconds per event from completed sessions
+        $sessionSecsByEvent = OperatorSession::where('user_id', $user->id)
+            ->whereNotNull('ended_at')
+            ->select('event_id', DB::raw('SUM(TIMESTAMPDIFF(SECOND, started_at, ended_at)) as total_seconds'))
+            ->groupBy('event_id')
+            ->pluck('total_seconds', 'event_id');
+
         $events = $eventsQuery->orderByDesc('start_date')
             ->get()
-            ->map(function (Event $event) use ($user) {
+            ->map(function (Event $event) use ($user, $qsoCountsByEvent, $sessionSecsByEvent) {
                 $now    = now();
                 $status = 'planned';
                 if ($now->between($event->start_date, $event->end_date)) {
@@ -56,6 +74,9 @@ class DashboardController extends Controller
                 } elseif ($now->gt($event->end_date)) {
                     $status = 'ended';
                 }
+
+                $qsoCount = (int) ($qsoCountsByEvent->get($event->id, 0));
+                $secs     = (int) ($sessionSecsByEvent->get($event->id, 0));
 
                 return [
                     'id'           => $event->id,
@@ -66,6 +87,10 @@ class DashboardController extends Controller
                     'isOnAir'      => $event->active_sessions_count > 0,
                     'mySession'    => $user->activeSession()->where('event_id', $event->id)->first(),
                     'allowedModes' => $event->allowed_bands_modes ?? [],
+                    'myQsoCount'   => $qsoCount,
+                    'myQsoRate'    => ($secs > 0 && $qsoCount > 0)
+                        ? round($qsoCount / ($secs / 3600), 1)
+                        : null,
                 ];
             });
 
@@ -135,11 +160,16 @@ class DashboardController extends Controller
                 ->get();
         }
 
+        $totalSessionSeconds = $sessionSecsByEvent->sum();
+        $qsoRate = ($totalSessionSeconds > 0 && $totalQsos > 0)
+            ? round($totalQsos / ($totalSessionSeconds / 3600), 1)
+            : null;
+
         return view('dashboard.index', compact(
             'events',
             'totalQsos', 'totalLogs', 'uniqueEntities',
             'modeData', 'bandData', 'agendaQsos',
-            'recentLogs'
+            'recentLogs', 'qsoRate'
         ) + [
             'allBands' => SessionController::BANDS,
             'allModes' => SessionController::MODES,

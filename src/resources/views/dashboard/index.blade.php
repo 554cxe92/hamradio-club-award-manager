@@ -29,6 +29,8 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
                             <th class="px-4 py-3">{{ __('app.home.tableCallsign') }}</th>
                             <th class="px-4 py-3 hidden sm:table-cell">{{ __('app.home.tableName') }}</th>
                             <th class="px-4 py-3 text-center">{{ __('app.home.tableStatus') }}</th>
+                            <th class="px-4 py-3 text-right hidden md:table-cell">My QSOs</th>
+                            <th class="px-4 py-3 text-right hidden md:table-cell">QSOs/h</th>
                             <th class="px-4 py-3 text-right">Action</th>
                             <th class="w-10 px-4 py-3"></th>
                         </tr>
@@ -69,6 +71,20 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
                                         <span class="px-2 py-0.5 bg-gray-50 text-gray-400 text-[10px] font-bold uppercase rounded-full">
                                             {{ __('app.event.statusPlanned') }}
                                         </span>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3 text-right hidden md:table-cell">
+                                    @if($ev['myQsoCount'] > 0)
+                                        <span class="text-sm font-bold text-gray-900">{{ number_format($ev['myQsoCount']) }}</span>
+                                    @else
+                                        <span class="text-xs text-gray-300">—</span>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3 text-right hidden md:table-cell">
+                                    @if($ev['myQsoRate'] !== null)
+                                        <span class="text-sm font-bold text-blue-700">{{ number_format($ev['myQsoRate'], 1) }}</span>
+                                    @else
+                                        <span class="text-xs text-gray-300">—</span>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-right">
@@ -119,8 +135,8 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
         </div>
         <div class="px-5 py-4 space-y-4">
 
-            {{-- 4 stat cards (single row) --}}
-            <div class="grid grid-cols-4 gap-1.5">
+            {{-- 5 stat cards (single row) --}}
+            <div class="grid grid-cols-5 gap-1.5">
                 <div class="border border-gray-200 rounded-md px-2 py-1.5 text-center">
                     <p class="text-[9px] uppercase font-semibold text-gray-400 leading-tight">{{ __('app.dashboard.totalQsos') }}</p>
                     <p class="text-sm font-bold text-gray-900">{{ number_format($totalQsos) }}</p>
@@ -136,6 +152,10 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
                 <div class="border border-gray-200 rounded-md px-2 py-1.5 text-center">
                     <p class="text-[9px] uppercase font-semibold text-gray-400 leading-tight">{{ __('app.dashboard.dxccEntities') }}</p>
                     <p class="text-sm font-bold text-gray-900">{{ number_format($uniqueEntities) }}</p>
+                </div>
+                <div class="border border-blue-100 bg-blue-50 rounded-md px-2 py-1.5 text-center">
+                    <p class="text-[9px] uppercase font-semibold text-blue-400 leading-tight">QSOs/h</p>
+                    <p class="text-sm font-bold text-blue-700">{{ $qsoRate !== null ? number_format($qsoRate, 1) : '—' }}</p>
                 </div>
             </div>
 

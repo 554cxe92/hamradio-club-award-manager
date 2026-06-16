@@ -57,16 +57,58 @@ class DashboardController extends Controller
                 ->pluck('total', 'event_id')
             : collect();
 
-        // Batch: on-air seconds per event from completed sessions
+        // Batch: on-air seconds per event from completed sessions (displayed as hours, not used for rate)
         $sessionSecsByEvent = OperatorSession::where('user_id', $user->id)
             ->whereNotNull('ended_at')
             ->select('event_id', DB::raw('SUM(TIMESTAMPDIFF(SECOND, started_at, ended_at)) as total_seconds'))
             ->groupBy('event_id')
             ->pluck('total_seconds', 'event_id');
 
+        // Batch: rate using QSO timestamp span within each session (same formula as admin operator stats).
+        // Denominator = MIN(qso_date) to MAX(qso_date) inside the session window, averaged per event.
+        // This excludes idle time between sessions and matches what the admin panel shows.
+        $perSessionStats = $profile
+            ? OperatorSession::join('qso_logs', function ($join) use ($profile) {
+                    $join->on('qso_logs.event_id', '=', 'operator_sessions.event_id')
+                         ->where('qso_logs.profile_id', '=', $profile->id);
+                })
+                ->leftJoin('qsos', function ($join) {
+                    $join->on('qsos.log_id', '=', 'qso_logs.id')
+                         ->whereColumn('qsos.qso_date', '>=', 'operator_sessions.started_at')
+                         ->whereColumn('qsos.qso_date', '<=', 'operator_sessions.ended_at');
+                })
+                ->where('operator_sessions.user_id', $user->id)
+                ->whereNotNull('operator_sessions.ended_at')
+                ->selectRaw('operator_sessions.event_id, operator_sessions.id as session_id,
+                             COUNT(DISTINCT qsos.id) as session_qso_count,
+                             TIMESTAMPDIFF(SECOND, MIN(qsos.qso_date), MAX(qsos.qso_date)) as qso_span_seconds')
+                ->groupBy('operator_sessions.id', 'operator_sessions.event_id')
+                ->having('session_qso_count', '>', 0)
+                ->having('qso_span_seconds', '>', 0)
+                ->get()
+            : collect();
+
+        $sessionRatesByEvent = $perSessionStats
+            ->groupBy('event_id')
+            ->map(fn($rows) => $rows->avg(fn($r) => $r->session_qso_count / ($r->qso_span_seconds / 3600)));
+
+        // Fallback: per-ADIF-file span when no valid session-based rate exists
+        $fileRatesByEvent = $profile
+            ? QsoLog::join('qsos', 'qso_logs.id', '=', 'qsos.log_id')
+                ->where('qso_logs.profile_id', $profile->id)
+                ->selectRaw('qso_logs.event_id,
+                             COUNT(qsos.id) as qso_count,
+                             TIMESTAMPDIFF(SECOND, MIN(qsos.qso_date), MAX(qsos.qso_date)) as span_seconds')
+                ->groupBy('qso_logs.id', 'qso_logs.event_id')
+                ->having('span_seconds', '>', 0)
+                ->get()
+                ->groupBy('event_id')
+                ->map(fn($rows) => $rows->avg(fn($r) => $r->qso_count / ($r->span_seconds / 3600)))
+            : collect();
+
         $events = $eventsQuery->orderByDesc('start_date')
             ->get()
-            ->map(function (Event $event) use ($user, $qsoCountsByEvent, $sessionSecsByEvent) {
+            ->map(function (Event $event) use ($user, $qsoCountsByEvent, $sessionSecsByEvent, $sessionRatesByEvent, $fileRatesByEvent) {
                 $now    = now();
                 $status = 'planned';
                 if ($now->between($event->start_date, $event->end_date)) {
@@ -77,6 +119,7 @@ class DashboardController extends Controller
 
                 $qsoCount = (int) ($qsoCountsByEvent->get($event->id, 0));
                 $secs     = (int) ($sessionSecsByEvent->get($event->id, 0));
+                $rate     = $sessionRatesByEvent->get($event->id) ?? $fileRatesByEvent->get($event->id) ?? null;
 
                 return [
                     'id'              => $event->id,
@@ -89,9 +132,7 @@ class DashboardController extends Controller
                     'allowedModes'    => $event->allowed_bands_modes ?? [],
                     'myQsoCount'      => $qsoCount,
                     'mySessionHours'  => $secs > 0 ? round($secs / 3600, 1) : null,
-                    'myQsoRate'       => ($secs > 0 && $qsoCount > 0)
-                        ? round($qsoCount / ($secs / 3600), 1)
-                        : null,
+                    'myQsoRate'       => $rate !== null ? round($rate, 1) : null,
                 ];
             });
 

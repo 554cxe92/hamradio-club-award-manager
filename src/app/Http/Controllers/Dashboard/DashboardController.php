@@ -79,16 +79,17 @@ class DashboardController extends Controller
                 $secs     = (int) ($sessionSecsByEvent->get($event->id, 0));
 
                 return [
-                    'id'           => $event->id,
-                    'slug'         => $event->slug,
-                    'callsign'     => $event->callsign,
-                    'name'         => $event->name,
-                    'status'       => $status,
-                    'isOnAir'      => $event->active_sessions_count > 0,
-                    'mySession'    => $user->activeSession()->where('event_id', $event->id)->first(),
-                    'allowedModes' => $event->allowed_bands_modes ?? [],
-                    'myQsoCount'   => $qsoCount,
-                    'myQsoRate'    => ($secs > 0 && $qsoCount > 0)
+                    'id'              => $event->id,
+                    'slug'            => $event->slug,
+                    'callsign'        => $event->callsign,
+                    'name'            => $event->name,
+                    'status'          => $status,
+                    'isOnAir'         => $event->active_sessions_count > 0,
+                    'mySession'       => $user->activeSession()->where('event_id', $event->id)->first(),
+                    'allowedModes'    => $event->allowed_bands_modes ?? [],
+                    'myQsoCount'      => $qsoCount,
+                    'mySessionHours'  => $secs > 0 ? round($secs / 3600, 1) : null,
+                    'myQsoRate'       => ($secs > 0 && $qsoCount > 0)
                         ? round($qsoCount / ($secs / 3600), 1)
                         : null,
                 ];
@@ -160,16 +161,11 @@ class DashboardController extends Controller
                 ->get();
         }
 
-        $totalSessionSeconds = $sessionSecsByEvent->sum();
-        $qsoRate = ($totalSessionSeconds > 0 && $totalQsos > 0)
-            ? round($totalQsos / ($totalSessionSeconds / 3600), 1)
-            : null;
-
         return view('dashboard.index', compact(
             'events',
             'totalQsos', 'totalLogs', 'uniqueEntities',
             'modeData', 'bandData', 'agendaQsos',
-            'recentLogs', 'qsoRate'
+            'recentLogs'
         ) + [
             'allBands' => SessionController::BANDS,
             'allModes' => SessionController::MODES,

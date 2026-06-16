@@ -29,8 +29,6 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
                             <th class="px-4 py-3">{{ __('app.home.tableCallsign') }}</th>
                             <th class="px-4 py-3 hidden sm:table-cell">{{ __('app.home.tableName') }}</th>
                             <th class="px-4 py-3 text-center">{{ __('app.home.tableStatus') }}</th>
-                            <th class="px-4 py-3 text-right hidden md:table-cell">My QSOs</th>
-                            <th class="px-4 py-3 text-right hidden md:table-cell">QSOs/h</th>
                             <th class="px-4 py-3 text-right">Action</th>
                             <th class="w-10 px-4 py-3"></th>
                         </tr>
@@ -73,20 +71,6 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
                                         </span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-right hidden md:table-cell">
-                                    @if($ev['myQsoCount'] > 0)
-                                        <span class="text-sm font-bold text-gray-900">{{ number_format($ev['myQsoCount']) }}</span>
-                                    @else
-                                        <span class="text-xs text-gray-300">—</span>
-                                    @endif
-                                </td>
-                                <td class="px-4 py-3 text-right hidden md:table-cell">
-                                    @if($ev['myQsoRate'] !== null)
-                                        <span class="text-sm font-bold text-blue-700">{{ number_format($ev['myQsoRate'], 1) }}</span>
-                                    @else
-                                        <span class="text-xs text-gray-300">—</span>
-                                    @endif
-                                </td>
                                 <td class="px-4 py-3 text-right">
                                     @if($ev['mySession'])
                                         <form method="POST" action="{{ route('dashboard.session.end') }}">
@@ -123,6 +107,56 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
         </div>
     @endif
 
+    {{-- ── My Performance (admin-style operator stats per event) ─────────── --}}
+    @php
+        $perfEvents = $events->filter(fn($ev) => $ev['myQsoCount'] > 0)->values();
+        $maxQso     = $perfEvents->max('myQsoCount') ?: 1;
+    @endphp
+    @if($perfEvents->isNotEmpty())
+    <div class="space-y-4">
+        <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+            <svg class="w-5 h-5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+            </svg>
+            My Performance
+        </h2>
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4">
+                {{-- header --}}
+                <div class="flex items-center py-1 border-b border-gray-200 text-[10px] uppercase tracking-wide text-gray-400">
+                    <span class="w-28">Event</span>
+                    <span class="w-14 text-right">QSOs</span>
+                    <span class="flex-1 ml-3"></span>
+                    <span class="w-24 text-right">On Air</span>
+                    <span class="w-20 text-right">QSOs/h</span>
+                </div>
+                {{-- rows --}}
+                @foreach($perfEvents as $ev)
+                @php $pct = round($ev['myQsoCount'] / $maxQso * 100); @endphp
+                <div class="flex items-center py-2 border-b border-gray-100 last:border-0">
+                    <span class="font-bold text-gray-700 w-28 font-mono text-sm truncate">
+                        <a href="{{ route('event.show', $ev['slug']) }}" class="hover:text-blue-600 transition-colors">
+                            {{ $ev['callsign'] }}
+                        </a>
+                    </span>
+                    <span class="font-bold text-gray-900 w-14 text-right text-sm">{{ number_format($ev['myQsoCount']) }}</span>
+                    <div class="flex-1 bg-gray-100 rounded-full h-2 ml-3 min-w-[4rem]">
+                        <div class="bg-purple-600 h-2 rounded-full" style="width: {{ $pct }}%"></div>
+                    </div>
+                    <span class="text-xs text-gray-500 w-24 text-right">
+                        {{ $ev['mySessionHours'] !== null ? number_format($ev['mySessionHours'], 1) . 'h' : '—' }}
+                    </span>
+                    <span class="text-xs font-semibold w-20 text-right {{ $ev['myQsoRate'] !== null ? 'text-indigo-600' : 'text-gray-400' }}">
+                        {{ $ev['myQsoRate'] !== null ? number_format($ev['myQsoRate'], 1) : '—' }}
+                    </span>
+                </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+    @endif
+
     {{-- ── Two-column layout: Stats (left 40%) + Nav cards (right 60%) ──── --}}
     <div class="flex flex-col lg:flex-row gap-6">
 
@@ -135,8 +169,8 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
         </div>
         <div class="px-5 py-4 space-y-4">
 
-            {{-- 5 stat cards (single row) --}}
-            <div class="grid grid-cols-5 gap-1.5">
+            {{-- 4 stat cards (single row) --}}
+            <div class="grid grid-cols-4 gap-1.5">
                 <div class="border border-gray-200 rounded-md px-2 py-1.5 text-center">
                     <p class="text-[9px] uppercase font-semibold text-gray-400 leading-tight">{{ __('app.dashboard.totalQsos') }}</p>
                     <p class="text-sm font-bold text-gray-900">{{ number_format($totalQsos) }}</p>
@@ -152,10 +186,6 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
                 <div class="border border-gray-200 rounded-md px-2 py-1.5 text-center">
                     <p class="text-[9px] uppercase font-semibold text-gray-400 leading-tight">{{ __('app.dashboard.dxccEntities') }}</p>
                     <p class="text-sm font-bold text-gray-900">{{ number_format($uniqueEntities) }}</p>
-                </div>
-                <div class="border border-blue-100 bg-blue-50 rounded-md px-2 py-1.5 text-center">
-                    <p class="text-[9px] uppercase font-semibold text-blue-400 leading-tight">QSOs/h</p>
-                    <p class="text-sm font-bold text-blue-700">{{ $qsoRate !== null ? number_format($qsoRate, 1) : '—' }}</p>
                 </div>
             </div>
 

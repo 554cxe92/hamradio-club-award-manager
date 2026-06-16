@@ -22,7 +22,7 @@ use App\Models\Qso;
 class DiplomaService
 {
     public function __construct(private ?DxccLookupService $dxccLookup = null) {}
-    private const PHONE_MODES   = ['SSB', 'AM', 'FM'];
+    private const PHONE_MODES   = ['SSB', 'LSB', 'USB', 'AM', 'FM'];
     private const CW_MODES      = ['CW'];
 
     /**
@@ -184,25 +184,37 @@ class DiplomaService
     }
 
     /**
-     * Return the list of mode categories for which the given QSO set independently
-     * satisfies the diploma criteria, plus 'Mixed' if the full set qualifies and
-     * spans more than one mode category.
+     * Return the list of mode categories for which the given QSO set is eligible
+     * for a diploma, applying these rules:
+     *
+     *  - Each of CW / Phone / Digital is checked independently.
+     *  - If ALL THREE individually qualify → return [CW, Phone, Digital] with no Mixed
+     *    (the operator already has full per-mode coverage; Mixed would be redundant).
+     *  - If FEWER THAN THREE individually qualify → return the qualifying modes plus
+     *    Mixed when the combined QSO set satisfies the criteria and spans ≥2 categories
+     *    (Mixed lets the operator combine modes that don't each reach the threshold alone).
      *
      * @param  array<array{mode: string|null}> $qsos
      * @return list<string>  e.g. ['CW', 'Phone', 'Mixed']
      */
     public function eligibleModes(array $qsos, array $conditions, array $eventDxccInfo = []): array
     {
-        $eligible = [];
-
+        $perMode = [];
         foreach (['CW', 'Phone', 'Digital'] as $cat) {
             $filtered = $this->filterQsosByMode($qsos, $cat);
             if (!empty($filtered) && $this->checkEligibility($filtered, $conditions, $eventDxccInfo)['eligible']) {
-                $eligible[] = $cat;
+                $perMode[] = $cat;
             }
         }
 
-        // Mixed: the full QSO set qualifies AND contains at least two mode categories
+        // All three qualify → no Mixed diploma offered
+        if (count($perMode) === 3) {
+            return $perMode;
+        }
+
+        $eligible = $perMode;
+
+        // Mixed offered when combined QSO set qualifies and spans at least two categories
         if ($this->checkEligibility($qsos, $conditions, $eventDxccInfo)['eligible']) {
             $categories = count(array_filter([
                 !empty($this->filterQsosByMode($qsos, 'CW')),

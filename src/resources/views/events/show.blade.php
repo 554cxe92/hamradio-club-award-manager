@@ -728,17 +728,32 @@ function renderResults(data) {
 
     const hasFilter = Object.keys(_allowed).length > 0;
 
-    // Modes (rows): union of all allowed modes in insertion order, or from data if no filter
-    const modeSet = new Set();
-    if (hasFilter) {
-        for (const b of Object.keys(_allowed)) for (const m of (_allowed[b] || [])) modeSet.add(m);
-    } else {
-        for (const b of Object.keys(data.matrix)) for (const m of Object.keys(data.matrix[b])) modeSet.add(m);
+    // Aggregate raw modes (SSB, FM, FT8 …) into display categories (Phone, Digital, CW)
+    const PHONE_CATS = new Set(['SSB', 'LSB', 'USB', 'AM', 'FM']);
+    const CW_CATS    = new Set(['CW']);
+    const modeCategory = m => CW_CATS.has(m) ? 'CW' : PHONE_CATS.has(m) ? 'Phone' : 'Digital';
+
+    const catMatrix = {};
+    for (const [band, rawModes] of Object.entries(data.matrix)) {
+        catMatrix[band] = {};
+        for (const [rawMode, cnt] of Object.entries(rawModes)) {
+            const cat = modeCategory(rawMode);
+            catMatrix[band][cat] = (catMatrix[band][cat] || 0) + cnt;
+        }
     }
-    const modes = [...modeSet];
+
+    // Mode categories to display, always in CW → Phone → Digital order
+    const CAT_ORDER = ['CW', 'Phone', 'Digital'];
+    const modeSet   = new Set();
+    if (hasFilter) {
+        for (const b of Object.keys(_allowed)) for (const m of (_allowed[b] || [])) modeSet.add(modeCategory(m));
+    } else {
+        for (const b of Object.keys(data.matrix)) for (const m of Object.keys(data.matrix[b])) modeSet.add(modeCategory(m));
+    }
+    const modes = CAT_ORDER.filter(c => modeSet.has(c));
 
     const isBandAllowed = b => !hasFilter || !!_allowed[b];
-    const isCellAllowed = (b, m) => !hasFilter || (!!_allowed[b] && _allowed[b].includes(m));
+    const isCellAllowed = (band, cat) => !hasFilter || (!!_allowed[band] && _allowed[band].some(m => modeCategory(m) === cat));
 
     // ── Pre-compute all totals so percentages are available during render ───────
     const maxPerBandMode = (data.diploma && data.diploma.max_per_band_mode) || 0;
@@ -754,7 +769,7 @@ function renderResults(data) {
         rowTotals[mode] = 0;
         for (const band of IARU_BAND_ORDER) {
             if (!isCellAllowed(band, mode)) continue;
-            const raw   = (data.matrix[band] || {})[mode] || 0;
+            const raw   = (catMatrix[band] || {})[mode] || 0;
             const valid = cap(raw);
             rowTotals[mode]       += raw;
             bandTotals[band]       = (bandTotals[band]      || 0) + raw;
@@ -799,7 +814,7 @@ function renderResults(data) {
             } else if (!isCellAllowed(band, mode)) {
                 html += `<td class="px-2 py-2 text-center text-gray-300 border-r border-gray-200">·</td>`;
             } else {
-                const count = (data.matrix[band] || {})[mode] || 0;
+                const count = (catMatrix[band] || {})[mode] || 0;
                 html += count > 0
                     ? `<td class="px-2 py-2 text-center font-semibold text-gray-900 border-r border-gray-200">${count}</td>`
                     : `<td class="px-2 py-2 text-center text-gray-300 border-r border-gray-200">—</td>`;

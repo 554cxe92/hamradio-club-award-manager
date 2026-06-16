@@ -49,6 +49,8 @@ return [
         'onAirTooltip'      => 'Operatore in trasmissione',
         'idleTooltip'       => 'Nessun operatore attivo al momento',
         'downloadDiploma'   => 'Scarica il diploma',
+        'selectDiplomas'    => 'Seleziona i diplomi da scaricare',
+        'downloadSelected'  => 'Scarica selezionati',
         'search'            => 'Cerca',
         'searchPlaceholder' => 'es. HB9XYZ',
         'countingRule'      => 'Regola di conteggio',

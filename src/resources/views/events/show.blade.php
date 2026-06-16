@@ -675,16 +675,42 @@ function renderResults(data) {
 
         let downloadBtn = '';
         if (data.diploma.eligible) {
-            const callsign = data.callsign || document.getElementById('callsign-input').value.toUpperCase();
-            const url = `{{ route('event.diploma-pdf', $event->slug) }}?callsign=${encodeURIComponent(callsign)}`;
-            downloadBtn = `<div class="mt-2">
-                <a href="${url}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-green-600 text-white rounded-md text-sm font-bold hover:bg-green-700 transition shadow-sm">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-                    </svg>
-                    {{ __('app.event.downloadDiploma') }}
-                </a>
-            </div>`;
+            const callsign   = data.callsign || document.getElementById('callsign-input').value.toUpperCase();
+            const baseUrl    = `{{ route('event.diploma-pdf', $event->slug) }}?callsign=${encodeURIComponent(callsign)}`;
+            const modes      = data.eligible_modes || [];
+            const dlIcon     = `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>`;
+
+            if (modes.length <= 1) {
+                // Single eligible mode — plain download link (backward-compatible)
+                const modeParam = modes.length === 1 ? `&mode=${encodeURIComponent(modes[0])}` : '';
+                downloadBtn = `<div class="mt-2">
+                    <a href="${baseUrl}${modeParam}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-green-600 text-white rounded-md text-sm font-bold hover:bg-green-700 transition shadow-sm">
+                        ${dlIcon}
+                        {{ __('app.event.downloadDiploma') }}
+                    </a>
+                </div>`;
+            } else {
+                // Multiple eligible modes — checkbox selector
+                const checkboxes = modes.map(m =>
+                    `<label class="flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" value="${m}" checked
+                               class="diploma-mode-cb w-4 h-4 rounded border-green-400 text-green-600 focus:ring-green-500">
+                        <span class="font-medium">${m}</span>
+                    </label>`
+                ).join('');
+
+                downloadBtn = `<div class="mt-3 space-y-1.5" data-diploma-selector data-base-url="${baseUrl}">
+                    <p class="text-xs font-semibold uppercase tracking-wide opacity-70 mb-1">{{ __('app.event.selectDiplomas') }}</p>
+                    ${checkboxes}
+                    <div class="pt-1">
+                        <button onclick="downloadSelectedDiplomas(this)"
+                                class="inline-flex items-center gap-1.5 px-4 py-2 bg-green-600 text-white rounded-md text-sm font-bold hover:bg-green-700 transition shadow-sm">
+                            ${dlIcon}
+                            {{ __('app.event.downloadSelected') }}
+                        </button>
+                    </div>
+                </div>`;
+            }
         }
 
         html += `<div class="mb-4 rounded-md border px-4 py-3 text-sm ${color}">
@@ -818,6 +844,21 @@ function renderResults(data) {
 
     html += `</tbody></table></div>`;
     return html;
+}
+
+// Triggered by the "Download Selected" button in the multi-mode diploma selector.
+// Opens each checked mode's diploma URL in a new tab with a small stagger so
+// browsers don't block the popups as an unrelated burst.
+function downloadSelectedDiplomas(btn) {
+    const container = btn.closest('[data-diploma-selector]');
+    const baseUrl   = container.dataset.baseUrl;
+    const checked   = [...container.querySelectorAll('.diploma-mode-cb:checked')];
+    if (checked.length === 0) return;
+    checked.forEach((cb, i) => {
+        setTimeout(() => {
+            window.open(`${baseUrl}&mode=${encodeURIComponent(cb.value)}`, '_blank');
+        }, i * 400);
+    });
 }
 </script>
 @endpush

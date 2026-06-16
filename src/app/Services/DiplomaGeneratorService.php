@@ -51,58 +51,55 @@ class DiplomaGeneratorService
     /**
      * Generate (or return cached) diploma PDF for the given callsign + event.
      *
-     * @param  array<array{band:string|null,mode:string|null}> $qsos  Flattened QSO rows
+     * When $targetMode is supplied (CW / Phone / Digital / Mixed), only QSOs
+     * belonging to that mode category are used for the eligibility check and the
+     * resulting AwardRecord is scoped to that mode, allowing multiple diplomas per
+     * callsign per event.  When null, the mode is derived automatically from the
+     * full QSO set (legacy / single-diploma behaviour).
+     *
+     * @param  array<array{band:string|null,mode:string|null}> $qsos  All QSO rows for this callsign
      * @param  Profile|object $profile  Model or object with ->callsign
+     * @param  string|null    $targetMode  CW | Phone | Digital | Mixed | null
      * @return string  Storage path of the generated PDF (relative to uploads disk)
-     * @throws \RuntimeException  When the operator is not eligible
+     * @throws \RuntimeException  When the operator is not eligible for the requested mode
      */
-    public function generate(Event $event, $profile, array $qsos): string
+    public function generate(Event $event, $profile, array $qsos, ?string $targetMode = null): string
     {
         $conditions    = $event->diploma_conditions ?? [];
         $eventDxccInfo = $this->resolveEventDxccInfo($event);
-        $result        = $this->diploma->checkEligibility($qsos, $conditions, $eventDxccInfo);
+
+        // Derive the effective mode and the QSO subset to check eligibility against.
+        $effectiveMode = $targetMode ?? $this->diploma->computeAwardMode($qsos);
+        $filteredQsos  = $this->diploma->filterQsosByMode($qsos, $effectiveMode);
+
+        $result = $this->diploma->checkEligibility($filteredQsos, $conditions, $eventDxccInfo);
 
         if (! $result['eligible']) {
-            throw new \RuntimeException('Not eligible: ' . $result['progress']);
+            throw new \RuntimeException('Not eligible for ' . $effectiveMode . ': ' . $result['progress']);
         }
 
         $targetCallsign = strtoupper($profile->callsign);
 
-        return DB::transaction(function () use ($event, $targetCallsign, $qsos) {
+        return DB::transaction(function () use ($event, $targetCallsign, $effectiveMode) {
             /** @var AwardRecord|null $award */
             $award = AwardRecord::where('event_id', $event->id)
                 ->where('callsign', $targetCallsign)
+                ->where('mode', $effectiveMode)
                 ->lockForUpdate()
                 ->first();
 
-            // Return cached PDF if it still exists on disk and mode hasn't changed.
-            // If the mode category has shifted, update the record in place (preserving
-            // the award_no) and fall through to re-render the PDF.
+            // Return cached PDF when it still exists on disk.
             if ($award?->pdf_path && Storage::disk('uploads')->exists($award->pdf_path)) {
-                $storedMode = $award->mode;
-
-                if ($storedMode && $storedMode !== 'Mixed') {
-                    $newMode = $this->diploma->computeAwardMode($qsos);
-                    if ($newMode !== $storedMode) {
-                        $award->update(['mode' => $newMode]);
-                        // Fall through to re-render with the updated mode.
-                    } else {
-                        return $award->pdf_path;
-                    }
-                } else {
-                    return $award->pdf_path;
-                }
+                return $award->pdf_path;
             }
 
-            // Create record if it doesn't exist yet
             if (! $award) {
-                $mode    = $this->diploma->computeAwardMode($qsos);
                 $awardNo = AwardRecord::nextAwardNo($event->id);
                 $award   = AwardRecord::create([
                     'event_id'  => $event->id,
                     'callsign'  => $targetCallsign,
                     'award_no'  => $awardNo,
-                    'mode'      => $mode,
+                    'mode'      => $effectiveMode,
                     'issued_at' => now(),
                 ]);
             }

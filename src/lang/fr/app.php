@@ -49,6 +49,8 @@ return [
         'onAirTooltip'      => 'Opérateur en émission',
         'idleTooltip'       => 'Aucun opérateur n\'est actif pour le moment',
         'downloadDiploma'   => 'Télécharger le diplôme',
+        'selectDiplomas'    => 'Sélectionnez les diplômes à télécharger',
+        'downloadSelected'  => 'Télécharger la sélection',
         'search'            => 'Rechercher',
         'searchPlaceholder' => 'ex. HB9XYZ',
         'countingRule'      => 'Règle de comptage',

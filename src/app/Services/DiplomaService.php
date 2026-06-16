@@ -163,6 +163,61 @@ class DiplomaService
     }
 
     /**
+     * Filter a QSO array to only those belonging to a specific mode category.
+     * 'Mixed' returns all QSOs unchanged.
+     *
+     * @param  array<array{mode: string|null}> $qsos
+     * @return array<array{mode: string|null}>
+     */
+    public function filterQsosByMode(array $qsos, string $mode): array
+    {
+        return match ($mode) {
+            'CW'      => array_values(array_filter($qsos, fn($q) => in_array($q['mode'] ?? '', self::CW_MODES, true))),
+            'Phone'   => array_values(array_filter($qsos, fn($q) => in_array($q['mode'] ?? '', self::PHONE_MODES, true))),
+            'Digital' => array_values(array_filter($qsos, fn($q) =>
+                ($q['mode'] ?? '') !== '' &&
+                !in_array($q['mode'], self::CW_MODES, true) &&
+                !in_array($q['mode'], self::PHONE_MODES, true)
+            )),
+            default   => $qsos, // 'Mixed' or unknown → all QSOs
+        };
+    }
+
+    /**
+     * Return the list of mode categories for which the given QSO set independently
+     * satisfies the diploma criteria, plus 'Mixed' if the full set qualifies and
+     * spans more than one mode category.
+     *
+     * @param  array<array{mode: string|null}> $qsos
+     * @return list<string>  e.g. ['CW', 'Phone', 'Mixed']
+     */
+    public function eligibleModes(array $qsos, array $conditions, array $eventDxccInfo = []): array
+    {
+        $eligible = [];
+
+        foreach (['CW', 'Phone', 'Digital'] as $cat) {
+            $filtered = $this->filterQsosByMode($qsos, $cat);
+            if (!empty($filtered) && $this->checkEligibility($filtered, $conditions, $eventDxccInfo)['eligible']) {
+                $eligible[] = $cat;
+            }
+        }
+
+        // Mixed: the full QSO set qualifies AND contains at least two mode categories
+        if ($this->checkEligibility($qsos, $conditions, $eventDxccInfo)['eligible']) {
+            $categories = count(array_filter([
+                !empty($this->filterQsosByMode($qsos, 'CW')),
+                !empty($this->filterQsosByMode($qsos, 'Phone')),
+                !empty($this->filterQsosByMode($qsos, 'Digital')),
+            ]));
+            if ($categories > 1) {
+                $eligible[] = 'Mixed';
+            }
+        }
+
+        return $eligible;
+    }
+
+    /**
      * Classify a callsign's operator type relative to the event's home DXCC/continent.
      * Requires DxccLookupService to be injected; returns 'default' if lookup unavailable.
      */

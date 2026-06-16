@@ -49,6 +49,8 @@ return [
         'onAirTooltip'      => 'Operator is On Air',
         'idleTooltip'       => 'No operator is currently active',
         'downloadDiploma'   => 'Download Diploma',
+        'selectDiplomas'    => 'Select diplomas to download',
+        'downloadSelected'  => 'Download Selected',
         'search'            => 'Search',
         'searchPlaceholder' => 'e.g. HB9XYZ',
         'countingRule'      => 'Counting rule',

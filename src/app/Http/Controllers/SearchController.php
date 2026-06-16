@@ -70,8 +70,9 @@ class SearchController extends Controller
         $count = array_sum(array_map(fn($modes) => array_sum($modes), $matrix));
 
         // Diploma eligibility
-        $diploma    = null;
-        $conditions = $event?->diploma_conditions;
+        $diploma       = null;
+        $eligibleModes = [];
+        $conditions    = $event?->diploma_conditions;
         if (is_array($conditions) && count($conditions) > 0) {
             $eventDxccInfo = $this->resolveEventDxccInfo($event);
 
@@ -87,15 +88,17 @@ class SearchController extends Controller
                     'max_per_band_mode' => 0,
                 ];
             } else {
-                $diploma = $this->diplomaService->checkEligibility($qsoData, $conditions, $eventDxccInfo);
+                $diploma       = $this->diplomaService->checkEligibility($qsoData, $conditions, $eventDxccInfo);
+                $eligibleModes = $this->diplomaService->eligibleModes($qsoData, $conditions, $eventDxccInfo);
             }
         }
 
         return response()->json([
-            'callsign' => $callsign,
-            'count'    => $count,
-            'matrix'   => $matrix,
-            'diploma'  => $diploma,
+            'callsign'       => $callsign,
+            'count'          => $count,
+            'matrix'         => $matrix,
+            'diploma'        => $diploma,
+            'eligible_modes' => $eligibleModes,
         ]);
     }
 

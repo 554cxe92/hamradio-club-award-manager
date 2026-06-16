@@ -49,6 +49,8 @@ return [
         'onAirTooltip'      => 'Operator ist On Air',
         'idleTooltip'       => 'Kein Operator ist derzeit aktiv',
         'downloadDiploma'   => 'Diplom herunterladen',
+        'selectDiplomas'    => 'Diplome zum Herunterladen auswählen',
+        'downloadSelected'  => 'Auswahl herunterladen',
         'search'            => 'Suchen',
         'searchPlaceholder' => 'z.B. HB9XYZ',
         'countingRule'      => 'Zählregel',

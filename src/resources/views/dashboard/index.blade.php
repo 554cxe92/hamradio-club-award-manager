@@ -110,7 +110,6 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
     {{-- ── My Performance (admin-style operator stats per event) ─────────── --}}
     @php
         $perfEvents = $events->filter(fn($ev) => $ev['myQsoCount'] > 0)->values();
-        $maxQso     = $perfEvents->max('myQsoCount') ?: 1;
     @endphp
     @if($perfEvents->isNotEmpty())
     <div class="space-y-4">
@@ -133,7 +132,7 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
                 </div>
                 {{-- rows --}}
                 @foreach($perfEvents as $ev)
-                @php $pct = round($ev['myQsoCount'] / $maxQso * 100); @endphp
+                @php $pct = $ev['eventTotalQsos'] > 0 ? round($ev['myQsoCount'] / $ev['eventTotalQsos'] * 100) : 0; @endphp
                 <div class="flex items-center py-2 border-b border-gray-100 last:border-0">
                     <span class="font-bold text-gray-700 w-28 font-mono text-sm truncate">
                         <a href="{{ route('event.show', $ev['slug']) }}" class="hover:text-blue-600 transition-colors">
@@ -141,7 +140,7 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
                         </a>
                     </span>
                     <span class="font-bold text-gray-900 w-14 text-right text-sm">{{ number_format($ev['myQsoCount']) }}</span>
-                    <div class="flex-1 bg-gray-100 rounded-full h-2 ml-3 min-w-[4rem]">
+                    <div class="flex-1 bg-gray-100 rounded-full h-2 ml-3 min-w-[4rem]" title="{{ $pct }}% of {{ number_format($ev['eventTotalQsos']) }} total QSOs">
                         <div class="bg-purple-600 h-2 rounded-full" style="width: {{ $pct }}%"></div>
                     </div>
                     <span class="text-xs text-gray-500 w-24 text-right">

@@ -57,6 +57,13 @@ class DashboardController extends Controller
                 ->pluck('total', 'event_id')
             : collect();
 
+        // Batch: total QSOs per event across all operators (for progress bar denominator)
+        $eventTotalsByEvent = Qso::join('qso_logs', 'qsos.log_id', '=', 'qso_logs.id')
+            ->whereIn('qso_logs.event_id', $authorizedEventIds)
+            ->select('qso_logs.event_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('qso_logs.event_id')
+            ->pluck('total', 'event_id');
+
         // Batch: on-air seconds per event from completed sessions (displayed as hours, not used for rate)
         $sessionSecsByEvent = OperatorSession::where('user_id', $user->id)
             ->whereNotNull('ended_at')
@@ -108,7 +115,7 @@ class DashboardController extends Controller
 
         $events = $eventsQuery->orderByDesc('start_date')
             ->get()
-            ->map(function (Event $event) use ($user, $qsoCountsByEvent, $sessionSecsByEvent, $sessionRatesByEvent, $fileRatesByEvent) {
+            ->map(function (Event $event) use ($user, $qsoCountsByEvent, $eventTotalsByEvent, $sessionSecsByEvent, $sessionRatesByEvent, $fileRatesByEvent) {
                 $now    = now();
                 $status = 'planned';
                 if ($now->between($event->start_date, $event->end_date)) {
@@ -117,9 +124,10 @@ class DashboardController extends Controller
                     $status = 'ended';
                 }
 
-                $qsoCount = (int) ($qsoCountsByEvent->get($event->id, 0));
-                $secs     = (int) ($sessionSecsByEvent->get($event->id, 0));
-                $rate     = $sessionRatesByEvent->get($event->id) ?? $fileRatesByEvent->get($event->id) ?? null;
+                $qsoCount   = (int) ($qsoCountsByEvent->get($event->id, 0));
+                $eventTotal = (int) ($eventTotalsByEvent->get($event->id, 0));
+                $secs       = (int) ($sessionSecsByEvent->get($event->id, 0));
+                $rate       = $sessionRatesByEvent->get($event->id) ?? $fileRatesByEvent->get($event->id) ?? null;
 
                 return [
                     'id'              => $event->id,
@@ -131,6 +139,7 @@ class DashboardController extends Controller
                     'mySession'       => $user->activeSession()->where('event_id', $event->id)->first(),
                     'allowedModes'    => $event->allowed_bands_modes ?? [],
                     'myQsoCount'      => $qsoCount,
+                    'eventTotalQsos'  => $eventTotal,
                     'mySessionHours'  => $secs > 0 ? round($secs / 3600, 1) : null,
                     'myQsoRate'       => $rate !== null ? round($rate, 1) : null,
                 ];

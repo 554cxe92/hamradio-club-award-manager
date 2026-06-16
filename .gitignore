@@ -4,7 +4,15 @@ GEMINI.md
 AGENTS.md
 
 # Claude Code
+# Ignore all local Claude Code state, session history, and caches
 .claude/
+! .claude_instructions
+! CLAUDE.md
+# Ignore global/local OpenCode runtime states and caches
+.opencode/
+# But DO track your project-specific skills and tool definitions
+! .opencode/skills/
+! .opencode/config.json
 memory/
 
 # Environment

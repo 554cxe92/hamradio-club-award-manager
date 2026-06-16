@@ -847,8 +847,9 @@ function renderResults(data) {
 }
 
 // Triggered by the "Download Selected" button in the multi-mode diploma selector.
-// Opens each checked mode's diploma URL in a new tab with a small stagger so
-// browsers don't block the popups as an unrelated burst.
+// Uses hidden iframes so the browser's popup blocker doesn't interfere —
+// Content-Disposition: attachment on the server side turns each iframe load
+// into a file download without opening a new window.
 function downloadSelectedDiplomas(btn) {
     const container = btn.closest('[data-diploma-selector]');
     const baseUrl   = container.dataset.baseUrl;
@@ -856,8 +857,12 @@ function downloadSelectedDiplomas(btn) {
     if (checked.length === 0) return;
     checked.forEach((cb, i) => {
         setTimeout(() => {
-            window.open(`${baseUrl}&mode=${encodeURIComponent(cb.value)}`, '_blank');
-        }, i * 400);
+            const iframe = document.createElement('iframe');
+            iframe.style.cssText = 'display:none;width:0;height:0;border:none;position:absolute;';
+            iframe.src = `${baseUrl}&mode=${encodeURIComponent(cb.value)}`;
+            document.body.appendChild(iframe);
+            setTimeout(() => iframe.remove(), 10000);
+        }, i * 1500);
     });
 }
 </script>

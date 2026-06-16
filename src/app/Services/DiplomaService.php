@@ -24,6 +24,7 @@ class DiplomaService
     public function __construct(private ?DxccLookupService $dxccLookup = null) {}
     private const PHONE_MODES   = ['SSB', 'LSB', 'USB', 'AM', 'FM'];
     private const CW_MODES      = ['CW'];
+    private const BEACON_MODES  = ['WSPR']; // beacon-only, no two-way QSO
 
     /**
      * Classify the worked modes into a single award mode label.
@@ -177,9 +178,12 @@ class DiplomaService
             'Digital' => array_values(array_filter($qsos, fn($q) =>
                 ($q['mode'] ?? '') !== '' &&
                 !in_array($q['mode'], self::CW_MODES, true) &&
-                !in_array($q['mode'], self::PHONE_MODES, true)
+                !in_array($q['mode'], self::PHONE_MODES, true) &&
+                !in_array($q['mode'], self::BEACON_MODES, true)
             )),
-            default   => $qsos, // 'Mixed' or unknown → all QSOs
+            default   => array_values(array_filter($qsos, fn($q) => // 'Mixed' → all except beacons
+                !in_array($q['mode'] ?? '', self::BEACON_MODES, true)
+            )),
         };
     }
 

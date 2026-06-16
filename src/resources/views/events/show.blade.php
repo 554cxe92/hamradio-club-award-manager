@@ -729,14 +729,16 @@ function renderResults(data) {
     const hasFilter = Object.keys(_allowed).length > 0;
 
     // Aggregate raw modes (SSB, FM, FT8 …) into display categories (Phone, Digital, CW)
-    const PHONE_CATS = new Set(['SSB', 'LSB', 'USB', 'AM', 'FM']);
-    const CW_CATS    = new Set(['CW']);
+    const PHONE_CATS  = new Set(['SSB', 'LSB', 'USB', 'AM', 'FM']);
+    const CW_CATS     = new Set(['CW']);
+    const BEACON_CATS = new Set(['WSPR']); // beacon-only, excluded from all counts
     const modeCategory = m => CW_CATS.has(m) ? 'CW' : PHONE_CATS.has(m) ? 'Phone' : 'Digital';
 
     const catMatrix = {};
     for (const [band, rawModes] of Object.entries(data.matrix)) {
         catMatrix[band] = {};
         for (const [rawMode, cnt] of Object.entries(rawModes)) {
+            if (BEACON_CATS.has(rawMode)) continue; // skip beacon modes
             const cat = modeCategory(rawMode);
             catMatrix[band][cat] = (catMatrix[band][cat] || 0) + cnt;
         }

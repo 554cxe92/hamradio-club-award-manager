@@ -203,31 +203,38 @@ class DiplomaService
      */
     public function eligibleModes(array $qsos, array $conditions, array $eventDxccInfo = []): array
     {
-        $perMode = [];
+        $perMode                    = [];
+        $workedCats                 = 0;
+        $unqualifiedWorkedCats      = 0;
+
         foreach (['CW', 'Phone', 'Digital'] as $cat) {
             $filtered = $this->filterQsosByMode($qsos, $cat);
-            if (!empty($filtered) && $this->checkEligibility($filtered, $conditions, $eventDxccInfo)['eligible']) {
+            if (empty($filtered)) {
+                continue; // category not worked at all
+            }
+            $workedCats++;
+            if ($this->checkEligibility($filtered, $conditions, $eventDxccInfo)['eligible']) {
                 $perMode[] = $cat;
+            } else {
+                $unqualifiedWorkedCats++;
             }
         }
 
-        // All three qualify → no Mixed diploma offered
+        // All three individually qualify → no Mixed (operator has full per-mode coverage)
         if (count($perMode) === 3) {
             return $perMode;
         }
 
         $eligible = $perMode;
 
-        // Mixed offered when combined QSO set qualifies and spans at least two categories
-        if ($this->checkEligibility($qsos, $conditions, $eventDxccInfo)['eligible']) {
-            $categories = count(array_filter([
-                !empty($this->filterQsosByMode($qsos, 'CW')),
-                !empty($this->filterQsosByMode($qsos, 'Phone')),
-                !empty($this->filterQsosByMode($qsos, 'Digital')),
-            ]));
-            if ($categories > 1) {
-                $eligible[] = 'Mixed';
-            }
+        // Mixed is only meaningful when at least one worked category falls short of the
+        // threshold on its own — combining modes lets the operator pool those QSOs.
+        // If every worked category already qualifies independently, Mixed adds nothing.
+        if ($unqualifiedWorkedCats > 0
+            && $workedCats > 1
+            && $this->checkEligibility($qsos, $conditions, $eventDxccInfo)['eligible']
+        ) {
+            $eligible[] = 'Mixed';
         }
 
         return $eligible;

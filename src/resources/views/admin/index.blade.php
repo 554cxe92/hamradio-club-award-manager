@@ -911,7 +911,7 @@
             <div class="bg-white border border-gray-200 rounded-lg p-5">
                 <div class="flex items-center justify-between mb-3">
                     <h2 class="text-lg font-semibold text-gray-800">{{ __('app.session.auditTitle') }}</h2>
-                    <button
+                </div>
                 <div class="flex items-center gap-3 flex-wrap">
                     <div class="relative min-w-[320px]" x-data="{ sessDropOpen: false }">
                         <button @click="sessDropOpen = !sessDropOpen" @click.outside="sessDropOpen = false"

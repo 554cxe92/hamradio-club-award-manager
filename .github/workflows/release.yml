@@ -129,5 +129,5 @@ jobs:
         run: |
           docker run --rm -v "$PWD/src:/app" -w /app php:8.2-cli sh -c '
             curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-            composer audit --no-interaction --format=plain
+            composer audit --locked --no-interaction --format=plain
           '

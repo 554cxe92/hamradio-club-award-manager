@@ -905,19 +905,13 @@
         </div>
     </div>
 
-    {{-- ── Sessions tab ──────────────────────────────────────────────────────── --}}
+    {{-- ── Sessions tab (moved to /dashboard/activity) ───────────────────────── --}}
     <div x-show="activeTab === 'sessions'" x-cloak>
         <div class="space-y-6">
-
-            {{-- Event filter (multi-select dropdown) --}}
             <div class="bg-white border border-gray-200 rounded-lg p-5">
                 <div class="flex items-center justify-between mb-3">
                     <h2 class="text-lg font-semibold text-gray-800">{{ __('app.session.auditTitle') }}</h2>
-                    <button @click="sessionsLoad()"
-                            class="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs font-medium hover:bg-indigo-700 transition">
-                        {{ __('app.admin.refresh') }}
-                    </button>
-                </div>
+                    <button
                 <div class="flex items-center gap-3 flex-wrap">
                     <div class="relative min-w-[320px]" x-data="{ sessDropOpen: false }">
                         <button @click="sessDropOpen = !sessDropOpen" @click.outside="sessDropOpen = false"
@@ -2998,16 +2992,6 @@
 @endsection
 
 @push('scripts')
-@php
-    $now = now();
-    $sessionsEventOptions = $events->map(function($ev) use ($now) {
-        $status = $ev->start_date->lte($now) && !$ev->end_date->lt($now) ? 'running' : ($ev->end_date->lt($now) ? 'ended' : 'planned');
-        return ['id' => $ev->id, 'callsign' => $ev->callsign, 'name' => $ev->name, 'status' => $status];
-    })->filter(fn($ev) => $ev['status'] !== 'planned')->values();
-    $sessionsDefaultIds = $events->filter(function($ev) use ($now) {
-        return $ev->start_date->lte($now) && !$ev->end_date->lt($now);
-    })->pluck('id')->values();
-@endphp
 <script>
 function adminPanel() {
     const t = @js(__('app.admin'));
@@ -3021,10 +3005,7 @@ function adminPanel() {
              { id: 'lotw',        label: t.tabLotw },
              { id: 'qrz',         label: t.tabQrz },
              { id: 'qrz-status',  label: t.tabQrzStatus ?? 'QRZ Status' },
-             { id: 'sessions',    label: t.tabSessions },
              { id: 'rejected',    label: t.tabRejected },
-             { id: 'stats',       label: t.tabStats },
-             { id: 'logbook',     label: t.tabLogbook },
           ],
         // ── New event form
         newEvent: { slug: '', callsign: '', name: '', start_date: '', end_date: '' },
@@ -3077,9 +3058,10 @@ function adminPanel() {
         qrzResult: '',
         qrzResultOk: false,
 
-        // ── Sessions
-        _sessionsEventOptions: @js($sessionsEventOptions),
-        sessionsEventIds: @js($sessionsDefaultIds),
+        // ── Sessions / Stats / Logbook (tabs moved to /dashboard/activity;
+        //    state kept here to avoid Alpine.js binding errors in hidden sections)
+        _sessionsEventOptions: [],
+        sessionsEventIds: [],
         sessionsData: [],
         sessionsFilterFrom: '',
         sessionsFilterTo: '',
@@ -3091,6 +3073,17 @@ function adminPanel() {
         sessionsGanttNowPct: 0,
         _sessionsGanttIv: null,
         _sessionsGanttBarsCache: {},
+        statsEventId: '',
+        statsLoading: false,
+        statsError: '',
+        stats: { bands: [], modes: [], totalQsos: 0 },
+        statsOperators: [],
+        statsActivity: [],
+        adminLogbook: {
+            eventId: '', userId: '', dateFrom: '', dateTo: '', band: '', mode: '',
+            dxccQuery: '', dxccNumber: null, dxccCountriesList: [], dxccSuggestions: [], dxccOpen: false,
+            data: [], loading: false, page: 1, current_page: 1, last_page: 1, total: 0,
+        },
 
         // ── Rejected QSOs
         rejectedFilter: { event_id: '', user_id: '', date_from: '', date_to: '', status: '', reason: '' },
@@ -3098,14 +3091,6 @@ function adminPanel() {
         rejectedPage: 1,
         rejectedSelected: [],
         rejectedLoading: false,
-
-        // ── Statistics
-        statsEventId: '',
-        statsLoading: false,
-        statsError: '',
-        stats: { bands: [], modes: [], totalQsos: 0 },
-        statsOperators: [],
-        statsActivity: [],
 
         // ── Tools
         dxccUpdate: {
@@ -3131,27 +3116,6 @@ function adminPanel() {
         scheduleCreateError: '',
         scheduleCommandGroups: [],
         scheduleCommandsLoaded: false,
-
-        // ── Admin Logbook
-        adminLogbook: {
-            eventId: '',
-            userId: '',
-            dateFrom: '',
-            dateTo: '',
-            band: '',
-            mode: '',
-            dxccQuery: '',
-            dxccNumber: null,
-            dxccCountriesList: [],
-            dxccSuggestions: [],
-            dxccOpen: false,
-            data: [],
-            loading: false,
-            page: 1,
-            current_page: 1,
-            last_page: 1,
-            total: 0,
-        },
 
         // ── Backup
         _backupInitLoaded: false,
@@ -3232,10 +3196,8 @@ function adminPanel() {
             saving: false, error: '',
         },
 
-        _sessionsInitLoaded: false,
-
         init() {
-            const allTabs = ['events','awards','logs','lotw','qrz','sessions','rejected','stats','logbook','users','backup','config','tools','schedule'];
+            const allTabs = ['events','awards','logs','lotw','qrz','qrz-status','rejected','users','backup','config','tools','schedule'];
 
             const applyHash = () => {
                 const hash = window.location.hash.slice(1);
@@ -3248,12 +3210,6 @@ function adminPanel() {
             // $watch only fires on changes, not the initial value set by applyHash()
             if (this.activeTab === 'schedule') this.loadSchedule();
             if (this.activeTab === 'config')   this.loadMailConfig();
-            if (this.activeTab === 'stats')    this.loadStats();
-            if (this.activeTab === 'logbook') {
-                this._logbookInitLoaded = true;
-                this.loadDxccCountries();
-                this.loadAdminLogbook();
-            }
             if (this.activeTab === 'backup') {
                 this._backupInitLoaded = true;
                 this.loadBackups();
@@ -3269,20 +3225,7 @@ function adminPanel() {
                     .replace(/[^a-z0-9]+/g, '-')
                     .replace(/^-+|-+$/g, '');
             });
-            // Auto-load sessions when tab is first opened
             this.$watch('activeTab', (tab) => {
-                if (tab === 'logbook' && !this._logbookInitLoaded) {
-                    this._logbookInitLoaded = true;
-                    this.loadDxccCountries();
-                    this.loadAdminLogbook();
-                }
-                if (tab === 'sessions' && !this._sessionsInitLoaded) {
-                    this._sessionsInitLoaded = true;
-                    if (this.sessionsEventIds.length > 0) this.sessionsLoad();
-                }
-                if (tab === 'stats') {
-                    this.loadStats();
-                }
                 if (tab === 'schedule' && !this.scheduleLoaded) {
                     this.loadSchedule();
                 }
@@ -3298,11 +3241,6 @@ function adminPanel() {
                 }
             });
 
-            // Start live refresh for active sessions
-            this._sessionsGanttIv = setInterval(() => {
-                const d = new Date();
-                this.sessionsGanttNowPct = (d.getUTCHours() + d.getUTCMinutes() / 60) / 24 * 100;
-            }, 60000);
         },
 
         async apiFetch(url, options = {}) {

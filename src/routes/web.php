@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\EventUploaderController;
 use App\Http\Controllers\Admin\LogAdminController;
 use App\Http\Controllers\Admin\LoTWController;
 use App\Http\Controllers\Admin\QrzController;
+use App\Http\Controllers\Admin\QrzStatusController;
 use App\Http\Controllers\Admin\RejectedQsoController;
 use App\Http\Controllers\Admin\SessionAuditController;
 use App\Http\Controllers\Admin\SettingsController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Controllers\Dashboard\ActivityController;
 use App\Http\Controllers\Dashboard\AdifUploadController;
 use App\Http\Controllers\Dashboard\CockpitController;
 use App\Http\Controllers\Dashboard\DashboardController;
@@ -118,6 +120,17 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
 
         // QSO Notes
         Route::patch('/qso/{qso}/notes', [QsoNotesController::class, 'update'])->name('qso.notes.update');
+
+        // Activity (Statistics, Sessions, Logbook) — visible to all operators, scoped to their events
+        Route::prefix('activity')->name('activity.')->group(function () {
+            Route::get('/',                     [ActivityController::class, 'index'])->name('index');
+            Route::get('/stats/band-mode',      [ActivityController::class, 'bandModeStats'])->name('stats.band-mode');
+            Route::get('/stats/operators',      [ActivityController::class, 'operatorStats'])->name('stats.operators');
+            Route::get('/stats/activity',       [ActivityController::class, 'activityStats'])->name('stats.activity');
+            Route::get('/sessions',             [ActivityController::class, 'sessions'])->name('sessions.index');
+            Route::get('/logbook',              [ActivityController::class, 'logbook'])->name('logbook.index');
+            Route::get('/logbook/dxcc-countries', [ActivityController::class, 'dxccCountries'])->name('logbook.dxcc-countries');
+        });
     });
 
     // ── Admin panel ───────────────────────────────────────────────────────────

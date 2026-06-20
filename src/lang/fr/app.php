@@ -10,6 +10,7 @@ return [
         'adminEventManager'  => 'Gestionnaire d\'événements',
         'logout'             => 'Déconnexion',
         'events'    => 'Accueil',
+        'activity'  => 'Activité globale',
         'language'  => 'Langue',
     ],
 

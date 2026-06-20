@@ -10,6 +10,7 @@ return [
         'adminEventManager'  => 'Event Manager',
         'logout'    => 'Logout',
         'events'    => 'Home',
+        'activity'  => 'Global Activity',
         'language'  => 'Language',
     ],
 

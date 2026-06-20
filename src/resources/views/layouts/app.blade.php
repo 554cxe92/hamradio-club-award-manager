@@ -103,6 +103,7 @@
                         </div>
                     @endif
                     <a href="{{ route('dashboard.index') }}" class="text-gray-600 hover:text-gray-900">{{ __('app.header.dashboard') }}</a>
+                    <a href="{{ route('dashboard.activity.index') }}" class="text-gray-600 hover:text-gray-900 hidden sm:inline">{{ __('app.header.activity') }}</a>
                     <a href="{{ route('dashboard.propagation') }}" class="text-gray-600 hover:text-gray-900 hidden sm:inline">Propagation</a>
 
                     <span class="text-gray-400 hidden sm:inline">|</span>

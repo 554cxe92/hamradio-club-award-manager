@@ -10,6 +10,7 @@ return [
         'adminEventManager'  => 'Gestore eventi',
         'logout'             => 'Disconnetti',
         'events'    => 'Home',
+        'activity'  => 'Attività globale',
         'language'  => 'Lingua',
     ],
 

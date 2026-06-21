@@ -562,6 +562,14 @@
             </div>
         </div>
 
+        <div class="flex items-center gap-2 mb-3 px-1 text-sm text-gray-600" x-show="!logbook.loading || logbook.total > 0">
+            <span class="font-semibold text-gray-800" x-text="logbook.total"></span>
+            <span>QSOs</span>
+            <template x-if="logbookIsFiltered && logbook.totalAll > 0 && logbook.totalAll !== logbook.total">
+                <span class="text-gray-400">(<span x-text="logbook.totalAll"></span> total without filter)</span>
+            </template>
+        </div>
+
         <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
             <table class="min-w-full divide-y divide-gray-200 text-sm">
                 <thead class="bg-gray-50">
@@ -652,7 +660,7 @@ function activityPanel() {
         logbook: {
             eventId: '', userId: '', dateFrom: '', dateTo: '', band: '', mode: '',
             dxccQuery: '', dxccNumber: null, dxccCountriesList: [], dxccSuggestions: [], dxccOpen: false,
-            data: [], loading: false, page: 1, current_page: 1, last_page: 1, total: 0,
+            data: [], loading: false, page: 1, current_page: 1, last_page: 1, total: 0, totalAll: 0,
         },
         _logbookInitLoaded: false,
 
@@ -856,9 +864,15 @@ function activityPanel() {
             return map[mode] ?? 'bg-gray-400';
         },
 
+        get logbookIsFiltered() {
+            return !!(this.logbook.eventId || this.logbook.userId || this.logbook.dateFrom ||
+                      this.logbook.dateTo || this.logbook.band || this.logbook.mode || this.logbook.dxccNumber);
+        },
+
         // ── Logbook
         async loadLogbook() {
             this.logbook.loading = true;
+            const wasFiltered = this.logbookIsFiltered;
             try {
                 const params = new URLSearchParams({ page: this.logbook.page });
                 if (this.logbook.eventId)   params.set('event_id',  this.logbook.eventId);
@@ -873,6 +887,7 @@ function activityPanel() {
                 this.logbook.current_page = res.current_page ?? 1;
                 this.logbook.last_page    = res.last_page    ?? 1;
                 this.logbook.total        = res.total        ?? 0;
+                if (!wasFiltered) this.logbook.totalAll = res.total ?? 0;
             } catch (e) { console.error('Failed to load logbook:', e); }
             finally { this.logbook.loading = false; }
         },

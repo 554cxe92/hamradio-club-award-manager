@@ -8,6 +8,7 @@ use App\Models\Qso;
 use App\Models\QsoLog;
 use App\Models\Event;
 use App\Models\EventUploader;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -16,39 +17,45 @@ class DashboardController extends Controller
 {
     public function index(Request $request): View|\Illuminate\Http\RedirectResponse
     {
-        // Auto-redirect mobile/tablet users to the cockpit only when not explicitly requested
-        // This prevents the redirect when accessing /dashboard directly on desktop
+        $user = $request->user();
+
+        // Admin can view any operator's dashboard via ?user_id=X
+        $viewedUser   = $user;
+        $viewingOther = false;
+        if ($user->isAdmin() && $request->filled('user_id')) {
+            $viewedUser   = User::with('profile')->findOrFail($request->integer('user_id'));
+            $viewingOther = true;
+        }
+
+        // Auto-redirect mobile/tablet to cockpit only when viewing own dashboard
         $device = $request->attributes->get('device_type');
-        
-        // Only redirect if the user is accessing the dashboard route directly (not via PWA)
-        // and the device is mobile/tablet
-        if (in_array($device, ['phone', 'tablet'], true) &&
+        if (!$viewingOther &&
+            in_array($device, ['phone', 'tablet'], true) &&
             ! $request->query('device') &&
             $request->headers->get('X-Requested-With') !== 'XMLHttpRequest') {
             return redirect()->route('dashboard.cockpit');
         }
 
-        $user    = $request->user();
-        $profile = $user->profile;
+        $profile = $viewedUser->profile;
 
-        // 1. Get IDs of events the user is authorized to upload to
-        $authorizedEventIds = $user->isAdmin() 
-            ? Event::pluck('id') 
-            : EventUploader::where('user_id', $user->id)->pluck('event_id');
+        // 1. Get IDs of events the viewed user is authorized to upload to
+        $authorizedEventIds = $viewedUser->isAdmin()
+            ? Event::pluck('id')
+            : EventUploader::where('user_id', $viewedUser->id)->pluck('event_id');
 
-        // 2. Fetch events with their active session counts and the user's active session
+        // 2. Fetch events with active session counts
         //    Non-admin operators only see currently running events
         $eventsQuery = Event::whereIn('id', $authorizedEventIds)
             ->withCount(['operatorSessions as active_sessions_count' => function ($query) {
                 $query->whereNull('ended_at');
             }]);
 
-        if (!$user->isAdmin()) {
+        if (!$viewedUser->isAdmin()) {
             $eventsQuery->where('start_date', '<=', now())
                         ->where('end_date', '>=', now());
         }
 
-        // Batch: QSOs logged by this operator per event
+        // Batch: QSOs logged by the viewed operator per event
         $qsoCountsByEvent = $profile
             ? Qso::join('qso_logs', 'qsos.log_id', '=', 'qso_logs.id')
                 ->where('qso_logs.profile_id', $profile->id)
@@ -57,23 +64,21 @@ class DashboardController extends Controller
                 ->pluck('total', 'event_id')
             : collect();
 
-        // Batch: total QSOs per event across all operators (for progress bar denominator)
+        // Batch: total QSOs per event across all operators (progress bar denominator)
         $eventTotalsByEvent = Qso::join('qso_logs', 'qsos.log_id', '=', 'qso_logs.id')
             ->whereIn('qso_logs.event_id', $authorizedEventIds)
             ->select('qso_logs.event_id', DB::raw('COUNT(*) as total'))
             ->groupBy('qso_logs.event_id')
             ->pluck('total', 'event_id');
 
-        // Batch: on-air seconds per event from completed sessions (displayed as hours, not used for rate)
-        $sessionSecsByEvent = OperatorSession::where('user_id', $user->id)
+        // Batch: on-air seconds per event from completed sessions
+        $sessionSecsByEvent = OperatorSession::where('user_id', $viewedUser->id)
             ->whereNotNull('ended_at')
             ->select('event_id', DB::raw('SUM(TIMESTAMPDIFF(SECOND, started_at, ended_at)) as total_seconds'))
             ->groupBy('event_id')
             ->pluck('total_seconds', 'event_id');
 
-        // Batch: rate using QSO timestamp span within each session (same formula as admin operator stats).
-        // Denominator = MIN(qso_date) to MAX(qso_date) inside the session window, averaged per event.
-        // This excludes idle time between sessions and matches what the admin panel shows.
+        // Batch: session-based QSO rate
         $perSessionStats = $profile
             ? OperatorSession::join('qso_logs', function ($join) use ($profile) {
                     $join->on('qso_logs.event_id', '=', 'operator_sessions.event_id')
@@ -84,7 +89,7 @@ class DashboardController extends Controller
                          ->whereColumn('qsos.qso_date', '>=', 'operator_sessions.started_at')
                          ->whereColumn('qsos.qso_date', '<=', 'operator_sessions.ended_at');
                 })
-                ->where('operator_sessions.user_id', $user->id)
+                ->where('operator_sessions.user_id', $viewedUser->id)
                 ->whereNotNull('operator_sessions.ended_at')
                 ->selectRaw('operator_sessions.event_id, operator_sessions.id as session_id,
                              COUNT(DISTINCT qsos.id) as session_qso_count,
@@ -115,7 +120,7 @@ class DashboardController extends Controller
 
         $events = $eventsQuery->orderByDesc('start_date')
             ->get()
-            ->map(function (Event $event) use ($user, $qsoCountsByEvent, $eventTotalsByEvent, $sessionSecsByEvent, $sessionRatesByEvent, $fileRatesByEvent) {
+            ->map(function (Event $event) use ($user, $viewingOther, $qsoCountsByEvent, $eventTotalsByEvent, $sessionSecsByEvent, $sessionRatesByEvent, $fileRatesByEvent) {
                 $now    = now();
                 $status = 'planned';
                 if ($now->between($event->start_date, $event->end_date)) {
@@ -136,7 +141,7 @@ class DashboardController extends Controller
                     'name'            => $event->name,
                     'status'          => $status,
                     'isOnAir'         => $event->active_sessions_count > 0,
-                    'mySession'       => $user->activeSession()->where('event_id', $event->id)->first(),
+                    'mySession'       => $viewingOther ? null : $user->activeSession()->where('event_id', $event->id)->first(),
                     'allowedModes'    => $event->allowed_bands_modes ?? [],
                     'myQsoCount'      => $qsoCount,
                     'eventTotalQsos'  => $eventTotal,
@@ -184,11 +189,17 @@ class DashboardController extends Controller
                 ];
             }
 
+            $bandMap = [];
             foreach ($rawBands as $r) {
+                $key = strtolower(trim($r->band ?? ''));
+                $bandMap[$key ?: 'unknown'] = ($bandMap[$key ?: 'unknown'] ?? 0) + (int) $r->total;
+            }
+            arsort($bandMap);
+            foreach ($bandMap as $name => $count) {
                 $bandData[] = [
-                    'name'  => $r->band ?? 'Unknown',
-                    'count' => (int) $r->total,
-                    'pct'   => $totalQsos > 0 ? (int) round($r->total / $totalQsos * 100) : 0,
+                    'name'  => $name,
+                    'count' => $count,
+                    'pct'   => $totalQsos > 0 ? (int) round($count / $totalQsos * 100) : 0,
                 ];
             }
 
@@ -211,15 +222,19 @@ class DashboardController extends Controller
                 ->get();
         }
 
+        $allOperators = $user->isAdmin()
+            ? User::with('profile')->whereHas('profile')->orderBy('id')->get()
+            : collect();
+
         return view('dashboard.index', compact(
             'events',
             'totalQsos', 'totalLogs', 'uniqueEntities',
             'modeData', 'bandData', 'agendaQsos',
-            'recentLogs'
+            'recentLogs', 'viewedUser', 'viewingOther', 'allOperators'
         ) + [
-            'allBands' => SessionController::BANDS,
-            'allModes' => SessionController::MODES,
-            'activeSession' => $user->activeSession()->with('event')->first(),
+            'allBands'      => SessionController::BANDS,
+            'allModes'      => SessionController::MODES,
+            'activeSession' => $viewingOther ? null : $user->activeSession()->with('event')->first(),
         ]);
     }
 }

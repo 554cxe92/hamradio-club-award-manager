@@ -8,9 +8,35 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
 @section('content')
 <div class="max-w-6xl mx-auto px-4 py-12 space-y-10" x-data="cockpit()">
 
-    <div>
-        <h1 class="text-2xl font-bold text-gray-900">{{ __('app.dashboard.title') }}</h1>
-        <p class="text-gray-500 text-sm mt-1">{{ __('app.dashboard.welcome', ['callsign' => auth()->user()->callsign()]) }}</p>
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">{{ __('app.dashboard.title') }}</h1>
+            <p class="text-gray-500 text-sm mt-1">
+                @if($viewingOther)
+                    Viewing dashboard for <span class="font-semibold text-gray-700">{{ $viewedUser->callsign() }}</span>
+                @else
+                    {{ __('app.dashboard.welcome', ['callsign' => auth()->user()->callsign()]) }}
+                @endif
+            </p>
+        </div>
+
+        {{-- Admin operator switcher --}}
+        @if(auth()->user()->isAdmin())
+        <form method="GET" action="{{ route('dashboard.index') }}" class="flex items-center gap-2 shrink-0">
+            <label class="text-xs font-medium text-gray-500 whitespace-nowrap">View operator:</label>
+            <select name="user_id" onchange="this.form.submit()"
+                    class="border border-gray-300 rounded px-2.5 py-1.5 text-sm text-gray-700 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                <option value="">— My Dashboard —</option>
+                @foreach($allOperators as $op)
+                    @if($op->id !== auth()->id())
+                    <option value="{{ $op->id }}" @selected($viewingOther && $viewedUser->id === $op->id)>
+                        {{ $op->callsign() }}
+                    </option>
+                    @endif
+                @endforeach
+            </select>
+        </form>
+        @endif
     </div>
 
     {{-- ── My Events (Operator Table) ────────────────────────────────────── --}}
@@ -20,7 +46,7 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
                 <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
                 </svg>
-                My Events
+                {{ $viewingOther ? $viewedUser->callsign() . "'s Events" : 'My Events' }}
             </h2>
             <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
                 <table class="w-full text-left border-collapse">
@@ -72,26 +98,28 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-right">
-                                    @if($ev['mySession'])
-                                        <form method="POST" action="{{ route('dashboard.session.end') }}">
-                                            @csrf
-                                            <input type="hidden" name="event_id" value="{{ $ev['id'] }}">
-                                            <input type="hidden" name="session_id" value="{{ $ev['mySession']->id }}">
-                                            <button type="submit" 
-                                                    class="text-[10px] font-black text-red-600 hover:underline uppercase"
-                                                    onclick="return confirm('{{ addslashes(__('app.session.qrtConfirm')) }}')">
-                                                STOP / QRT
+                                    @if(!$viewingOther)
+                                        @if($ev['mySession'])
+                                            <form method="POST" action="{{ route('dashboard.session.end') }}">
+                                                @csrf
+                                                <input type="hidden" name="event_id" value="{{ $ev['id'] }}">
+                                                <input type="hidden" name="session_id" value="{{ $ev['mySession']->id }}">
+                                                <button type="submit"
+                                                        class="text-[10px] font-black text-red-600 hover:underline uppercase"
+                                                        onclick="return confirm('{{ addslashes(__('app.session.qrtConfirm')) }}')">
+                                                    STOP / QRT
+                                                </button>
+                                            </form>
+                                        @elseif($ev['status'] === 'running')
+                                            <button @click="openModal(@json($ev))"
+                                                    class="text-[10px] font-black text-blue-600 hover:underline uppercase">
+                                                {{ __('app.session.goOnAir') }}
                                             </button>
-                                        </form>
-                                    @elseif($ev['status'] === 'running')
-                                        <button @click="openModal(@json($ev))"
-                                                class="text-[10px] font-black text-blue-600 hover:underline uppercase">
-                                            {{ __('app.session.goOnAir') }}
-                                        </button>
-                                    @else
-                                        <span class="text-[10px] font-black text-gray-300 uppercase select-none">
-                                            Locked
-                                        </span>
+                                        @else
+                                            <span class="text-[10px] font-black text-gray-300 uppercase select-none">
+                                                Locked
+                                            </span>
+                                        @endif
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-right">
@@ -118,7 +146,7 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                       d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
             </svg>
-            My Performance
+            {{ $viewingOther ? $viewedUser->callsign() . "'s Performance" : 'My Performance' }}
         </h2>
         <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
             <div class="px-5 py-4">
@@ -292,7 +320,8 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
 
     </div>{{-- end two-column layout --}}
 
-    {{-- ── Mobile Quick-Action Button (Only on Phones) ───────────────────── --}}
+    {{-- ── Mobile Quick-Action Button (Only on Phones, own dashboard only) ── --}}
+    @if(!$viewingOther)
     <div class="sm:hidden fixed bottom-6 right-6 z-40">
         <button @click="openMobileCockpit()"
                 class="w-14 h-14 bg-red-600 text-white rounded-full shadow-2xl flex items-center justify-center active:scale-95 transition-transform">
@@ -520,6 +549,7 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
         </form>
     </div>
 </div>
+@endif{{-- !$viewingOther --}}
 
 </div>
 @endsection

@@ -101,6 +101,10 @@ class LogbookController extends Controller
             'dxcc'     => 'nullable|integer|min:0|max:65535',
         ]);
 
+        if (isset($validated['band'])) {
+            $validated['band'] = strtolower(trim($validated['band']));
+        }
+
         $qso->update($validated);
 
         return response()->json(['ok' => true]);

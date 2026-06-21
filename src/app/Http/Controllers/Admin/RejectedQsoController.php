@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\DxccLookupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class RejectedQsoController extends Controller
 {
@@ -56,45 +57,60 @@ class RejectedQsoController extends Controller
             'ids.*' => 'integer|exists:rejected_qsos,id',
         ]);
 
-        $rejected = RejectedQso::whereIn('id', $validated['ids'])->get();
+        $rejected   = RejectedQso::with('user.profile')->whereIn('id', $validated['ids'])->get();
         $dxccLookup = app(DxccLookupService::class);
-        $imported = 0;
+        $imported   = 0;
 
-        foreach ($rejected as $rq) {
-            $log = QsoLog::firstOrCreate(
-                [
-                    'event_id'   => $rq->event_id,
-                    'profile_id' => $rq->user->profile->id,
-                    'filename'   => 'Validated Rejected QSO',
-                ],
-                [
-                    'storage_path' => 'validated',
-                    'uploaded_at'  => now(),
-                ]
-            );
+        DB::transaction(function () use ($rejected, $dxccLookup, &$imported) {
+            foreach ($rejected as $rq) {
+                $profileId = $rq->user?->profile?->id;
+                if (!$profileId) continue;
 
-            $dxcc = $dxccLookup->lookup($rq->call);
+                $log = QsoLog::firstOrCreate(
+                    [
+                        'event_id'   => $rq->event_id,
+                        'profile_id' => $profileId,
+                        'filename'   => 'Validated Rejected QSO',
+                    ],
+                    [
+                        'storage_path' => 'validated',
+                        'uploaded_at'  => now(),
+                    ]
+                );
 
-            Qso::create([
-                'log_id'   => $log->id,
-                'call'     => $rq->call,
-                'band'     => $rq->band,
-                'mode'     => $rq->mode,
-                'submode'  => $rq->submode,
-                'freq'     => $rq->freq,
-                'qso_date' => $rq->qso_date,
-                'rst_sent' => $rq->rst_sent,
-                'rst_rcvd' => $rq->rst_rcvd,
-                'dxcc'     => $dxcc['dxcc'] ?? null,
-                'country'  => $dxcc['country'] ?? null,
-                'cont'     => $dxcc['cont'] ?? null,
-                'cqz'      => $dxcc['cqz'] ?? null,
-                'ituz'     => $dxcc['ituz'] ?? null,
-            ]);
+                // Skip if this exact QSO is already in the logbook (idempotency on retry)
+                $alreadyExists = Qso::where('log_id', $log->id)
+                    ->where('call', $rq->call)
+                    ->where('band', $rq->band)
+                    ->where('mode', $rq->mode)
+                    ->where('qso_date', $rq->qso_date)
+                    ->exists();
 
-            $rq->delete();
-            $imported++;
-        }
+                if (!$alreadyExists) {
+                    $dxcc = $dxccLookup->lookup($rq->call);
+
+                    Qso::create([
+                        'log_id'   => $log->id,
+                        'call'     => $rq->call,
+                        'band'     => $rq->band,
+                        'mode'     => $rq->mode,
+                        'submode'  => $rq->submode,
+                        'freq'     => $rq->freq,
+                        'qso_date' => $rq->qso_date,
+                        'rst_sent' => $rq->rst_sent,
+                        'rst_rcvd' => $rq->rst_rcvd,
+                        'dxcc'     => $dxcc['dxcc'] ?? null,
+                        'country'  => $dxcc['country'] ?? null,
+                        'cont'     => $dxcc['cont'] ?? null,
+                        'cqz'      => $dxcc['cqz'] ?? null,
+                        'ituz'     => $dxcc['ituz'] ?? null,
+                    ]);
+                }
+
+                $rq->delete();
+                $imported++;
+            }
+        });
 
         return response()->json(['ok' => true, 'imported' => $imported]);
     }

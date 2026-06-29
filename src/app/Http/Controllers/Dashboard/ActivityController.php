@@ -238,7 +238,7 @@ class ActivityController extends Controller
         $user       = $request->user();
         $allowedIds = $this->allowedEventIds($user);
 
-        $query = Qso::with(['log.profile', 'log.event:id,callsign,slug'])
+        $query = Qso::with(['log.profile', 'log.event:id,callsign,slug', 'swlEntries'])
             ->join('qso_logs', 'qsos.log_id', '=', 'qso_logs.id')
             ->whereIn('qso_logs.event_id', $allowedIds)
             ->orderByDesc('qso_date');
@@ -257,13 +257,21 @@ class ActivityController extends Controller
         $qsos = $query->select('qsos.*')->paginate(100);
 
         $qsos->through(fn($qso) => [
-            'id'       => $qso->id,
-            'call'     => $qso->call,
-            'band'     => $qso->band,
-            'mode'     => $qso->mode,
-            'qso_date' => $qso->qso_date,
-            'event'    => $qso->log->event ?? null,
-            'user'     => $qso->log->profile ?? null,
+            'id'          => $qso->id,
+            'call'        => $qso->call,
+            'band'        => $qso->band,
+            'mode'        => $qso->mode,
+            'qso_date'    => $qso->qso_date,
+            'event'       => $qso->log->event ?? null,
+            'user'        => $qso->log->profile ?? null,
+            'swl_entries' => $qso->swlEntries->map(fn($s) => [
+                'id'          => $s->id,
+                'swl_call'    => $s->swl_call,
+                'rst_rcvd'    => $s->rst_rcvd,
+                'swl_name'    => $s->swl_name,
+                'swl_qth'     => $s->swl_qth,
+                'swl_country' => $s->swl_country,
+            ]),
         ]);
 
         return response()->json($qsos);

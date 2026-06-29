@@ -14,6 +14,8 @@ use App\Http\Controllers\Admin\LoTWController;
 use App\Http\Controllers\Admin\QrzController;
 use App\Http\Controllers\Admin\QrzStatusController;
 use App\Http\Controllers\Admin\RejectedQsoController;
+use App\Http\Controllers\Admin\RejectedSwlController;
+use App\Http\Controllers\Admin\SwlCabrilloController;
 use App\Http\Controllers\Admin\SessionAuditController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UserAdminController;
@@ -211,6 +213,12 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get   ('/rejected-qsos',          [RejectedQsoController::class, 'index'])->name('rejected-qsos.index');
         Route::post  ('/rejected-qsos/validate', [RejectedQsoController::class, 'validateQsos'])->name('rejected-qsos.validate');
         Route::delete('/rejected-qsos',          [RejectedQsoController::class, 'destroy'])->name('rejected-qsos.destroy');
+
+        // SWL Cabrillo import
+        Route::post  ('/swl/cabrillo',          [SwlCabrilloController::class, 'upload'])->name('swl.cabrillo');
+        Route::get   ('/rejected-swl',          [RejectedSwlController::class, 'index'])->name('rejected-swl.index');
+        Route::post  ('/rejected-swl/approve',  [RejectedSwlController::class, 'approve'])->name('rejected-swl.approve');
+        Route::delete('/rejected-swl',          [RejectedSwlController::class, 'destroy'])->name('rejected-swl.destroy');
 
         // Backup
         Route::get   ('/backup',           [BackupController::class, 'index'])->name('backup.index');

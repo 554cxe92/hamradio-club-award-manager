@@ -596,17 +596,51 @@
                     <template x-if="!logbook.loading && logbook.data.length === 0">
                         <tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">No QSOs found.</td></tr>
                     </template>
-                    <template x-for="qso in logbook.data" :key="qso.id">
+                </tbody>
+                <template x-for="qso in logbook.data" :key="qso.id">
+                    <tbody class="divide-y divide-gray-100">
                         <tr>
-                            <td class="px-4 py-3 font-mono font-bold text-gray-900" x-text="qso.call"></td>
+                            <td class="px-4 py-3 font-mono font-bold text-gray-900 relative">
+                                <span x-text="qso.call"></span>
+                                <template x-if="qso.swl_entries && qso.swl_entries.length > 0">
+                                    <span class="absolute w-0.5 bg-blue-300" style="left:1.5rem;top:50%;bottom:0;"></span>
+                                </template>
+                            </td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.band"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.mode"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.qso_date ? qso.qso_date.substring(0, 16) : '—'"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.event?.callsign || '—'"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.user?.callsign || '—'"></td>
                         </tr>
-                    </template>
-                </tbody>
+                        <template x-for="(swl, swlIdx) in (qso.swl_entries || [])" :key="swl.id">
+                            <tr class="bg-blue-50">
+                                <td colspan="6" class="py-1.5 pr-4 text-xs">
+                                    <div class="relative flex items-center" style="padding-left:2.5rem;">
+                                        <div class="absolute top-0 w-0.5 bg-blue-300"
+                                             :style="`left:1.5rem;bottom:${swlIdx < qso.swl_entries.length - 1 ? '0' : '50%'}`"></div>
+                                        <div class="absolute h-0.5 bg-blue-300" style="left:1.5rem;top:50%;width:1rem;transform:translateY(-50%)"></div>
+                                        <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                            <span class="bg-blue-100 text-blue-600 font-semibold px-1.5 py-0.5 rounded">SWL</span>
+                                            <span class="font-mono font-semibold text-blue-700" x-text="swl.swl_call"></span>
+                                            <template x-if="swl.swl_name">
+                                                <span class="text-blue-500" x-text="'— ' + swl.swl_name"></span>
+                                            </template>
+                                            <template x-if="swl.swl_qth">
+                                                <span class="text-blue-400" x-text="'(' + swl.swl_qth + ')'"></span>
+                                            </template>
+                                            <template x-if="swl.rst_rcvd">
+                                                <span class="text-gray-500">RST <span class="font-mono" x-text="swl.rst_rcvd"></span></span>
+                                            </template>
+                                            <template x-if="swl.swl_country">
+                                                <span class="text-gray-500" x-text="swl.swl_country"></span>
+                                            </template>
+                                        </span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </template>
             </table>
             <div x-show="logbook.last_page > 1" class="px-4 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-sm text-gray-600">
                 <span>{{ __('app.admin.page') }} <span x-text="logbook.current_page"></span> {{ __('app.admin.of') }} <span x-text="logbook.last_page"></span> &mdash; <span x-text="logbook.total"></span> QSOs</span>

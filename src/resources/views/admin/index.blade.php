@@ -2483,17 +2483,51 @@
                             <td colspan="6" class="px-4 py-8 text-center text-gray-400">No QSOs found.</td>
                         </tr>
                     </template>
-                    <template x-for="qso in adminLogbook.data" :key="qso.id">
+                </tbody>
+                <template x-for="qso in adminLogbook.data" :key="qso.id">
+                    <tbody class="divide-y divide-gray-100">
                         <tr>
-                            <td class="px-4 py-3 font-mono font-bold text-gray-900" x-text="qso.call"></td>
+                            <td class="px-4 py-3 font-mono font-bold text-gray-900 relative">
+                                <span x-text="qso.call"></span>
+                                <template x-if="qso.swl_entries && qso.swl_entries.length > 0">
+                                    <span class="absolute w-0.5 bg-blue-300" style="left:1.5rem;top:50%;bottom:0;"></span>
+                                </template>
+                            </td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.band"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.mode"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.qso_date ? qso.qso_date.substring(0, 16) : '—'"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.event?.callsign || '—'"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.user?.callsign || '—'"></td>
                         </tr>
-                    </template>
-                </tbody>
+                        <template x-for="(swl, swlIdx) in (qso.swl_entries || [])" :key="swl.id">
+                            <tr class="bg-blue-50">
+                                <td colspan="6" class="py-1.5 pr-4 text-xs">
+                                    <div class="relative flex items-center" style="padding-left:2.5rem;">
+                                        <div class="absolute top-0 w-0.5 bg-blue-300"
+                                             :style="`left:1.5rem;bottom:${swlIdx < qso.swl_entries.length - 1 ? '0' : '50%'}`"></div>
+                                        <div class="absolute h-0.5 bg-blue-300" style="left:1.5rem;top:50%;width:1rem;transform:translateY(-50%)"></div>
+                                        <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                            <span class="bg-blue-100 text-blue-600 font-semibold px-1.5 py-0.5 rounded">SWL</span>
+                                            <span class="font-mono font-semibold text-blue-700" x-text="swl.swl_call"></span>
+                                            <template x-if="swl.swl_name">
+                                                <span class="text-blue-500" x-text="'— ' + swl.swl_name"></span>
+                                            </template>
+                                            <template x-if="swl.swl_qth">
+                                                <span class="text-blue-400" x-text="'(' + swl.swl_qth + ')'"></span>
+                                            </template>
+                                            <template x-if="swl.rst_rcvd">
+                                                <span class="text-gray-500">RST <span class="font-mono" x-text="swl.rst_rcvd"></span></span>
+                                            </template>
+                                            <template x-if="swl.swl_country">
+                                                <span class="text-gray-500" x-text="swl.swl_country"></span>
+                                            </template>
+                                        </span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </template>
             </table>
             <div x-show="adminLogbook.last_page > 1" class="px-4 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-sm text-gray-600">
                 <span>{{ __('app.admin.page') }} <span x-text="adminLogbook.current_page"></span> {{ __('app.admin.of') }} <span x-text="adminLogbook.last_page"></span> &mdash; <span x-text="adminLogbook.total"></span> QSOs</span>
@@ -2501,6 +2535,225 @@
                     <button @click="adminLogbook.page--; loadAdminLogbook()" :disabled="adminLogbook.current_page <= 1"
                             class="px-3 py-1 rounded border border-gray-300 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed">&#8592;</button>
                     <button @click="adminLogbook.page++; loadAdminLogbook()" :disabled="adminLogbook.current_page >= adminLogbook.last_page"
+                            class="px-3 py-1 rounded border border-gray-300 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed">&#8594;</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── SWL Cabrillo Import tab ─────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'swl'" x-cloak>
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6 space-y-5">
+            <div>
+                <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ __('app.swl.title') }}</h2>
+                <p class="text-sm text-gray-500">{{ __('app.swl.desc') }}</p>
+            </div>
+
+            <div class="flex flex-wrap gap-4 items-end">
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.swl.selectEvent') }}</label>
+                    <select x-model="swlImport.eventId"
+                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                        <option value="">{{ __('app.swl.allEvents') }}</option>
+                        @foreach($events as $event)
+                        <option value="{{ $event->id }}">{{ $event->callsign }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.swl.chooseFile') }}</label>
+                    <input type="file" accept=".log,.cbr,.txt"
+                           @change="swlImport.file = $event.target.files[0]; swlImport.result = null; swlImport.error = ''"
+                           class="block text-sm text-gray-700 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border file:border-gray-300 file:bg-gray-50 file:text-sm file:font-medium hover:file:bg-gray-100">
+                </div>
+                <div>
+                    <button @click="uploadSwlCabrillo()"
+                            :disabled="!swlImport.file || swlImport.loading"
+                            class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <span x-show="!swlImport.loading">{{ __('app.swl.upload') }}</span>
+                        <span x-show="swlImport.loading" x-cloak>{{ __('app.swl.uploading') }}</span>
+                    </button>
+                </div>
+            </div>
+
+            {{-- Error --}}
+            <div x-show="swlImport.error" x-cloak
+                 class="bg-red-50 border border-red-200 text-red-700 text-sm rounded px-4 py-3"
+                 x-text="swlImport.error"></div>
+
+            {{-- Result --}}
+            <div x-show="swlImport.result" x-cloak>
+                <h3 class="text-sm font-semibold text-gray-700 mb-3">{{ __('app.swl.resultTitle') }}</h3>
+                <dl class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
+                    <div class="bg-gray-50 rounded p-3">
+                        <dt class="text-xs text-gray-500">{{ __('app.swl.swlCall') }}</dt>
+                        <dd class="font-mono font-bold text-gray-900 mt-0.5" x-text="swlImport.result?.swl_call"></dd>
+                    </div>
+                    <div class="bg-gray-50 rounded p-3">
+                        <dt class="text-xs text-gray-500">{{ __('app.swl.totalParsed') }}</dt>
+                        <dd class="font-bold text-gray-900 mt-0.5" x-text="swlImport.result?.total"></dd>
+                    </div>
+                    <div class="bg-green-50 rounded p-3">
+                        <dt class="text-xs text-green-700">{{ __('app.swl.matched') }}</dt>
+                        <dd class="font-bold text-green-800 mt-0.5" x-text="swlImport.result?.matched"></dd>
+                    </div>
+                    <div class="bg-yellow-50 rounded p-3">
+                        <dt class="text-xs text-yellow-700">{{ __('app.swl.skipped') }}</dt>
+                        <dd class="font-bold text-yellow-800 mt-0.5" x-text="swlImport.result?.skipped"></dd>
+                    </div>
+                    <div class="bg-red-50 rounded p-3">
+                        <dt class="text-xs text-red-700">{{ __('app.swl.unmatched') }}</dt>
+                        <dd class="font-bold text-red-800 mt-0.5" x-text="swlImport.result?.rejected"></dd>
+                    </div>
+                </dl>
+
+                <template x-if="swlImport.result?.rejected > 0">
+                    <p class="text-sm text-amber-700">
+                        {{ __('app.swl.unmatched') }} —
+                        <button class="underline font-medium hover:text-amber-900"
+                                @click="activeTab = 'rejected-swl'; loadRejectedSwl()">
+                            {{ __('app.tabRejectedSwl') }} →
+                        </button>
+                    </p>
+                </template>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── Rejected SWL tab ───────────────────────────────────────────────────── --}}
+    <div x-show="activeTab === 'rejected-swl'" x-cloak
+         x-init="$watch('activeTab', v => { if (v === 'rejected-swl') loadRejectedSwl(); })">
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6 space-y-5">
+            <div>
+                <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ __('app.rejectedSwl.title') }}</h2>
+                <p class="text-sm text-gray-500">{{ __('app.rejectedSwl.desc') }}</p>
+            </div>
+
+            {{-- Filter bar --}}
+            <div class="flex flex-wrap gap-3 items-end">
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.rejectedSwl.filterSWLCall') }}</label>
+                    <input type="text" x-model="rejectedSwl.filter.swl_call"
+                           @input.debounce.400ms="rejectedSwl.page = 1; loadRejectedSwl()"
+                           placeholder="DE7WAB…"
+                           class="border border-gray-300 rounded px-3 py-2 text-sm w-36 uppercase">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.rejectedSwl.filterReason') }}</label>
+                    <select x-model="rejectedSwl.filter.reason"
+                            @change="rejectedSwl.page = 1; loadRejectedSwl()"
+                            class="border border-gray-300 rounded px-3 py-2 text-sm">
+                        <option value="">{{ __('app.rejectedSwl.allReasons') }}</option>
+                        <option value="no_match">{{ __('app.rejectedSwl.reasonNoMatch') }}</option>
+                        <option value="time_mismatch">{{ __('app.rejectedSwl.reasonTimeMismatch') }}</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.swl.selectEvent') }}</label>
+                    <select x-model="rejectedSwl.filter.event_id"
+                            @change="rejectedSwl.page = 1; loadRejectedSwl()"
+                            class="border border-gray-300 rounded px-3 py-2 text-sm">
+                        <option value="">{{ __('app.swl.allEvents') }}</option>
+                        @foreach($events as $event)
+                        <option value="{{ $event->id }}">{{ $event->callsign }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="ml-auto flex gap-2">
+                    <button @click="approveRejectedSwl()"
+                            :disabled="!rejectedSwl.selected.length || rejectedSwl.loading"
+                            class="bg-green-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                        {{ __('app.rejectedSwl.btnApprove') }}
+                    </button>
+                    <button @click="dismissRejectedSwl()"
+                            :disabled="!rejectedSwl.selected.length || rejectedSwl.loading"
+                            class="bg-red-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                        {{ __('app.rejectedSwl.btnDismiss') }}
+                    </button>
+                </div>
+            </div>
+
+            <p class="text-xs text-gray-400">{{ __('app.rejectedSwl.approveHint') }}</p>
+
+            {{-- Loading --}}
+            <div x-show="rejectedSwl.loading" x-cloak class="py-8 text-center text-gray-400 text-sm">Loading…</div>
+
+            {{-- Table --}}
+            <div x-show="!rejectedSwl.loading" class="overflow-x-auto">
+                <table class="min-w-full text-sm divide-y divide-gray-200 border border-gray-200 rounded">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-3 py-2">
+                                <input type="checkbox" x-model="rejectedSwl.selectAll"
+                                       @change="rejectedSwl.selected = rejectedSwl.selectAll ? rejectedSwl.data.map(e => e.id) : []">
+                            </th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colSWLCall') }}</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colHeard') }}</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colBand') }}</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colMode') }}</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colDate') }}</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colEvent') }}</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colReason') }}</th>
+                        </tr>
+                    </thead>
+                    <template x-if="!rejectedSwl.loading && rejectedSwl.data.length === 0">
+                        <tbody>
+                            <tr><td colspan="8" class="px-4 py-8 text-center text-gray-400">{{ __('app.rejectedSwl.empty') }}</td></tr>
+                        </tbody>
+                    </template>
+                    <template x-for="entry in rejectedSwl.data" :key="entry.id">
+                        <tbody class="divide-y divide-gray-100">
+                            {{-- Main rejected row --}}
+                            <tr :class="rejectedSwl.selected.includes(entry.id) ? 'bg-yellow-50' : 'bg-white'">
+                                <td class="px-3 py-2 text-center">
+                                    <input type="checkbox" :value="entry.id" x-model="rejectedSwl.selected">
+                                </td>
+                                <td class="px-3 py-2 font-mono font-bold text-gray-900" x-text="entry.swl_call"></td>
+                                <td class="px-3 py-2 font-mono text-gray-800" x-text="entry.theircall"></td>
+                                <td class="px-3 py-2 text-gray-600" x-text="entry.band ?? '—'"></td>
+                                <td class="px-3 py-2 text-gray-600" x-text="entry.mode ?? '—'"></td>
+                                <td class="px-3 py-2 text-gray-600 text-xs" x-text="entry.qso_date ? entry.qso_date.substring(0, 16) : '—'"></td>
+                                <td class="px-3 py-2 text-gray-600 font-mono text-xs" x-text="entry.event?.callsign ?? '—'"></td>
+                                <td class="px-3 py-2">
+                                    <span class="inline-block px-2 py-0.5 rounded text-xs font-medium"
+                                          :class="entry.reject_reason === 'time_mismatch' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'"
+                                          x-text="entry.reject_reason === 'time_mismatch' ? '{{ __('app.rejectedSwl.reasonTimeMismatch') }}' : '{{ __('app.rejectedSwl.reasonNoMatch') }}'"></span>
+                                </td>
+                            </tr>
+                            {{-- Near-match sub-row (time_mismatch only) --}}
+                            <template x-if="entry.near_match_qso">
+                                <tr class="bg-amber-50">
+                                    <td colspan="8" class="py-1.5 pr-4 text-xs">
+                                        <div class="relative flex items-center" style="padding-left:2.5rem;">
+                                            <div class="absolute top-0 bottom-0 w-0.5 bg-amber-300" style="left:1.5rem;bottom:50%"></div>
+                                            <div class="absolute h-0.5 bg-amber-300" style="left:1.5rem;top:50%;width:1rem;transform:translateY(-50%)"></div>
+                                            <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                                <span class="bg-amber-100 text-amber-700 font-semibold px-1.5 py-0.5 rounded">{{ __('app.rejectedSwl.nearMatch') }}</span>
+                                                <span class="font-mono font-semibold text-amber-800" x-text="entry.near_match_qso.call"></span>
+                                                <span class="text-gray-500" x-text="entry.near_match_qso.band + ' ' + entry.near_match_qso.mode"></span>
+                                                <span class="text-gray-500 text-xs" x-text="entry.near_match_qso.qso_date ? entry.near_match_qso.qso_date.substring(0,16) : ''"></span>
+                                                <span class="text-amber-600 font-medium"
+                                                      x-text="'{{ __('app.rejectedSwl.timeDiff') }} ' + entry.near_match_time_diff_seconds + '{{ __('app.rejectedSwl.seconds') }}'"></span>
+                                                <template x-if="entry.near_match_qso.event">
+                                                    <span class="font-mono text-gray-500" x-text="entry.near_match_qso.event.callsign"></span>
+                                                </template>
+                                            </span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </template>
+                </table>
+            </div>
+
+            {{-- Pagination --}}
+            <div x-show="rejectedSwl.last_page > 1" class="px-4 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-sm text-gray-600">
+                <span>{{ __('app.admin.page') }} <span x-text="rejectedSwl.current_page"></span> {{ __('app.admin.of') }} <span x-text="rejectedSwl.last_page"></span> &mdash; <span x-text="rejectedSwl.total"></span></span>
+                <div class="flex gap-2">
+                    <button @click="rejectedSwl.page--; loadRejectedSwl()" :disabled="rejectedSwl.current_page <= 1"
+                            class="px-3 py-1 rounded border border-gray-300 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed">&#8592;</button>
+                    <button @click="rejectedSwl.page++; loadRejectedSwl()" :disabled="rejectedSwl.current_page >= rejectedSwl.last_page"
                             class="px-3 py-1 rounded border border-gray-300 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed">&#8594;</button>
                 </div>
             </div>
@@ -3012,7 +3265,9 @@ function adminPanel() {
              { id: 'lotw',        label: t.tabLotw },
              { id: 'qrz',         label: t.tabQrz },
              { id: 'qrz-status',  label: t.tabQrzStatus ?? 'QRZ Status' },
-             { id: 'rejected',    label: t.tabRejected },
+             { id: 'rejected',     label: t.tabRejected },
+             { id: 'swl',          label: t.tabSwl ?? 'SWL Import' },
+             { id: 'rejected-swl', label: t.tabRejectedSwl ?? 'Rejected SWL' },
           ],
         // ── New event form
         newEvent: { slug: '', callsign: '', name: '', start_date: '', end_date: '' },
@@ -3090,6 +3345,25 @@ function adminPanel() {
             eventId: '', userId: '', call: '', dateFrom: '', dateTo: '', band: '', mode: '',
             dxccQuery: '', dxccNumber: null, dxccCountriesList: [], dxccSuggestions: [], dxccOpen: false,
             data: [], loading: false, page: 1, current_page: 1, last_page: 1, total: 0,
+        },
+
+        // ── SWL Cabrillo import
+        swlImport: {
+            eventId: '',
+            file: null,
+            loading: false,
+            error: '',
+            result: null,
+        },
+
+        // ── Rejected SWL entries
+        rejectedSwl: {
+            filter: { event_id: '', swl_call: '', reason: '' },
+            data: [], total: 0, current_page: 1, last_page: 1,
+            page: 1,
+            loading: false,
+            selected: [],
+            selectAll: false,
         },
 
         // ── Rejected QSOs
@@ -4250,6 +4524,80 @@ function adminPanel() {
                 this.adminLogbook.dxccCountriesList = await this.apiFetch('{{ route('admin.logbook.dxcc-countries') }}');
             } catch (e) {
                 console.error('Failed to load DXCC countries:', e);
+            }
+        },
+
+        // ─── SWL Cabrillo import ─────────────────────────────────────────────
+        async uploadSwlCabrillo() {
+            if (! this.swlImport.file) return;
+            this.swlImport.loading = true;
+            this.swlImport.error   = '';
+            this.swlImport.result  = null;
+            try {
+                const fd = new FormData();
+                fd.append('file', this.swlImport.file);
+                fd.append('_token', document.querySelector('meta[name="csrf-token"]').content);
+                if (this.swlImport.eventId) fd.append('event_id', this.swlImport.eventId);
+
+                const res = await fetch('{{ route('admin.swl.cabrillo') }}', { method: 'POST', body: fd });
+                const json = await res.json();
+                if (! res.ok) {
+                    this.swlImport.error = json.message ?? 'Upload failed.';
+                } else {
+                    this.swlImport.result = json;
+                }
+            } catch (e) {
+                this.swlImport.error = e.message;
+            } finally {
+                this.swlImport.loading = false;
+            }
+        },
+
+        // ─── Rejected SWL ────────────────────────────────────────────────────
+        async loadRejectedSwl() {
+            this.rejectedSwl.loading = true;
+            try {
+                const params = new URLSearchParams({ page: this.rejectedSwl.page });
+                if (this.rejectedSwl.filter.event_id) params.set('event_id', this.rejectedSwl.filter.event_id);
+                if (this.rejectedSwl.filter.swl_call) params.set('swl_call', this.rejectedSwl.filter.swl_call);
+                if (this.rejectedSwl.filter.reason)   params.set('reason', this.rejectedSwl.filter.reason);
+                const res  = await this.apiFetch(`{{ route('admin.rejected-swl.index') }}?${params}`);
+                this.rejectedSwl.data         = res.data ?? [];
+                this.rejectedSwl.total        = res.total ?? 0;
+                this.rejectedSwl.current_page = res.current_page ?? 1;
+                this.rejectedSwl.last_page    = res.last_page ?? 1;
+                this.rejectedSwl.selected     = [];
+                this.rejectedSwl.selectAll    = false;
+            } catch (e) {
+                console.error('loadRejectedSwl', e);
+            } finally {
+                this.rejectedSwl.loading = false;
+            }
+        },
+
+        async approveRejectedSwl() {
+            if (! this.rejectedSwl.selected.length) return;
+            try {
+                const res = await this.apiFetch('{{ route('admin.rejected-swl.approve') }}', {
+                    method: 'POST',
+                    body: JSON.stringify({ ids: this.rejectedSwl.selected }),
+                });
+                if (res.ok) this.loadRejectedSwl();
+            } catch (e) {
+                console.error('approveRejectedSwl', e);
+            }
+        },
+
+        async dismissRejectedSwl() {
+            if (! this.rejectedSwl.selected.length) return;
+            try {
+                const res = await this.apiFetch('{{ route('admin.rejected-swl.destroy') }}', {
+                    method: 'DELETE',
+                    body: JSON.stringify({ ids: this.rejectedSwl.selected }),
+                });
+                if (res.ok) this.loadRejectedSwl();
+            } catch (e) {
+                console.error('dismissRejectedSwl', e);
             }
         },
 

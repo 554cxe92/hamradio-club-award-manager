@@ -489,6 +489,13 @@
                     </select>
                 </div>
                 <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">DX Call</label>
+                    <input type="text" x-model="logbook.call"
+                           @input="logbook.page = 1; loadLogbook()"
+                           placeholder="e.g. HB9…"
+                           class="border border-gray-300 rounded px-3 py-2 text-sm w-32 uppercase">
+                </div>
+                <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Date from</label>
                     <input type="date" x-model="logbook.dateFrom" @change="logbook.page = 1; loadLogbook()"
                            class="border border-gray-300 rounded px-3 py-2 text-sm">
@@ -658,7 +665,7 @@ function activityPanel() {
 
         // ── Logbook
         logbook: {
-            eventId: '', userId: '', dateFrom: '', dateTo: '', band: '', mode: '',
+            eventId: '', userId: '', call: '', dateFrom: '', dateTo: '', band: '', mode: '',
             dxccQuery: '', dxccNumber: null, dxccCountriesList: [], dxccSuggestions: [], dxccOpen: false,
             data: [], loading: false, page: 1, current_page: 1, last_page: 1, total: 0, totalAll: 0,
         },
@@ -865,8 +872,9 @@ function activityPanel() {
         },
 
         get logbookIsFiltered() {
-            return !!(this.logbook.eventId || this.logbook.userId || this.logbook.dateFrom ||
-                      this.logbook.dateTo || this.logbook.band || this.logbook.mode || this.logbook.dxccNumber);
+            return !!(this.logbook.eventId || this.logbook.userId || this.logbook.call ||
+                      this.logbook.dateFrom || this.logbook.dateTo || this.logbook.band ||
+                      this.logbook.mode || this.logbook.dxccNumber);
         },
 
         // ── Logbook
@@ -879,6 +887,7 @@ function activityPanel() {
                 if (this.logbook.userId)     params.set('user_id',   this.logbook.userId);
                 if (this.logbook.dateFrom)   params.set('date_from', this.logbook.dateFrom);
                 if (this.logbook.dateTo)     params.set('date_to',   this.logbook.dateTo);
+                if (this.logbook.call)       params.set('call',      this.logbook.call);
                 if (this.logbook.band)       params.set('band',      this.logbook.band);
                 if (this.logbook.mode)       params.set('mode',      this.logbook.mode);
                 if (this.logbook.dxccNumber) params.set('dxcc',      this.logbook.dxccNumber);

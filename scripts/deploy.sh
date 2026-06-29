@@ -54,6 +54,7 @@ set ftp:ssl-allow no
 set ssl:verify-certificate no
 set net:timeout 60
 set net:max-retries 3
+set xfer:timeout 120
 mirror --reverse --delete --verbose \
   --exclude-glob .env \
   --exclude-glob .env.production \

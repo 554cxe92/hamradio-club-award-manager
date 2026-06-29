@@ -2378,6 +2378,13 @@
                     </select>
                 </div>
                 <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">DX Call</label>
+                    <input type="text" x-model="adminLogbook.call"
+                           @input="adminLogbook.page = 1; loadAdminLogbook()"
+                           placeholder="e.g. HB9…"
+                           class="border border-gray-300 rounded px-3 py-2 text-sm w-32 uppercase">
+                </div>
+                <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Date from</label>
                     <input type="date" x-model="adminLogbook.dateFrom" @change="adminLogbook.page = 1; loadAdminLogbook()"
                            class="border border-gray-300 rounded px-3 py-2 text-sm">
@@ -3080,7 +3087,7 @@ function adminPanel() {
         statsOperators: [],
         statsActivity: [],
         adminLogbook: {
-            eventId: '', userId: '', dateFrom: '', dateTo: '', band: '', mode: '',
+            eventId: '', userId: '', call: '', dateFrom: '', dateTo: '', band: '', mode: '',
             dxccQuery: '', dxccNumber: null, dxccCountriesList: [], dxccSuggestions: [], dxccOpen: false,
             data: [], loading: false, page: 1, current_page: 1, last_page: 1, total: 0,
         },
@@ -4220,6 +4227,7 @@ function adminPanel() {
                 if (this.adminLogbook.userId)     params.set('user_id', this.adminLogbook.userId);
                 if (this.adminLogbook.dateFrom)   params.set('date_from', this.adminLogbook.dateFrom);
                 if (this.adminLogbook.dateTo)     params.set('date_to', this.adminLogbook.dateTo);
+                if (this.adminLogbook.call)       params.set('call', this.adminLogbook.call);
                 if (this.adminLogbook.band)       params.set('band', this.adminLogbook.band);
                 if (this.adminLogbook.mode)       params.set('mode', this.adminLogbook.mode);
                 if (this.adminLogbook.dxccNumber) params.set('dxcc', this.adminLogbook.dxccNumber);

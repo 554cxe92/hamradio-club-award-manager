@@ -2378,7 +2378,7 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">DX Call</label>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">DX / SWL Call</label>
                     <input type="text" x-model="adminLogbook.call"
                            @input="adminLogbook.page = 1; loadAdminLogbook()"
                            placeholder="HB9…"

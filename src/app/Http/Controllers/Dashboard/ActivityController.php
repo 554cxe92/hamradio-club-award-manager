@@ -252,7 +252,18 @@ class ActivityController extends Controller
         if ($request->filled('band'))      $query->where('band', $request->band);
         if ($request->filled('mode'))      $query->where('mode', $request->mode);
         if ($request->filled('dxcc'))      $query->where('dxcc', $request->integer('dxcc'));
-        if ($request->filled('call'))      $query->where('qsos.call', 'like', '%' . strtoupper($request->call) . '%');
+        if ($request->filled('call')) {
+            $search = '%' . strtoupper($request->call) . '%';
+            $query->where(function ($q) use ($search) {
+                $q->whereRaw('UPPER(qsos.call) LIKE ?', [$search])
+                  ->orWhereExists(function ($sub) use ($search) {
+                      $sub->selectRaw('1')
+                          ->from('swl_entries')
+                          ->whereColumn('swl_entries.qso_id', 'qsos.id')
+                          ->whereRaw('UPPER(swl_entries.swl_call) LIKE ?', [$search]);
+                  });
+            });
+        }
 
         $qsos = $query->select('qsos.*')->paginate(100);
 

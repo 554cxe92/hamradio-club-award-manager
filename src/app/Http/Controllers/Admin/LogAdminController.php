@@ -64,7 +64,16 @@ class LogAdminController extends Controller
         }
 
         if ($request->filled('call')) {
-            $query->where('qsos.call', 'like', '%' . strtoupper($request->call) . '%');
+            $search = '%' . strtoupper($request->call) . '%';
+            $query->where(function ($q) use ($search) {
+                $q->whereRaw('UPPER(qsos.call) LIKE ?', [$search])
+                  ->orWhereExists(function ($sub) use ($search) {
+                      $sub->selectRaw('1')
+                          ->from('swl_entries')
+                          ->whereColumn('swl_entries.qso_id', 'qsos.id')
+                          ->whereRaw('UPPER(swl_entries.swl_call) LIKE ?', [$search]);
+                  });
+            });
         }
 
         $qsos = $query->select('qsos.*')

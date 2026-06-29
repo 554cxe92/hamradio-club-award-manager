@@ -465,11 +465,11 @@
     {{-- ── Logbook tab ─────────────────────────────────────────────────────────── --}}
     <div x-show="activeTab === 'logbook'" x-cloak>
         <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
-            <div class="flex flex-wrap gap-4 items-end">
+            <div class="flex flex-wrap gap-3 items-end">
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Event</label>
                     <select x-model="logbook.eventId" @change="logbook.page = 1; loadLogbook()"
-                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                            class="border border-gray-300 rounded px-2 py-2 text-sm w-28">
                         <option value="">All events</option>
                         @foreach($events as $event)
                         <option value="{{ $event->id }}">{{ $event->callsign }}</option>
@@ -479,7 +479,7 @@
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Operator</label>
                     <select x-model="logbook.userId" @change="logbook.page = 1; loadLogbook()"
-                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                            class="border border-gray-300 rounded px-2 py-2 text-sm w-28">
                         <option value="">All operators</option>
                         @foreach($users as $u)
                             @if($u->callsign())
@@ -492,23 +492,23 @@
                     <label class="block text-xs font-medium text-gray-700 mb-1">DX Call</label>
                     <input type="text" x-model="logbook.call"
                            @input="logbook.page = 1; loadLogbook()"
-                           placeholder="e.g. HB9…"
-                           class="border border-gray-300 rounded px-3 py-2 text-sm w-32 uppercase">
+                           placeholder="HB9…"
+                           class="border border-gray-300 rounded px-2 py-2 text-sm w-24 uppercase">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Date from</label>
                     <input type="date" x-model="logbook.dateFrom" @change="logbook.page = 1; loadLogbook()"
-                           class="border border-gray-300 rounded px-3 py-2 text-sm">
+                           class="border border-gray-300 rounded px-2 py-2 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Date to</label>
                     <input type="date" x-model="logbook.dateTo" @change="logbook.page = 1; loadLogbook()"
-                           class="border border-gray-300 rounded px-3 py-2 text-sm">
+                           class="border border-gray-300 rounded px-2 py-2 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Band</label>
                     <select x-model="logbook.band" @change="logbook.page = 1; loadLogbook()"
-                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                            class="border border-gray-300 rounded px-2 py-2 text-sm w-24">
                         <option value="">All bands</option>
                         <option value="160m">160m</option>
                         <option value="80m">80m</option>
@@ -529,7 +529,7 @@
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Mode</label>
                     <select x-model="logbook.mode" @change="logbook.page = 1; loadLogbook()"
-                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                            class="border border-gray-300 rounded px-2 py-2 text-sm w-24">
                         <option value="">All modes</option>
                         <option value="CW">CW</option>
                         <option value="SSB">SSB</option>
@@ -549,8 +549,8 @@
                                @focus="filterDxccSuggestions()"
                                @input="filterDxccSuggestions()"
                                @keydown.escape="logbook.dxccOpen = false"
-                               placeholder="Search country…"
-                               class="border border-gray-300 rounded px-3 py-2 text-sm pr-7 w-48">
+                               placeholder="Country…"
+                               class="border border-gray-300 rounded px-2 py-2 text-sm pr-6 w-32">
                         <button x-show="logbook.dxccNumber" @click="clearDxcc()"
                                 class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 leading-none">&#x2715;</button>
                     </div>
@@ -561,7 +561,7 @@
                         </template>
                     </ul>
                 </div>
-                <div>
+                <div class="self-end">
                     <button @click="loadLogbook()" class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700">
                         {{ __('app.admin.refresh') }}
                     </button>

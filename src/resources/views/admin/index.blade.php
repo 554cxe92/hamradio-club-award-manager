@@ -2354,11 +2354,11 @@
     {{-- ── Logbook tab ────────────────────────────────────────────────────────────── --}}
     <div x-show="activeTab === 'logbook'" x-cloak>
         <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
-            <div class="flex flex-wrap gap-4 items-end">
+            <div class="flex flex-wrap gap-3 items-end">
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Event</label>
                     <select x-model="adminLogbook.eventId" @change="adminLogbook.page = 1; loadAdminLogbook()"
-                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                            class="border border-gray-300 rounded px-2 py-2 text-sm w-28">
                         <option value="">All events</option>
                         @foreach($events as $event)
                         <option value="{{ $event->id }}">{{ $event->callsign }}</option>
@@ -2368,7 +2368,7 @@
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Operator</label>
                     <select x-model="adminLogbook.userId" @change="adminLogbook.page = 1; loadAdminLogbook()"
-                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                            class="border border-gray-300 rounded px-2 py-2 text-sm w-28">
                         <option value="">All operators</option>
                         @foreach($users as $user)
                             @if($user->callsign())
@@ -2381,23 +2381,23 @@
                     <label class="block text-xs font-medium text-gray-700 mb-1">DX Call</label>
                     <input type="text" x-model="adminLogbook.call"
                            @input="adminLogbook.page = 1; loadAdminLogbook()"
-                           placeholder="e.g. HB9…"
-                           class="border border-gray-300 rounded px-3 py-2 text-sm w-32 uppercase">
+                           placeholder="HB9…"
+                           class="border border-gray-300 rounded px-2 py-2 text-sm w-24 uppercase">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Date from</label>
                     <input type="date" x-model="adminLogbook.dateFrom" @change="adminLogbook.page = 1; loadAdminLogbook()"
-                           class="border border-gray-300 rounded px-3 py-2 text-sm">
+                           class="border border-gray-300 rounded px-2 py-2 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Date to</label>
                     <input type="date" x-model="adminLogbook.dateTo" @change="adminLogbook.page = 1; loadAdminLogbook()"
-                           class="border border-gray-300 rounded px-3 py-2 text-sm">
+                           class="border border-gray-300 rounded px-2 py-2 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Band</label>
                     <select x-model="adminLogbook.band" @change="adminLogbook.page = 1; loadAdminLogbook()"
-                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                            class="border border-gray-300 rounded px-2 py-2 text-sm w-24">
                         <option value="">All bands</option>
                         <option value="160m">160m</option>
                         <option value="80m">80m</option>
@@ -2418,7 +2418,7 @@
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Mode</label>
                     <select x-model="adminLogbook.mode" @change="adminLogbook.page = 1; loadAdminLogbook()"
-                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                            class="border border-gray-300 rounded px-2 py-2 text-sm w-24">
                         <option value="">All modes</option>
                         <option value="CW">CW</option>
                         <option value="SSB">SSB</option>
@@ -2438,8 +2438,8 @@
                                @focus="filterDxccSuggestions()"
                                @input="filterDxccSuggestions()"
                                @keydown.escape="adminLogbook.dxccOpen = false"
-                               placeholder="Search country…"
-                               class="border border-gray-300 rounded px-3 py-2 text-sm pr-7 w-48">
+                               placeholder="Country…"
+                               class="border border-gray-300 rounded px-2 py-2 text-sm pr-6 w-32">
                         <button x-show="adminLogbook.dxccNumber" @click="clearDxcc()"
                                 class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 leading-none">&#x2715;</button>
                     </div>
@@ -2452,7 +2452,7 @@
                         </template>
                     </ul>
                 </div>
-                <div>
+                <div class="self-end">
                     <button @click="loadAdminLogbook()" class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700">
                         {{ __('app.admin.refresh') }}
                     </button>
@@ -2545,23 +2545,23 @@
     <div x-show="activeTab === 'swl'" x-cloak>
         <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6 space-y-5">
             <div>
-                <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ __('app.swl.title') }}</h2>
-                <p class="text-sm text-gray-500">{{ __('app.swl.desc') }}</p>
+                <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ __('app.admin.swl.title') }}</h2>
+                <p class="text-sm text-gray-500">{{ __('app.admin.swl.desc') }}</p>
             </div>
 
             <div class="flex flex-wrap gap-4 items-end">
                 <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.swl.selectEvent') }}</label>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.swl.selectEvent') }}</label>
                     <select x-model="swlImport.eventId"
                             class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
-                        <option value="">{{ __('app.swl.allEvents') }}</option>
+                        <option value="">{{ __('app.admin.swl.allEvents') }}</option>
                         @foreach($events as $event)
                         <option value="{{ $event->id }}">{{ $event->callsign }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.swl.chooseFile') }}</label>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.swl.chooseFile') }}</label>
                     <input type="file" accept=".log,.cbr,.txt"
                            @change="swlImport.file = $event.target.files[0]; swlImport.result = null; swlImport.error = ''"
                            class="block text-sm text-gray-700 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border file:border-gray-300 file:bg-gray-50 file:text-sm file:font-medium hover:file:bg-gray-100">
@@ -2570,8 +2570,8 @@
                     <button @click="uploadSwlCabrillo()"
                             :disabled="!swlImport.file || swlImport.loading"
                             class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed">
-                        <span x-show="!swlImport.loading">{{ __('app.swl.upload') }}</span>
-                        <span x-show="swlImport.loading" x-cloak>{{ __('app.swl.uploading') }}</span>
+                        <span x-show="!swlImport.loading">{{ __('app.admin.swl.upload') }}</span>
+                        <span x-show="swlImport.loading" x-cloak>{{ __('app.admin.swl.uploading') }}</span>
                     </button>
                 </div>
             </div>
@@ -2583,36 +2583,36 @@
 
             {{-- Result --}}
             <div x-show="swlImport.result" x-cloak>
-                <h3 class="text-sm font-semibold text-gray-700 mb-3">{{ __('app.swl.resultTitle') }}</h3>
+                <h3 class="text-sm font-semibold text-gray-700 mb-3">{{ __('app.admin.swl.resultTitle') }}</h3>
                 <dl class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
                     <div class="bg-gray-50 rounded p-3">
-                        <dt class="text-xs text-gray-500">{{ __('app.swl.swlCall') }}</dt>
+                        <dt class="text-xs text-gray-500">{{ __('app.admin.swl.swlCall') }}</dt>
                         <dd class="font-mono font-bold text-gray-900 mt-0.5" x-text="swlImport.result?.swl_call"></dd>
                     </div>
                     <div class="bg-gray-50 rounded p-3">
-                        <dt class="text-xs text-gray-500">{{ __('app.swl.totalParsed') }}</dt>
+                        <dt class="text-xs text-gray-500">{{ __('app.admin.swl.totalParsed') }}</dt>
                         <dd class="font-bold text-gray-900 mt-0.5" x-text="swlImport.result?.total"></dd>
                     </div>
                     <div class="bg-green-50 rounded p-3">
-                        <dt class="text-xs text-green-700">{{ __('app.swl.matched') }}</dt>
+                        <dt class="text-xs text-green-700">{{ __('app.admin.swl.matched') }}</dt>
                         <dd class="font-bold text-green-800 mt-0.5" x-text="swlImport.result?.matched"></dd>
                     </div>
                     <div class="bg-yellow-50 rounded p-3">
-                        <dt class="text-xs text-yellow-700">{{ __('app.swl.skipped') }}</dt>
+                        <dt class="text-xs text-yellow-700">{{ __('app.admin.swl.skipped') }}</dt>
                         <dd class="font-bold text-yellow-800 mt-0.5" x-text="swlImport.result?.skipped"></dd>
                     </div>
                     <div class="bg-red-50 rounded p-3">
-                        <dt class="text-xs text-red-700">{{ __('app.swl.unmatched') }}</dt>
+                        <dt class="text-xs text-red-700">{{ __('app.admin.swl.unmatched') }}</dt>
                         <dd class="font-bold text-red-800 mt-0.5" x-text="swlImport.result?.rejected"></dd>
                     </div>
                 </dl>
 
                 <template x-if="swlImport.result?.rejected > 0">
                     <p class="text-sm text-amber-700">
-                        {{ __('app.swl.unmatched') }} —
+                        {{ __('app.admin.swl.unmatched') }} —
                         <button class="underline font-medium hover:text-amber-900"
                                 @click="activeTab = 'rejected-swl'; loadRejectedSwl()">
-                            {{ __('app.tabRejectedSwl') }} →
+                            {{ __('app.admin.tabRejectedSwl') }} →
                         </button>
                     </p>
                 </template>
@@ -2625,35 +2625,35 @@
          x-init="$watch('activeTab', v => { if (v === 'rejected-swl') loadRejectedSwl(); })">
         <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6 space-y-5">
             <div>
-                <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ __('app.rejectedSwl.title') }}</h2>
-                <p class="text-sm text-gray-500">{{ __('app.rejectedSwl.desc') }}</p>
+                <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ __('app.admin.rejectedSwl.title') }}</h2>
+                <p class="text-sm text-gray-500">{{ __('app.admin.rejectedSwl.desc') }}</p>
             </div>
 
             {{-- Filter bar --}}
             <div class="flex flex-wrap gap-3 items-end">
                 <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.rejectedSwl.filterSWLCall') }}</label>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.rejectedSwl.filterSWLCall') }}</label>
                     <input type="text" x-model="rejectedSwl.filter.swl_call"
                            @input.debounce.400ms="rejectedSwl.page = 1; loadRejectedSwl()"
                            placeholder="DE7WAB…"
                            class="border border-gray-300 rounded px-3 py-2 text-sm w-36 uppercase">
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.rejectedSwl.filterReason') }}</label>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.rejectedSwl.filterReason') }}</label>
                     <select x-model="rejectedSwl.filter.reason"
                             @change="rejectedSwl.page = 1; loadRejectedSwl()"
                             class="border border-gray-300 rounded px-3 py-2 text-sm">
-                        <option value="">{{ __('app.rejectedSwl.allReasons') }}</option>
-                        <option value="no_match">{{ __('app.rejectedSwl.reasonNoMatch') }}</option>
-                        <option value="time_mismatch">{{ __('app.rejectedSwl.reasonTimeMismatch') }}</option>
+                        <option value="">{{ __('app.admin.rejectedSwl.allReasons') }}</option>
+                        <option value="no_match">{{ __('app.admin.rejectedSwl.reasonNoMatch') }}</option>
+                        <option value="time_mismatch">{{ __('app.admin.rejectedSwl.reasonTimeMismatch') }}</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.swl.selectEvent') }}</label>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.admin.swl.selectEvent') }}</label>
                     <select x-model="rejectedSwl.filter.event_id"
                             @change="rejectedSwl.page = 1; loadRejectedSwl()"
                             class="border border-gray-300 rounded px-3 py-2 text-sm">
-                        <option value="">{{ __('app.swl.allEvents') }}</option>
+                        <option value="">{{ __('app.admin.swl.allEvents') }}</option>
                         @foreach($events as $event)
                         <option value="{{ $event->id }}">{{ $event->callsign }}</option>
                         @endforeach
@@ -2663,17 +2663,17 @@
                     <button @click="approveRejectedSwl()"
                             :disabled="!rejectedSwl.selected.length || rejectedSwl.loading"
                             class="bg-green-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed">
-                        {{ __('app.rejectedSwl.btnApprove') }}
+                        {{ __('app.admin.rejectedSwl.btnApprove') }}
                     </button>
                     <button @click="dismissRejectedSwl()"
                             :disabled="!rejectedSwl.selected.length || rejectedSwl.loading"
                             class="bg-red-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed">
-                        {{ __('app.rejectedSwl.btnDismiss') }}
+                        {{ __('app.admin.rejectedSwl.btnDismiss') }}
                     </button>
                 </div>
             </div>
 
-            <p class="text-xs text-gray-400">{{ __('app.rejectedSwl.approveHint') }}</p>
+            <p class="text-xs text-gray-400">{{ __('app.admin.rejectedSwl.approveHint') }}</p>
 
             {{-- Loading --}}
             <div x-show="rejectedSwl.loading" x-cloak class="py-8 text-center text-gray-400 text-sm">Loading…</div>
@@ -2687,18 +2687,18 @@
                                 <input type="checkbox" x-model="rejectedSwl.selectAll"
                                        @change="rejectedSwl.selected = rejectedSwl.selectAll ? rejectedSwl.data.map(e => e.id) : []">
                             </th>
-                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colSWLCall') }}</th>
-                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colHeard') }}</th>
-                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colBand') }}</th>
-                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colMode') }}</th>
-                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colDate') }}</th>
-                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colEvent') }}</th>
-                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.rejectedSwl.colReason') }}</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.admin.rejectedSwl.colSWLCall') }}</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.admin.rejectedSwl.colHeard') }}</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.admin.rejectedSwl.colBand') }}</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.admin.rejectedSwl.colMode') }}</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.admin.rejectedSwl.colDate') }}</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.admin.rejectedSwl.colEvent') }}</th>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-600">{{ __('app.admin.rejectedSwl.colReason') }}</th>
                         </tr>
                     </thead>
                     <template x-if="!rejectedSwl.loading && rejectedSwl.data.length === 0">
                         <tbody>
-                            <tr><td colspan="8" class="px-4 py-8 text-center text-gray-400">{{ __('app.rejectedSwl.empty') }}</td></tr>
+                            <tr><td colspan="8" class="px-4 py-8 text-center text-gray-400">{{ __('app.admin.rejectedSwl.empty') }}</td></tr>
                         </tbody>
                     </template>
                     <template x-for="entry in rejectedSwl.data" :key="entry.id">
@@ -2717,7 +2717,7 @@
                                 <td class="px-3 py-2">
                                     <span class="inline-block px-2 py-0.5 rounded text-xs font-medium"
                                           :class="entry.reject_reason === 'time_mismatch' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'"
-                                          x-text="entry.reject_reason === 'time_mismatch' ? '{{ __('app.rejectedSwl.reasonTimeMismatch') }}' : '{{ __('app.rejectedSwl.reasonNoMatch') }}'"></span>
+                                          x-text="entry.reject_reason === 'time_mismatch' ? '{{ __('app.admin.rejectedSwl.reasonTimeMismatch') }}' : '{{ __('app.admin.rejectedSwl.reasonNoMatch') }}'"></span>
                                 </td>
                             </tr>
                             {{-- Near-match sub-row (time_mismatch only) --}}
@@ -2728,12 +2728,12 @@
                                             <div class="absolute top-0 bottom-0 w-0.5 bg-amber-300" style="left:1.5rem;bottom:50%"></div>
                                             <div class="absolute h-0.5 bg-amber-300" style="left:1.5rem;top:50%;width:1rem;transform:translateY(-50%)"></div>
                                             <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                                <span class="bg-amber-100 text-amber-700 font-semibold px-1.5 py-0.5 rounded">{{ __('app.rejectedSwl.nearMatch') }}</span>
+                                                <span class="bg-amber-100 text-amber-700 font-semibold px-1.5 py-0.5 rounded">{{ __('app.admin.rejectedSwl.nearMatch') }}</span>
                                                 <span class="font-mono font-semibold text-amber-800" x-text="entry.near_match_qso.call"></span>
                                                 <span class="text-gray-500" x-text="entry.near_match_qso.band + ' ' + entry.near_match_qso.mode"></span>
                                                 <span class="text-gray-500 text-xs" x-text="entry.near_match_qso.qso_date ? entry.near_match_qso.qso_date.substring(0,16) : ''"></span>
                                                 <span class="text-amber-600 font-medium"
-                                                      x-text="'{{ __('app.rejectedSwl.timeDiff') }} ' + entry.near_match_time_diff_seconds + '{{ __('app.rejectedSwl.seconds') }}'"></span>
+                                                      x-text="'{{ __('app.admin.rejectedSwl.timeDiff') }} ' + entry.near_match_time_diff_seconds + '{{ __('app.admin.rejectedSwl.seconds') }}'"></span>
                                                 <template x-if="entry.near_match_qso.event">
                                                     <span class="font-mono text-gray-500" x-text="entry.near_match_qso.event.callsign"></span>
                                                 </template>

@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration {
     public function up(): void
     {
-        if (Schema::hasTable('rejected_swl_entries')) return;
+        // Drop legacy table from a previous migration that had the wrong schema
+        Schema::dropIfExists('rejected_swl_entries');
 
         Schema::create('rejected_swl_entries', function (Blueprint $table) {
             $table->id();

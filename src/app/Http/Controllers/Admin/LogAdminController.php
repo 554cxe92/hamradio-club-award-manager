@@ -63,6 +63,10 @@ class LogAdminController extends Controller
             $query->where('dxcc', $request->integer('dxcc'));
         }
 
+        if ($request->filled('call')) {
+            $query->where('qsos.call', 'like', '%' . strtoupper($request->call) . '%');
+        }
+
         $qsos = $query->select('qsos.*')
             ->paginate(100);
 

@@ -76,16 +76,28 @@ class UserAdminController extends Controller
     public function destroy(User $user): JsonResponse
     {
         if ($user->id === auth()->id()) {
-            return response()->json(['message' => 'You cannot deactivate your own account.'], 422);
+            return response()->json(['message' => 'You cannot delete your own account.'], 422);
         }
 
-        // Prevent deactivating the last active admin
         if ($user->isAdmin() && User::where('role', 'admin')->where('is_active', true)->count() <= 1) {
-            return response()->json(['message' => 'Cannot deactivate the last active admin.'], 422);
+            return response()->json(['message' => 'Cannot delete the last active admin.'], 422);
         }
 
-        $user->update(['is_active' => false]);
-        $user->resetTokens()->delete();
+        // Block hard-delete if the operator has QSOs — would orphan historical log data.
+        $qsoCount = $user->profile
+            ? \App\Models\Qso::whereHas('log', fn ($q) => $q->where('profile_id', $user->profile->id))->count()
+            : 0;
+
+        if ($qsoCount > 0) {
+            $callsign = $user->callsign();
+            return response()->json([
+                'message' => "{$callsign} has {$qsoCount} QSO(s) in the database and cannot be permanently deleted. Use the Deactivate button to block their login access.",
+            ], 422);
+        }
+
+        // No QSOs: safe to hard-delete. DB cascades handle profile, sessions,
+        // event_uploaders, activity_reservations, rejected_qsos, and reset tokens.
+        $user->delete();
 
         return response()->json(['ok' => true]);
     }

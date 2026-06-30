@@ -164,6 +164,7 @@ return [
         'successPrefix'   => 'QSO importati per',
         'filteredOut'     => ':count QSO filtrati (nominativo, periodo, banda/modo o slot orario).',
         'duplicates'      => ':count duplicato/i ignorato/i.',
+        'swlRetroMatched' => ':count osservazione/i SWL in sospeso abbinate automaticamente.',
         'byMode'          => 'Per modo',
         'byBand'          => 'Per banda',
         'backToDashboard' => '← Torna alla dashboard',

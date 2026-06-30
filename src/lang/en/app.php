@@ -165,6 +165,7 @@ return [
         'successPrefix'    => 'QSO(s) imported for',
         'filteredOut'      => ':count QSO(s) filtered out (operator mismatch, date range, band/mode restriction, or time slot).',
         'duplicates'       => ':count duplicate(s) skipped.',
+        'swlRetroMatched'  => ':count pending SWL observation(s) automatically matched.',
         'byMode'           => 'By mode',
         'byBand'           => 'By band',
         'backToDashboard'  => '← Back to dashboard',

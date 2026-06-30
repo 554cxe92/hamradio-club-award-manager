@@ -164,6 +164,7 @@ return [
         'successPrefix'   => 'QSO(s) importiert für',
         'filteredOut'     => ':count QSO(s) gefiltert (Rufzeichen-Konflikt, Datumsbereich, Band/Betriebsart oder Zeitfenster).',
         'duplicates'      => ':count Duplikat(e) übersprungen.',
+        'swlRetroMatched' => ':count ausstehende SWL-Beobachtung(en) automatisch zugeordnet.',
         'byMode'          => 'Nach Betriebsart',
         'byBand'          => 'Nach Band',
         'backToDashboard' => '← Zurück zum Dashboard',

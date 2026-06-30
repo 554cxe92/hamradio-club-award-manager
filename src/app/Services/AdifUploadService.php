@@ -18,7 +18,10 @@ use App\Models\Profile;
 use App\Models\Qso;
 use App\Models\QsoLog;
 use App\Models\RejectedQso;
+use App\Models\RejectedSwlEntry;
+use App\Models\SwlEntry;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use App\Services\DxccLookupService;
@@ -380,11 +383,50 @@ class AdifUploadService
                 ];
             }
 
+            $swlRetroMatched = 0;
+
             if (!empty($qsoRows)) {
                 Qso::insert($qsoRows);
+
+                // Retro-match rejected SWL entries that now have a QSO within ±3 minutes
+                $newQsos = Qso::where('log_id', $log->id)
+                    ->get(['id', 'call', 'band', 'mode', 'qso_date']);
+
+                foreach ($newQsos as $qso) {
+                    $dt = Carbon::parse($qso->qso_date);
+
+                    $pending = RejectedSwlEntry::where('event_id', $event->id)
+                        ->where('theircall', $qso->call)
+                        ->where('band', $qso->band)
+                        ->where('mode', $qso->mode)
+                        ->whereBetween('qso_date', [
+                            $dt->copy()->subMinutes(3)->toDateTimeString(),
+                            $dt->copy()->addMinutes(3)->toDateTimeString(),
+                        ])
+                        ->get();
+
+                    foreach ($pending as $rejected) {
+                        $alreadyLinked = SwlEntry::where('qso_id', $qso->id)
+                            ->whereRaw('UPPER(swl_call) = ?', [strtoupper($rejected->swl_call)])
+                            ->exists();
+
+                        if (!$alreadyLinked) {
+                            SwlEntry::create([
+                                'qso_id'   => $qso->id,
+                                'swl_call' => strtoupper($rejected->swl_call),
+                                'rst_rcvd' => $rejected->rst_rcvd,
+                                'swl_name' => $rejected->swl_name,
+                                'swl_qth'  => $rejected->swl_qth,
+                            ]);
+                            $swlRetroMatched++;
+                        }
+
+                        $rejected->delete();
+                    }
+                }
             }
 
-            return ['log' => $log, 'imported' => count($qsoRows), 'duplicates' => $duplicates];
+            return ['log' => $log, 'imported' => count($qsoRows), 'duplicates' => $duplicates, 'swl_retro_matched' => $swlRetroMatched];
         });
 
         // ── Stats for immediate display ────────────────────────────────────────
@@ -409,6 +451,7 @@ class AdifUploadService
             'log_id'               => $logId,
             'imported'             => $result['imported'],
             'duplicates'           => $result['duplicates'],
+            'swl_retro_matched'    => $result['swl_retro_matched'],
             'filtered_out'         => $filteredOut,
             'filtered_out_operator'=> $filteredOutOperator,
             'filtered_out_station' => $filteredOutStation,

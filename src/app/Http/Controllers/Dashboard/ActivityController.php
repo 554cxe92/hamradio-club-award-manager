@@ -238,7 +238,7 @@ class ActivityController extends Controller
         $user       = $request->user();
         $allowedIds = $this->allowedEventIds($user);
 
-        $query = Qso::with(['log.profile', 'log.event:id,callsign,slug'])
+        $query = Qso::with(['log.profile', 'log.event:id,callsign,slug', 'swlEntries'])
             ->join('qso_logs', 'qsos.log_id', '=', 'qso_logs.id')
             ->whereIn('qso_logs.event_id', $allowedIds)
             ->orderByDesc('qso_date');
@@ -252,18 +252,38 @@ class ActivityController extends Controller
         if ($request->filled('band'))      $query->where('band', $request->band);
         if ($request->filled('mode'))      $query->where('mode', $request->mode);
         if ($request->filled('dxcc'))      $query->where('dxcc', $request->integer('dxcc'));
-        if ($request->filled('call'))      $query->where('qsos.call', 'like', '%' . strtoupper($request->call) . '%');
+        if ($request->filled('call')) {
+            $search = '%' . strtoupper($request->call) . '%';
+            $query->where(function ($q) use ($search) {
+                $q->whereRaw('UPPER(qsos.call) LIKE ?', [$search])
+                  ->orWhereExists(function ($sub) use ($search) {
+                      $sub->selectRaw('1')
+                          ->from('swl_entries')
+                          ->whereColumn('swl_entries.qso_id', 'qsos.id')
+                          ->whereRaw('UPPER(swl_entries.swl_call) LIKE ?', [$search]);
+                  });
+            });
+        }
 
         $qsos = $query->select('qsos.*')->paginate(100);
 
         $qsos->through(fn($qso) => [
-            'id'       => $qso->id,
-            'call'     => $qso->call,
-            'band'     => $qso->band,
-            'mode'     => $qso->mode,
-            'qso_date' => $qso->qso_date,
-            'event'    => $qso->log->event ?? null,
-            'user'     => $qso->log->profile ?? null,
+            'id'          => $qso->id,
+            'call'        => $qso->call,
+            'band'        => $qso->band,
+            'mode'        => $qso->mode,
+            'qso_date'    => $qso->qso_date,
+            'profile_id'  => $qso->log->profile_id ?? null,
+            'event'       => $qso->log->event ?? null,
+            'user'        => $qso->log->profile ?? null,
+            'swl_entries' => $qso->swlEntries->map(fn($s) => [
+                'id'          => $s->id,
+                'swl_call'    => $s->swl_call,
+                'rst_rcvd'    => $s->rst_rcvd,
+                'swl_name'    => $s->swl_name,
+                'swl_qth'     => $s->swl_qth,
+                'swl_country' => $s->swl_country,
+            ]),
         ]);
 
         return response()->json($qsos);

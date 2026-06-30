@@ -465,11 +465,11 @@
     {{-- ── Logbook tab ─────────────────────────────────────────────────────────── --}}
     <div x-show="activeTab === 'logbook'" x-cloak>
         <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
-            <div class="flex flex-wrap gap-4 items-end">
+            <div class="flex flex-wrap gap-3 items-end">
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Event</label>
                     <select x-model="logbook.eventId" @change="logbook.page = 1; loadLogbook()"
-                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                            class="border border-gray-300 rounded px-2 py-2 text-sm w-28">
                         <option value="">All events</option>
                         @foreach($events as $event)
                         <option value="{{ $event->id }}">{{ $event->callsign }}</option>
@@ -479,7 +479,7 @@
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Operator</label>
                     <select x-model="logbook.userId" @change="logbook.page = 1; loadLogbook()"
-                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                            class="border border-gray-300 rounded px-2 py-2 text-sm w-28">
                         <option value="">All operators</option>
                         @foreach($users as $u)
                             @if($u->callsign())
@@ -489,26 +489,26 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-gray-700 mb-1">DX Call</label>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">DX / SWL Call</label>
                     <input type="text" x-model="logbook.call"
                            @input="logbook.page = 1; loadLogbook()"
-                           placeholder="e.g. HB9…"
-                           class="border border-gray-300 rounded px-3 py-2 text-sm w-32 uppercase">
+                           placeholder="HB9…"
+                           class="border border-gray-300 rounded px-2 py-2 text-sm w-24 uppercase">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Date from</label>
                     <input type="date" x-model="logbook.dateFrom" @change="logbook.page = 1; loadLogbook()"
-                           class="border border-gray-300 rounded px-3 py-2 text-sm">
+                           class="border border-gray-300 rounded px-2 py-2 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Date to</label>
                     <input type="date" x-model="logbook.dateTo" @change="logbook.page = 1; loadLogbook()"
-                           class="border border-gray-300 rounded px-3 py-2 text-sm">
+                           class="border border-gray-300 rounded px-2 py-2 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Band</label>
                     <select x-model="logbook.band" @change="logbook.page = 1; loadLogbook()"
-                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                            class="border border-gray-300 rounded px-2 py-2 text-sm w-24">
                         <option value="">All bands</option>
                         <option value="160m">160m</option>
                         <option value="80m">80m</option>
@@ -529,7 +529,7 @@
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Mode</label>
                     <select x-model="logbook.mode" @change="logbook.page = 1; loadLogbook()"
-                            class="border border-gray-300 rounded px-3 py-2 text-sm w-full max-w-xs">
+                            class="border border-gray-300 rounded px-2 py-2 text-sm w-24">
                         <option value="">All modes</option>
                         <option value="CW">CW</option>
                         <option value="SSB">SSB</option>
@@ -549,8 +549,8 @@
                                @focus="filterDxccSuggestions()"
                                @input="filterDxccSuggestions()"
                                @keydown.escape="logbook.dxccOpen = false"
-                               placeholder="Search country…"
-                               class="border border-gray-300 rounded px-3 py-2 text-sm pr-7 w-48">
+                               placeholder="Country…"
+                               class="border border-gray-300 rounded px-2 py-2 text-sm pr-6 w-32">
                         <button x-show="logbook.dxccNumber" @click="clearDxcc()"
                                 class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 leading-none">&#x2715;</button>
                     </div>
@@ -561,7 +561,7 @@
                         </template>
                     </ul>
                 </div>
-                <div>
+                <div class="self-end">
                     <button @click="loadLogbook()" class="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-indigo-700">
                         {{ __('app.admin.refresh') }}
                     </button>
@@ -587,26 +587,74 @@
                         <th class="px-4 py-3 text-left font-medium text-gray-600">Date / Time</th>
                         <th class="px-4 py-3 text-left font-medium text-gray-600">Event</th>
                         <th class="px-4 py-3 text-left font-medium text-gray-600">Operator</th>
+                        <th class="px-4 py-3"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                     <template x-if="logbook.loading">
-                        <tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">Loading...</td></tr>
+                        <tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">Loading...</td></tr>
                     </template>
                     <template x-if="!logbook.loading && logbook.data.length === 0">
-                        <tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">No QSOs found.</td></tr>
+                        <tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">No QSOs found.</td></tr>
                     </template>
-                    <template x-for="qso in logbook.data" :key="qso.id">
+                </tbody>
+                <template x-for="qso in logbook.data" :key="qso.id">
+                    <tbody class="divide-y divide-gray-100">
                         <tr>
-                            <td class="px-4 py-3 font-mono font-bold text-gray-900" x-text="qso.call"></td>
+                            <td class="px-4 py-3 font-mono font-bold text-gray-900 relative">
+                                <span x-text="qso.call"></span>
+                                <template x-if="qso.swl_entries && qso.swl_entries.length > 0">
+                                    <span class="absolute w-0.5 bg-blue-300" style="left:1.5rem;top:50%;bottom:0;"></span>
+                                </template>
+                            </td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.band"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.mode"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.qso_date ? qso.qso_date.substring(0, 16) : '—'"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.event?.callsign || '—'"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.user?.callsign || '—'"></td>
+                            <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                                <template x-if="qso.profile_id === currentProfileId || isAdmin">
+                                    <button @click="openQsoSwlModal(qso.id)"
+                                            class="text-blue-500 hover:text-blue-700 p-1 rounded hover:bg-blue-50"
+                                            title="{{ __('app.swlEntry.addSwl') }}">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
+                                            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/>
+                                            <path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
+                                        </svg>
+                                    </button>
+                                </template>
+                            </td>
                         </tr>
-                    </template>
-                </tbody>
+                        <template x-for="(swl, swlIdx) in (qso.swl_entries || [])" :key="swl.id">
+                            <tr class="bg-blue-50">
+                                <td colspan="7" class="py-1.5 pr-4 text-xs">
+                                    <div class="relative flex items-center" style="padding-left:2.5rem;">
+                                        <div class="absolute top-0 w-0.5 bg-blue-300"
+                                             :style="`left:1.5rem;bottom:${swlIdx < qso.swl_entries.length - 1 ? '0' : '50%'}`"></div>
+                                        <div class="absolute h-0.5 bg-blue-300" style="left:1.5rem;top:50%;width:1rem;transform:translateY(-50%)"></div>
+                                        <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                            <span class="bg-blue-100 text-blue-600 font-semibold px-1.5 py-0.5 rounded">SWL</span>
+                                            <span class="font-mono font-semibold text-blue-700" x-text="swl.swl_call"></span>
+                                            <template x-if="swl.swl_name">
+                                                <span class="text-blue-500" x-text="'— ' + swl.swl_name"></span>
+                                            </template>
+                                            <template x-if="swl.swl_qth">
+                                                <span class="text-blue-400" x-text="'(' + swl.swl_qth + ')'"></span>
+                                            </template>
+                                            <template x-if="swl.rst_rcvd">
+                                                <span class="text-gray-500">RST <span class="font-mono" x-text="swl.rst_rcvd"></span></span>
+                                            </template>
+                                            <template x-if="swl.swl_country">
+                                                <span class="text-gray-500" x-text="swl.swl_country"></span>
+                                            </template>
+                                        </span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </template>
             </table>
             <div x-show="logbook.last_page > 1" class="px-4 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-sm text-gray-600">
                 <span>{{ __('app.admin.page') }} <span x-text="logbook.current_page"></span> {{ __('app.admin.of') }} <span x-text="logbook.last_page"></span> &mdash; <span x-text="logbook.total"></span> QSOs</span>
@@ -619,6 +667,50 @@
             </div>
         </div>
     </div>
+
+{{-- ── Per-QSO Add SWL Modal ──────────────────────────────────────────────── --}}
+<div x-show="qsoSwlModal.open" x-cloak
+     class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+     @keydown.escape.window="qsoSwlModal.open = false">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
+        <h2 class="text-lg font-semibold text-gray-800">{{ __('app.swlEntry.addSwl') }}</h2>
+        <div class="grid grid-cols-2 gap-3">
+            <div class="col-span-2">
+                <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.swlCall') }} <span class="text-red-500">*</span></label>
+                <input x-model="qsoSwlModal.swl_call" type="text"
+                       @input="qsoSwlModal.swl_call = $event.target.value.toUpperCase(); qsoSwlModal.error = ''"
+                       placeholder="{{ __('app.logbook.swlPlaceholder') }}"
+                       class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400 focus:border-blue-400 font-mono uppercase"
+                       :class="qsoSwlModal.error ? 'border-red-400' : 'border-gray-300'">
+                <p x-show="qsoSwlModal.error" x-text="qsoSwlModal.error" class="text-xs text-red-500 mt-1"></p>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.swlRstRcvd') }}</label>
+                <input x-model="qsoSwlModal.rst_rcvd" type="text" maxlength="10"
+                       class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.swlName') }}</label>
+                <input x-model="qsoSwlModal.swl_name" type="text" maxlength="120"
+                       class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400">
+            </div>
+            <div class="col-span-2">
+                <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.swlQth') }}</label>
+                <input x-model="qsoSwlModal.swl_qth" type="text" maxlength="120"
+                       class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400">
+            </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+            <button @click="qsoSwlModal.open = false"
+                    class="px-4 py-2 rounded border border-gray-300 text-sm text-gray-700 hover:bg-gray-50">{{ __('app.logbook.cancel') }}</button>
+            <button @click="submitQsoSwl()" :disabled="qsoSwlModal.saving || !qsoSwlModal.swl_call.trim()"
+                    class="px-4 py-2 rounded bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-50">
+                <span x-show="!qsoSwlModal.saving">{{ __('app.logbook.swlAdd') }}</span>
+                <span x-show="qsoSwlModal.saving">{{ __('app.logbook.saving') }}</span>
+            </button>
+        </div>
+    </div>
+</div>
 
 </div>
 @endsection
@@ -635,6 +727,9 @@
     })->pluck('id')->values();
 @endphp
 <script>
+const currentProfileId = @js(auth()->user()->profile?->id);
+const isAdmin = @js($isAdmin);
+
 function activityPanel() {
     return {
         activeTab: 'stats',
@@ -670,6 +765,13 @@ function activityPanel() {
             data: [], loading: false, page: 1, current_page: 1, last_page: 1, total: 0, totalAll: 0,
         },
         _logbookInitLoaded: false,
+
+        // ── Per-QSO SWL modal
+        qsoSwlModal: {
+            open: false, qsoId: null,
+            swl_call: '', rst_rcvd: '', swl_name: '', swl_qth: '',
+            saving: false, error: '',
+        },
 
         init() {
             const hash = window.location.hash.slice(1);
@@ -926,6 +1028,32 @@ function activityPanel() {
             this.logbook.dxccOpen   = false;
             this.logbook.page       = 1;
             this.loadLogbook();
+        },
+
+        openQsoSwlModal(qsoId) {
+            this.qsoSwlModal = { open: true, qsoId, swl_call: '', rst_rcvd: '', swl_name: '', swl_qth: '', saving: false, error: '' };
+        },
+        async submitQsoSwl() {
+            if (!this.qsoSwlModal.swl_call.trim()) return;
+            this.qsoSwlModal.saving = true;
+            this.qsoSwlModal.error  = '';
+            try {
+                const data = await this.apiFetch(`/dashboard/qso/${this.qsoSwlModal.qsoId}/swl`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        swl_call: this.qsoSwlModal.swl_call,
+                        rst_rcvd: this.qsoSwlModal.rst_rcvd  || null,
+                        swl_name: this.qsoSwlModal.swl_name  || null,
+                        swl_qth:  this.qsoSwlModal.swl_qth   || null,
+                    }),
+                });
+                const qso = this.logbook.data.find(q => q.id === this.qsoSwlModal.qsoId);
+                if (qso) qso.swl_entries.push({ id: data.id, swl_call: data.call, rst_rcvd: this.qsoSwlModal.rst_rcvd || null, swl_name: this.qsoSwlModal.swl_name || null, swl_qth: this.qsoSwlModal.swl_qth || null, swl_country: null });
+                this.qsoSwlModal.open = false;
+            } catch (e) {
+                this.qsoSwlModal.error = e.message || '{{ addslashes(__('app.logbook.saveError')) }}';
+            }
+            this.qsoSwlModal.saving = false;
         },
     };
 }

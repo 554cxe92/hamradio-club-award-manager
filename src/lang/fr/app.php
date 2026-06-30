@@ -306,6 +306,11 @@ return [
         'dxccEnriching'      => 'Complétion…',
         'dxccEnrichedSuffix' => 'complété(s)',
         'dxccRemaining'      => 'restant(s)',
+        'addQso'             => '+ Ajouter QSO',
+        'addTitle'           => 'Ajouter un QSO manuellement',
+        'adding'             => 'Ajout…',
+        'addRequiredError'   => 'L\'événement, l\'indicatif et la date sont obligatoires.',
+        'operator'           => 'Opérateur',
     ],
 
     'cockpit' => [

@@ -316,6 +316,11 @@ return [
         'dxccEnriching'      => 'Ergänze…',
         'dxccEnrichedSuffix' => 'ergänzt',
         'dxccRemaining'      => 'verbleibend',
+        'addQso'             => '+ QSO hinzufügen',
+        'addTitle'           => 'QSO manuell hinzufügen',
+        'adding'             => 'Hinzufügen…',
+        'addRequiredError'   => 'Event, Rufzeichen und Datum sind erforderlich.',
+        'operator'           => 'Operator',
     ],
 
     'admin' => [

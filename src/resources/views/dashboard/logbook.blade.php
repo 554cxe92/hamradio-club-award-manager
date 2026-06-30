@@ -4,9 +4,17 @@
 @section('content')
 <div class="max-w-5xl mx-auto px-4 py-10 space-y-6" x-data="logbook()">
 
-    <div>
-        <h1 class="text-2xl font-bold text-gray-900">{{ __('app.logbook.title') }}</h1>
-        <p class="text-sm text-gray-500 mt-1">{{ __('app.logbook.subtitle') }} — <strong>{{ $profileCallsign }}</strong></p>
+    <div class="flex items-start justify-between">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900">{{ __('app.logbook.title') }}</h1>
+            <p class="text-sm text-gray-500 mt-1">{{ __('app.logbook.subtitle') }} — <strong>{{ $profileCallsign }}</strong></p>
+        </div>
+        @if($authorizedEvents->isNotEmpty())
+        <button @click="openAdd()"
+                class="px-4 py-2 text-sm bg-indigo-600 text-white rounded hover:bg-indigo-700 font-medium">
+            {{ __('app.logbook.addQso') }}
+        </button>
+        @endif
     </div>
 
     {{-- ── Filter bar ────────────────────────────────────────────────────────── --}}
@@ -257,6 +265,107 @@
     @endif
 
     <a href="{{ route('dashboard.index') }}" class="text-sm text-gray-400 hover:text-gray-600 hover:underline">{{ __('app.logbook.back') }}</a>
+
+    {{-- ── Add QSO Modal ────────────────────────────────────────────────────── --}}
+    <div x-show="addOpen" x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+         @keydown.escape.window="addOpen = false">
+
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-lg mx-4 p-6 space-y-4"
+             @click.stop>
+
+            <h2 class="text-lg font-semibold text-gray-800">{{ __('app.logbook.addTitle') }}</h2>
+
+            <div class="grid grid-cols-2 gap-4">
+                @if(auth()->user()->isAdmin())
+                {{-- Operator (admin only) --}}
+                <div class="col-span-2">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.operator') }} <span class="text-red-500">*</span></label>
+                    <select x-model="newQso.profile_id"
+                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="">— {{ __('app.logbook.operator') }} —</option>
+                        @foreach($allProfiles as $p)
+                            <option value="{{ $p->id }}">{{ $p->callsign }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                @endif
+                {{-- Event --}}
+                <div class="col-span-2">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.event') }} <span class="text-red-500">*</span></label>
+                    <select x-model="newQso.event_id"
+                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="">— {{ __('app.logbook.event') }} —</option>
+                        @foreach($authorizedEvents as $ev)
+                            <option value="{{ $ev->id }}">{{ $ev->callsign }}@if($ev->name) — {{ $ev->name }}@endif</option>
+                        @endforeach
+                    </select>
+                </div>
+                {{-- Callsign --}}
+                <div class="col-span-2">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.call') }} <span class="text-red-500">*</span></label>
+                    <input x-model="newQso.call" type="text"
+                           @input="newQso.call = $event.target.value.toUpperCase()"
+                           maxlength="20"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+                {{-- Date + Time UTC --}}
+                <div class="col-span-2">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.date') }} / {{ __('app.logbook.time') }} UTC <span class="text-red-500">*</span></label>
+                    <input type="text"
+                           x-init="() => { let fp = makeFlatpickr($el); $watch('addOpen', v => { if (v) { fp.clear(); newQso.qso_date = ''; } }); }"
+                           @change="newQso.qso_date = $event.target.value"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+                {{-- Band --}}
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.band') }}</label>
+                    <select x-model="newQso.band"
+                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="">—</option>
+                        @foreach($bands as $b)
+                            <option value="{{ $b }}">{{ $b }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                {{-- Mode --}}
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.mode') }}</label>
+                    <select x-model="newQso.mode"
+                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                        <option value="">—</option>
+                        @foreach($modes as $m)
+                            <option value="{{ $m }}">{{ $m }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                {{-- RST Sent --}}
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.rstSent') }}</label>
+                    <input x-model="newQso.rst_sent" type="text" maxlength="10" placeholder="59"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+                {{-- RST Rcvd --}}
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.rstRcvd') }}</label>
+                    <input x-model="newQso.rst_rcvd" type="text" maxlength="10" placeholder="59"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                </div>
+            </div>
+
+            <p x-show="addError" x-text="addError" class="text-sm text-red-600"></p>
+
+            <div class="flex justify-end gap-3 pt-2 border-t border-gray-100">
+                <button @click="addOpen = false"
+                        class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800">{{ __('app.logbook.cancel') }}</button>
+                <button @click="saveAdd()" :disabled="addSaving"
+                        class="px-4 py-2 text-sm bg-indigo-600 text-white rounded hover:bg-indigo-700 disabled:opacity-50">
+                    <span x-show="!addSaving">{{ __('app.logbook.save') }}</span>
+                    <span x-show="addSaving">{{ __('app.logbook.adding') }}</span>
+                </button>
+            </div>
+        </div>
+    </div>
 
     {{-- ── Edit QSO Modal ────────────────────────────────────────────────────── --}}
     <div x-show="editOpen" x-cloak
@@ -558,6 +667,12 @@ function dxccEnrich(initial) {
 
 function logbook() {
     return {
+        // Add QSO modal
+        addOpen:   false,
+        addSaving: false,
+        addError:  '',
+        newQso:    { profile_id: '', event_id: '', call: '', qso_date: '', band: '', mode: '', rst_sent: '59', rst_rcvd: '59' },
+
         // Edit QSO modal
         editOpen:  false,
         saving:    false,
@@ -641,6 +756,43 @@ function logbook() {
         },
 
         // ─────────────────────────────────────────────────────────────────────
+
+        openAdd() {
+            const params = new URLSearchParams(window.location.search);
+            this.newQso   = { profile_id: params.get('profile_id') ?? '', event_id: '', call: '', qso_date: '', band: '', mode: '', rst_sent: '59', rst_rcvd: '59' };
+            this.addError = '';
+            this.addOpen  = true;
+        },
+
+        async saveAdd() {
+            if (! this.newQso.event_id || ! this.newQso.call.trim() || ! this.newQso.qso_date) {
+                this.addError = '{{ __('app.logbook.addRequiredError') }}';
+                return;
+            }
+            this.addSaving = true;
+            this.addError  = '';
+            try {
+                const resp = await fetch('/dashboard/qso', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    },
+                    body: JSON.stringify(this.newQso),
+                });
+                const data = await resp.json();
+                if (resp.ok) {
+                    this.addOpen = false;
+                    window.location.reload();
+                } else {
+                    this.addError = data.message ?? '{{ __('app.logbook.saveError') }}';
+                }
+            } catch {
+                this.addError = '{{ __('app.logbook.saveError') }}';
+            } finally {
+                this.addSaving = false;
+            }
+        },
 
         openEdit(data) {
             this.qso      = { ...data };

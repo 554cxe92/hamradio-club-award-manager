@@ -99,6 +99,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get   ('/logbook',      [LogbookController::class, 'index'])->name('logbook');
         Route::get   ('/enrich-dxcc',  [DxccEnrichController::class, 'show'])->name('enrich-dxcc.show');
         Route::post  ('/enrich-dxcc',  [DxccEnrichController::class, 'store'])->name('enrich-dxcc.store');
+        Route::post  ('/qso',          [LogbookController::class, 'store'])->name('qso.store');
         Route::patch ('/qso/{qso}',     [LogbookController::class, 'update'])->name('qso.update');
         Route::post  ('/qso/{qso}/swl', [LogbookController::class, 'storeSwl'])->name('qso.swl.store');
         Route::patch ('/swl/{swl}',     [LogbookController::class, 'updateSwl'])->name('swl.update');

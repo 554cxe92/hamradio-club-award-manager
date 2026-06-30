@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Dashboard;
 
 use App\Helpers\DxccHelper;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Dashboard\SessionController;
+use App\Models\Event;
+use App\Models\EventUploader;
 use App\Models\Profile;
 use App\Models\Qso;
+use App\Models\QsoLog;
 use App\Models\SwlEntry;
 use App\Services\DxccLookupService;
 use Illuminate\Http\JsonResponse;
@@ -59,24 +63,112 @@ class LogbookController extends Controller
 
         // Events that have QSOs for this profile, for the filter dropdown
         $events = $profile
-            ? \App\Models\Event::whereHas('logs', fn($q) => $q->where('profile_id', $profile->id))
+            ? Event::whereHas('logs', fn($q) => $q->where('profile_id', $profile->id))
                 ->orderBy('callsign')
                 ->get(['id', 'callsign'])
+            : collect();
+
+        // Events the current user is authorised to upload to (for the Add QSO modal)
+        $authorizedEvents = $user->isAdmin()
+            ? Event::orderByDesc('start_date')->get(['id', 'callsign', 'name'])
+            : Event::whereIn('id', EventUploader::where('user_id', $user->id)->pluck('event_id'))
+                ->orderByDesc('start_date')
+                ->get(['id', 'callsign', 'name']);
+
+        // All operator profiles for the admin "on-behalf-of" selector
+        $allProfiles = $user->isAdmin()
+            ? Profile::orderBy('callsign')->get(['id', 'callsign'])
             : collect();
 
         $missingDxcc = $profile ? $dxcc->missingCount($profile->id) : 0;
 
         return view('dashboard.logbook', [
-            'qsos'            => $qsos,
-            'profileCallsign' => $profile?->callsign ?? $user->callsign(),
-            'filters'         => $filters,
-            'events'          => $events,
-            'missingDxcc'     => $missingDxcc,
+            'qsos'               => $qsos,
+            'profileCallsign'    => $profile?->callsign ?? $user->callsign(),
+            'filters'            => $filters,
+            'events'             => $events,
+            'authorizedEvents'   => $authorizedEvents,
+            'allProfiles'        => $allProfiles,
+            'bands'              => SessionController::BANDS,
+            'modes'              => SessionController::MODES,
+            'missingDxcc'        => $missingDxcc,
             'dxccList'           => DxccHelper::allEntities(),
             'filterCountryName'  => isset($filters['dxcc'])
                 ? (DxccHelper::countryName((int) $filters['dxcc']) ?? '')
                 : '',
         ]);
+    }
+
+    public function store(Request $request, DxccLookupService $dxcc): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->isAdmin() && $request->filled('profile_id')) {
+            $profile = Profile::findOrFail($request->integer('profile_id'));
+        } else {
+            $profile = $user->profile;
+        }
+
+        if (! $profile) {
+            return response()->json(['message' => 'No profile found.'], 422);
+        }
+
+        $validated = $request->validate([
+            'event_id' => 'required|integer|exists:events,id',
+            'call'     => 'required|string|max:20|uppercase',
+            'qso_date' => 'required|date',
+            'band'     => 'nullable|string|max:10',
+            'mode'     => 'nullable|string|max:20',
+            'submode'  => 'nullable|string|max:20',
+            'freq'     => 'nullable|numeric|min:0',
+            'rst_sent' => 'nullable|string|max:10',
+            'rst_rcvd' => 'nullable|string|max:10',
+        ]);
+
+        if (! $user->isAdmin()) {
+            $authorized = EventUploader::where('event_id', $validated['event_id'])
+                ->where('user_id', $user->id)
+                ->exists();
+            if (! $authorized) {
+                abort(403, 'Not authorized for this event.');
+            }
+        }
+
+        $log = QsoLog::firstOrCreate(
+            [
+                'event_id'   => $validated['event_id'],
+                'profile_id' => $profile->id,
+                'filename'   => 'Manual Logbook Entry',
+            ],
+            [
+                'storage_path' => 'manual',
+                'uploaded_at'  => now(),
+            ]
+        );
+
+        $qso = Qso::create([
+            'log_id'   => $log->id,
+            'call'     => strtoupper(trim($validated['call'])),
+            'band'     => isset($validated['band']) ? strtolower(trim($validated['band'])) : null,
+            'mode'     => $validated['mode'] ?? null,
+            'submode'  => $validated['submode'] ?? null,
+            'freq'     => $validated['freq'] ?? null,
+            'qso_date' => $validated['qso_date'],
+            'rst_sent' => $validated['rst_sent'] ?? '59',
+            'rst_rcvd' => $validated['rst_rcvd'] ?? '59',
+        ]);
+
+        if ($info = $dxcc->lookup($qso->call)) {
+            $qso->update([
+                'dxcc'    => $info['dxcc']    ?? null,
+                'country' => $info['country'] ?? null,
+                'cont'    => $info['cont']    ?? null,
+                'cqz'     => $info['cqz']     ?? null,
+                'ituz'    => $info['ituz']    ?? null,
+            ]);
+        }
+
+        return response()->json(['ok' => true, 'id' => $qso->id]);
     }
 
     public function update(Request $request, Qso $qso): JsonResponse

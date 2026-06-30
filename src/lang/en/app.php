@@ -317,6 +317,11 @@ return [
         'dxccEnriching'      => 'Enriching…',
         'dxccEnrichedSuffix' => 'enriched',
         'dxccRemaining'      => 'remaining',
+        'addQso'             => '+ Add QSO',
+        'addTitle'           => 'Add QSO Manually',
+        'adding'             => 'Adding…',
+        'addRequiredError'   => 'Event, callsign and date are required.',
+        'operator'           => 'Operator',
     ],
 
     'swlEntry' => [

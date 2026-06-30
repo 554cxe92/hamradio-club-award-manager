@@ -316,6 +316,11 @@ return [
         'dxccEnriching'      => 'Arricchimento…',
         'dxccEnrichedSuffix' => 'arricchiti',
         'dxccRemaining'      => 'rimanenti',
+        'addQso'             => '+ Aggiungi QSO',
+        'addTitle'           => 'Aggiungi QSO manualmente',
+        'adding'             => 'Aggiunta…',
+        'addRequiredError'   => 'Evento, nominativo e data sono obbligatori.',
+        'operator'           => 'Operatore',
     ],
 
     'admin' => [

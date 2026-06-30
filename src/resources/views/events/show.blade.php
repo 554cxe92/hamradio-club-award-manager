@@ -788,46 +788,59 @@ function renderResults(data) {
         if (!data.swl_diploma) {
             html += `<p class="text-sm text-gray-400">${_t.noContacts}</p>`;
         }
+        if (data.swl_matrix && Object.keys(data.swl_matrix).length > 0) {
+            html += renderMatrixTable(data.swl_matrix, 'SWL ', (data.swl_diploma && data.swl_diploma.max_per_band_mode) || 0);
+        }
         return html;
     }
 
-    const hasFilter = Object.keys(_allowed).length > 0;
+    html += renderMatrixTable(data.matrix, '', (data.diploma && data.diploma.max_per_band_mode) || 0);
 
-    // Aggregate raw modes (SSB, FM, FT8 …) into display categories (Phone, Digital, CW)
+    if (data.swl_matrix && Object.keys(data.swl_matrix).length > 0) {
+        html += `<p class="mt-4 mb-1 text-xs font-semibold text-purple-700 uppercase tracking-wide">SWL Observations</p>`;
+        html += renderMatrixTable(data.swl_matrix, 'SWL ', (data.swl_diploma && data.swl_diploma.max_per_band_mode) || 0);
+    }
+
+    return html;
+}
+
+// Renders a band/mode matrix table from a raw {band: {mode: count}} object.
+// modePrefix is prepended to each mode label row ('' for QSO, 'SWL ' for SWL observations).
+// maxPerBandMode caps counts per cell when active (0 = no cap).
+function renderMatrixTable(matrix, modePrefix, maxPerBandMode) {
     const PHONE_CATS  = new Set(['SSB', 'LSB', 'USB', 'AM', 'FM']);
     const CW_CATS     = new Set(['CW']);
-    const BEACON_CATS = new Set(['WSPR']); // beacon-only, excluded from all counts
+    const BEACON_CATS = new Set(['WSPR']);
     const modeCategory = m => CW_CATS.has(m) ? 'CW' : PHONE_CATS.has(m) ? 'Phone' : 'Digital';
 
+    const hasFilter = Object.keys(_allowed).length > 0;
+
     const catMatrix = {};
-    for (const [band, rawModes] of Object.entries(data.matrix)) {
+    for (const [band, rawModes] of Object.entries(matrix)) {
         catMatrix[band] = {};
         for (const [rawMode, cnt] of Object.entries(rawModes)) {
-            if (BEACON_CATS.has(rawMode)) continue; // skip beacon modes
+            if (BEACON_CATS.has(rawMode)) continue;
             const cat = modeCategory(rawMode);
             catMatrix[band][cat] = (catMatrix[band][cat] || 0) + cnt;
         }
     }
 
-    // Mode categories to display, always in CW → Phone → Digital order
     const CAT_ORDER = ['CW', 'Phone', 'Digital'];
     const modeSet   = new Set();
     if (hasFilter) {
         for (const b of Object.keys(_allowed)) for (const m of (_allowed[b] || [])) modeSet.add(modeCategory(m));
     } else {
-        for (const b of Object.keys(data.matrix)) for (const m of Object.keys(data.matrix[b])) modeSet.add(modeCategory(m));
+        for (const b of Object.keys(matrix)) for (const m of Object.keys(matrix[b])) modeSet.add(modeCategory(m));
     }
     const modes = CAT_ORDER.filter(c => modeSet.has(c));
 
     const isBandAllowed = b => !hasFilter || !!_allowed[b];
     const isCellAllowed = (band, cat) => !hasFilter || (!!_allowed[band] && _allowed[band].some(m => modeCategory(m) === cat));
 
-    // ── Pre-compute all totals so percentages are available during render ───────
-    const maxPerBandMode = (data.diploma && data.diploma.max_per_band_mode) || 0;
     const cap = n => maxPerBandMode ? Math.min(n, maxPerBandMode) : n;
 
-    const bandTotals      = {};  // raw
-    const bandValidTotals = {};  // after max_per_band_mode cap
+    const bandTotals      = {};
+    const bandValidTotals = {};
     const rowTotals       = {};
     let grandTotal        = 0;
     let validGrandTotal   = 0;
@@ -848,57 +861,50 @@ function renderResults(data) {
 
     const pct = n => grandTotal > 0 ? Math.round(n / grandTotal * 100) : 0;
 
-    // Shared style tokens
-    const thBg    = 'background:#d1d1d1';  // ~25% grey for header/footer
-    const hatchBg = 'background:repeating-linear-gradient(45deg,#d4d4d4 0px,#d4d4d4 1px,white 1px,white 7px)';  // 15% grey 45° hatch
+    const thBg    = 'background:#d1d1d1';
+    const hatchBg = 'background:repeating-linear-gradient(45deg,#d4d4d4 0px,#d4d4d4 1px,white 1px,white 7px)';
 
-    // ── Header ──────────────────────────────────────────────────────────────────
-    html += `<div class="overflow-auto rounded border border-gray-300 mt-1">
+    let out = `<div class="overflow-auto rounded border border-gray-300 mt-1">
         <table class="text-sm border-collapse w-full">
             <thead>
                 <tr>
                     <th class="px-4 py-2 text-left text-xs font-semibold tracking-wider uppercase text-gray-700 border-r border-gray-300 sticky left-0 z-10" style="${thBg}">Mode</th>`;
 
     for (const band of IARU_BAND_ORDER) {
-        html += `<th class="px-2 py-2 text-center text-xs font-semibold tracking-wider uppercase text-gray-700 border-r border-gray-300 whitespace-nowrap" style="${thBg}">${band}</th>`;
+        out += `<th class="px-2 py-2 text-center text-xs font-semibold tracking-wider uppercase text-gray-700 border-r border-gray-300 whitespace-nowrap" style="${thBg}">${band}</th>`;
     }
 
-    html += `<th class="px-4 py-2 text-center text-xs font-semibold tracking-wider uppercase text-gray-700 whitespace-nowrap" style="${thBg}">${_t.total}</th>
+    out += `<th class="px-4 py-2 text-center text-xs font-semibold tracking-wider uppercase text-gray-700 whitespace-nowrap" style="${thBg}">${_t.total}</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-200">`;
 
-    // ── Mode rows ───────────────────────────────────────────────────────────────
     for (const mode of modes) {
         const rowTotal = rowTotals[mode];
 
-        html += `<tr class="bg-white">
-            <td class="px-4 py-2 font-mono font-medium text-gray-800 border-r border-gray-200 sticky left-0 bg-white">${mode}</td>`;
+        out += `<tr class="bg-white">
+            <td class="px-4 py-2 font-mono font-medium text-gray-800 border-r border-gray-200 sticky left-0 bg-white">${modePrefix}${mode}</td>`;
 
         for (const band of IARU_BAND_ORDER) {
             if (!isBandAllowed(band)) {
-                html += `<td class="border-r border-gray-200" style="${hatchBg}"></td>`;
+                out += `<td class="border-r border-gray-200" style="${hatchBg}"></td>`;
             } else if (!isCellAllowed(band, mode)) {
-                html += `<td class="px-2 py-2 text-center text-gray-300 border-r border-gray-200">·</td>`;
+                out += `<td class="px-2 py-2 text-center text-gray-300 border-r border-gray-200">·</td>`;
             } else {
                 const count = (catMatrix[band] || {})[mode] || 0;
-                html += count > 0
+                out += count > 0
                     ? `<td class="px-2 py-2 text-center font-semibold text-gray-900 border-r border-gray-200">${count}</td>`
                     : `<td class="px-2 py-2 text-center text-gray-300 border-r border-gray-200">—</td>`;
             }
         }
 
-        html += rowTotal > 0
+        out += rowTotal > 0
             ? `<td class="px-4 py-2 text-center whitespace-nowrap border-l border-gray-300 font-semibold text-gray-900">${rowTotal} <span class="font-normal text-gray-400 text-xs">(${pct(rowTotal)}%)</span></td>`
             : `<td class="px-4 py-2 text-center border-l border-gray-300 text-gray-300">—</td>`;
 
-        html += `</tr>`;
+        out += `</tr>`;
     }
 
-    // ── Totals row ──────────────────────────────────────────────────────────────
-    // When max_per_band_mode is active and reduces the count, every band column
-    // and the grand total cell show "valid/raw" so operators see exactly which
-    // bands are capped and by how much.
     const hasCountingReduction = validGrandTotal < grandTotal;
     const totalLabel = hasCountingReduction ? _t.totalValid : _t.total;
 
@@ -910,22 +916,22 @@ function renderResults(data) {
             : `${raw}`;
     };
 
-    html += `<tr>
+    out += `<tr>
         <td class="px-4 py-2 text-xs font-semibold tracking-wider uppercase text-gray-600 border-r border-gray-300 sticky left-0 whitespace-nowrap" style="${thBg}">${totalLabel}</td>`;
 
     for (const band of IARU_BAND_ORDER) {
         const raw   = isBandAllowed(band) ? (bandTotals[band]      || 0) : 0;
         const valid = isBandAllowed(band) ? (bandValidTotals[band] || 0) : 0;
         const cell  = validTotalCell(valid, raw);
-        html += `<td class="px-2 py-2 text-center font-semibold text-gray-700 border-r border-gray-300 whitespace-nowrap" style="${thBg}">${cell}</td>`;
+        out += `<td class="px-2 py-2 text-center font-semibold text-gray-700 border-r border-gray-300 whitespace-nowrap" style="${thBg}">${cell}</td>`;
     }
 
     const grandCell = validTotalCell(validGrandTotal, grandTotal);
-    html += `<td class="px-4 py-2 text-center font-bold text-gray-900 border-l border-gray-300 whitespace-nowrap" style="${thBg}">${grandCell}</td>
+    out += `<td class="px-4 py-2 text-center font-bold text-gray-900 border-l border-gray-300 whitespace-nowrap" style="${thBg}">${grandCell}</td>
     </tr>`;
 
-    html += `</tbody></table></div>`;
-    return html;
+    out += `</tbody></table></div>`;
+    return out;
 }
 
 // Triggered by the "Download Selected" button in the multi-mode diploma selector.

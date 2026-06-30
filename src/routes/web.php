@@ -14,6 +14,8 @@ use App\Http\Controllers\Admin\LoTWController;
 use App\Http\Controllers\Admin\QrzController;
 use App\Http\Controllers\Admin\QrzStatusController;
 use App\Http\Controllers\Admin\RejectedQsoController;
+use App\Http\Controllers\Admin\RejectedSwlController;
+use App\Http\Controllers\Admin\SwlCabrilloController;
 use App\Http\Controllers\Admin\SessionAuditController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UserAdminController;
@@ -36,6 +38,7 @@ use App\Http\Controllers\Dashboard\LogbookController;
 use App\Http\Controllers\Dashboard\QsoNotesController;
 use App\Http\Controllers\Dashboard\SessionController;
 use App\Http\Controllers\Dashboard\PropagationController;
+use App\Http\Controllers\Dashboard\SwlManualEntryController;
 use App\Http\Controllers\Dashboard\UploadsController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
@@ -99,6 +102,8 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::patch ('/swl/{swl}',     [LogbookController::class, 'updateSwl'])->name('swl.update');
         Route::delete('/swl/{swl}',     [LogbookController::class, 'destroySwl'])->name('swl.destroy');
         Route::delete('/qso/{qso}',     [LogbookController::class, 'destroy'])->name('qso.destroy');
+        Route::get   ('/swl/entry',     [SwlManualEntryController::class, 'show'])->name('swl.entry');
+        Route::post  ('/swl/entry',     [SwlManualEntryController::class, 'store'])->name('swl.entry.store');
 
         // On Air Sessions
         Route::post ('/session/start',        [SessionController::class, 'startSession'])->name('session.start');
@@ -211,6 +216,12 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get   ('/rejected-qsos',          [RejectedQsoController::class, 'index'])->name('rejected-qsos.index');
         Route::post  ('/rejected-qsos/validate', [RejectedQsoController::class, 'validateQsos'])->name('rejected-qsos.validate');
         Route::delete('/rejected-qsos',          [RejectedQsoController::class, 'destroy'])->name('rejected-qsos.destroy');
+
+        // SWL Cabrillo import
+        Route::post  ('/swl/cabrillo',          [SwlCabrilloController::class, 'upload'])->name('swl.cabrillo');
+        Route::get   ('/rejected-swl',          [RejectedSwlController::class, 'index'])->name('rejected-swl.index');
+        Route::post  ('/rejected-swl/approve',  [RejectedSwlController::class, 'approve'])->name('rejected-swl.approve');
+        Route::delete('/rejected-swl',          [RejectedSwlController::class, 'destroy'])->name('rejected-swl.destroy');
 
         // Backup
         Route::get   ('/backup',           [BackupController::class, 'index'])->name('backup.index');

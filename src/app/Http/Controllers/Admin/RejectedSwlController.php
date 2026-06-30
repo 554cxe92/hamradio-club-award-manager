@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\RejectedSwlEntry;
+use App\Models\SwlEntry;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class RejectedSwlController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $query = RejectedSwlEntry::with([
+                'event:id,callsign',
+                'nearMatchQso.log.event:id,callsign',
+            ])
+            ->orderByDesc('created_at');
+
+        if ($request->filled('event_id')) {
+            $query->where('event_id', $request->integer('event_id'));
+        }
+        if ($request->filled('swl_call')) {
+            $query->whereRaw('UPPER(swl_call) LIKE ?', ['%' . strtoupper($request->swl_call) . '%']);
+        }
+        if ($request->filled('reason')) {
+            $query->where('reject_reason', $request->reason);
+        }
+
+        $items = $query->paginate(50);
+
+        $items->through(fn($e) => [
+            'id'                           => $e->id,
+            'swl_call'                     => $e->swl_call,
+            'swl_name'                     => $e->swl_name,
+            'swl_qth'                      => $e->swl_qth,
+            'theircall'                    => $e->theircall,
+            'band'                         => $e->band,
+            'mode'                         => $e->mode,
+            'qso_date'                     => $e->qso_date?->toIso8601String(),
+            'rst_rcvd'                     => $e->rst_rcvd,
+            'event'                        => $e->event,
+            'reject_reason'                => $e->reject_reason,
+            'near_match_time_diff_seconds' => $e->near_match_time_diff_seconds,
+            'near_match_qso'               => $e->nearMatchQso ? [
+                'id'       => $e->nearMatchQso->id,
+                'call'     => $e->nearMatchQso->call,
+                'band'     => $e->nearMatchQso->band,
+                'mode'     => $e->nearMatchQso->mode,
+                'qso_date' => $e->nearMatchQso->qso_date?->toIso8601String(),
+                'event'    => $e->nearMatchQso->log?->event,
+            ] : null,
+        ]);
+
+        return response()->json($items);
+    }
+
+    public function approve(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'ids'   => 'required|array|min:1',
+            'ids.*' => 'integer|exists:rejected_swl_entries,id',
+        ]);
+
+        $entries  = RejectedSwlEntry::whereIn('id', $validated['ids'])->get();
+        $approved = 0;
+
+        DB::transaction(function () use ($entries, &$approved) {
+            foreach ($entries as $entry) {
+                if (! $entry->near_match_qso_id) {
+                    continue;
+                }
+
+                $alreadyExists = SwlEntry::where('qso_id', $entry->near_match_qso_id)
+                    ->whereRaw('UPPER(swl_call) = ?', [strtoupper($entry->swl_call)])
+                    ->exists();
+
+                if (! $alreadyExists) {
+                    SwlEntry::create([
+                        'qso_id'   => $entry->near_match_qso_id,
+                        'swl_call' => $entry->swl_call,
+                        'rst_rcvd' => $entry->rst_rcvd,
+                        'swl_name' => $entry->swl_name,
+                        'swl_qth'  => $entry->swl_qth,
+                    ]);
+                }
+
+                $entry->delete();
+                $approved++;
+            }
+        });
+
+        return response()->json(['ok' => true, 'approved' => $approved]);
+    }
+
+    public function destroy(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'ids'   => 'required|array|min:1',
+            'ids.*' => 'integer|exists:rejected_swl_entries,id',
+        ]);
+
+        RejectedSwlEntry::whereIn('id', $validated['ids'])->delete();
+
+        return response()->json(['ok' => true]);
+    }
+}

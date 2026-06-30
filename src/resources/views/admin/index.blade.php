@@ -515,7 +515,11 @@
                         <tr>
                             <td class="px-4 py-3 font-mono text-gray-700" x-text="a.award_no"></td>
                             <td class="px-4 py-3 font-bold text-gray-900" x-text="a.callsign"></td>
-                            <td class="px-4 py-3 text-gray-600" x-text="a.mode ?? '—'"></td>
+                            <td class="px-4 py-3 text-gray-600">
+                                <span x-text="a.mode ?? '—'"></span>
+                                <span x-show="a.award_type === 'swl'"
+                                      class="ml-1.5 text-xs font-semibold bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded">SWL</span>
+                            </td>
                             <td class="px-4 py-3 text-gray-500 text-xs" x-text="a.issued_at ? new Date(a.issued_at).toLocaleDateString() : '—'"></td>
                             <td class="px-4 py-3">
                                 <span x-show="a.pdf_path" class="text-green-600 text-xs font-medium" x-text="'✓ ' + t.stored"></span>
@@ -1363,6 +1367,7 @@
                                             <option value="date">{{ __('app.admin.dateField') }}</option>
                                             <option value="event_callsign">{{ __('app.admin.eventCallsign') }}</option>
                                             <option value="event_name">{{ __('app.admin.eventName') }}</option>
+                                            <option value="award_type">{{ __('app.admin.awardTypeField') }}</option>
                                             <option value="text">{{ __('app.admin.customText') }}</option>
                                         </select>
                                     </td>
@@ -2716,6 +2721,11 @@
                     </select>
                 </div>
                 <div class="ml-auto flex gap-2">
+                    <button @click="rescanRejectedSwl()"
+                            :disabled="rejectedSwl.loading"
+                            class="bg-blue-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                        {{ __('app.admin.rejectedSwl.btnRescan') }}
+                    </button>
                     <button @click="approveRejectedSwl()"
                             :disabled="!rejectedSwl.selected.length || rejectedSwl.loading"
                             class="bg-green-600 text-white px-4 py-2 rounded text-sm font-medium hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed">
@@ -2729,7 +2739,11 @@
                 </div>
             </div>
 
-            <p class="text-xs text-gray-400">{{ __('app.admin.rejectedSwl.approveHint') }}</p>
+            <div class="flex items-center justify-between">
+                <p class="text-xs text-gray-400">{{ __('app.admin.rejectedSwl.approveHint') }}</p>
+                <p x-show="rejectedSwl.rescanMessage" x-text="rejectedSwl.rescanMessage"
+                   class="text-xs text-blue-700 font-medium"></p>
+            </div>
 
             {{-- Loading --}}
             <div x-show="rejectedSwl.loading" x-cloak class="py-8 text-center text-gray-400 text-sm">Loading…</div>
@@ -3427,6 +3441,7 @@ function adminPanel() {
             loading: false,
             selected: [],
             selectAll: false,
+            rescanMessage: '',
         },
 
         // ── Rejected QSOs
@@ -4687,6 +4702,23 @@ function adminPanel() {
                 if (res.ok) this.loadRejectedSwl();
             } catch (e) {
                 console.error('dismissRejectedSwl', e);
+            }
+        },
+
+        async rescanRejectedSwl() {
+            this.rejectedSwl.rescanMessage = '';
+            try {
+                const params = new URLSearchParams();
+                if (this.rejectedSwl.filter.event_id) params.set('event_id', this.rejectedSwl.filter.event_id);
+                const res = await this.apiFetch(`{{ route('admin.rejected-swl.rescan') }}?${params}`, { method: 'POST' });
+                if (res.ok) {
+                    this.rejectedSwl.rescanMessage = res.matched > 0
+                        ? `${res.matched} {{ __('app.admin.rejectedSwl.rescanDone', [':count' => '']) }}`
+                        : '{{ __('app.admin.rejectedSwl.rescanNone') }}';
+                    this.loadRejectedSwl();
+                }
+            } catch (e) {
+                console.error('rescanRejectedSwl', e);
             }
         },
 

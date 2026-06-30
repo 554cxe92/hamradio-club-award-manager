@@ -47,11 +47,11 @@ class SwlMatchingService
             return $query;
         };
 
-        // Try exact match within ±2 minutes
+        // Try exact match within ±3 minutes
         $qso = $applyEventScope($baseQuery())
             ->whereBetween('qsos.qso_date', [
-                $dt->copy()->subMinutes(2)->toDateTimeString(),
-                $dt->copy()->addMinutes(2)->toDateTimeString(),
+                $dt->copy()->subMinutes(3)->toDateTimeString(),
+                $dt->copy()->addMinutes(3)->toDateTimeString(),
             ])
             ->first();
 

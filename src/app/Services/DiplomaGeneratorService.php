@@ -60,10 +60,11 @@ class DiplomaGeneratorService
      * @param  array<array{band:string|null,mode:string|null}> $qsos  All QSO rows for this callsign
      * @param  Profile|object $profile  Model or object with ->callsign
      * @param  string|null    $targetMode  CW | Phone | Digital | Mixed | null
+     * @param  string         $awardType   'qso' (default) or 'swl'
      * @return string  Storage path of the generated PDF (relative to uploads disk)
      * @throws \RuntimeException  When the operator is not eligible for the requested mode
      */
-    public function generate(Event $event, $profile, array $qsos, ?string $targetMode = null): string
+    public function generate(Event $event, $profile, array $qsos, ?string $targetMode = null, string $awardType = 'qso'): string
     {
         $conditions    = $event->diploma_conditions ?? [];
         $eventDxccInfo = $this->resolveEventDxccInfo($event);
@@ -80,11 +81,12 @@ class DiplomaGeneratorService
 
         $targetCallsign = strtoupper($profile->callsign);
 
-        return DB::transaction(function () use ($event, $targetCallsign, $effectiveMode) {
+        return DB::transaction(function () use ($event, $targetCallsign, $effectiveMode, $awardType) {
             /** @var AwardRecord|null $award */
             $award = AwardRecord::where('event_id', $event->id)
                 ->where('callsign', $targetCallsign)
                 ->where('mode', $effectiveMode)
+                ->where('award_type', $awardType)
                 ->lockForUpdate()
                 ->first();
 
@@ -96,11 +98,12 @@ class DiplomaGeneratorService
             if (! $award) {
                 $awardNo = AwardRecord::nextAwardNo($event->id);
                 $award   = AwardRecord::create([
-                    'event_id'  => $event->id,
-                    'callsign'  => $targetCallsign,
-                    'award_no'  => $awardNo,
-                    'mode'      => $effectiveMode,
-                    'issued_at' => now(),
+                    'event_id'   => $event->id,
+                    'callsign'   => $targetCallsign,
+                    'award_no'   => $awardNo,
+                    'mode'       => $effectiveMode,
+                    'award_type' => $awardType,
+                    'issued_at'  => now(),
                 ]);
             }
 
@@ -229,7 +232,8 @@ class DiplomaGeneratorService
             $value = match ($def[$systemKey] ?? '') {
                 'callsign'       => $award->callsign,
                 'award_no'       => sprintf('%04d', $award->award_no),
-                'mode'           => $award->mode ?? '',
+                'mode'           => ($award->award_type === 'swl' ? 'SWL ' : '') . ($award->mode ?? ''),
+                'award_type'     => $award->award_type === 'swl' ? 'SWL' : '',
                 'date'           => $award->issued_at?->format((string) ($def['format'] ?? 'd.m.Y')) ?? '',
                 'event_callsign' => $event->callsign,
                 'event_name'     => $event->name,
@@ -291,7 +295,8 @@ class DiplomaGeneratorService
             $values[$entry['pdf_field']] = match ($entry['system_value']) {
                 'callsign'       => $award->callsign,
                 'award_no'       => 'No. ' . sprintf('%04d', $award->award_no),
-                'mode'           => $award->mode ?? '',
+                'mode'           => ($award->award_type === 'swl' ? 'SWL ' : '') . ($award->mode ?? ''),
+                'award_type'     => $award->award_type === 'swl' ? 'SWL' : '',
                 'date'           => $award->issued_at?->format((string) ($entry['format'] ?? 'd.m.Y')) ?? '',
                 'event_callsign' => $event->callsign,
                 'event_name'     => $event->name,

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Qso;
 use App\Models\RejectedSwlEntry;
 use App\Models\SwlEntry;
 use Illuminate\Http\JsonResponse;
@@ -93,6 +94,57 @@ class RejectedSwlController extends Controller
         });
 
         return response()->json(['ok' => true, 'approved' => $approved]);
+    }
+
+    public function rescan(Request $request): JsonResponse
+    {
+        $eventId = $request->integer('event_id') ?: null;
+
+        $query = RejectedSwlEntry::query();
+        if ($eventId) {
+            $query->where('event_id', $eventId);
+        }
+        $entries = $query->get();
+        $matched = 0;
+
+        DB::transaction(function () use ($entries, &$matched) {
+            foreach ($entries as $entry) {
+                $qso = Qso::join('qso_logs', 'qsos.log_id', '=', 'qso_logs.id')
+                    ->where('qso_logs.event_id', $entry->event_id)
+                    ->where('qsos.call', $entry->theircall)
+                    ->where('qsos.band', $entry->band)
+                    ->where('qsos.mode', $entry->mode)
+                    ->whereBetween('qsos.qso_date', [
+                        $entry->qso_date->copy()->subMinutes(3)->toDateTimeString(),
+                        $entry->qso_date->copy()->addMinutes(3)->toDateTimeString(),
+                    ])
+                    ->select('qsos.*')
+                    ->first();
+
+                if (! $qso) {
+                    continue;
+                }
+
+                $alreadyExists = SwlEntry::where('qso_id', $qso->id)
+                    ->whereRaw('UPPER(swl_call) = ?', [strtoupper($entry->swl_call)])
+                    ->exists();
+
+                if (! $alreadyExists) {
+                    SwlEntry::create([
+                        'qso_id'   => $qso->id,
+                        'swl_call' => $entry->swl_call,
+                        'rst_rcvd' => $entry->rst_rcvd,
+                        'swl_name' => $entry->swl_name,
+                        'swl_qth'  => $entry->swl_qth,
+                    ]);
+                    $matched++;
+                }
+
+                $entry->delete();
+            }
+        });
+
+        return response()->json(['ok' => true, 'matched' => $matched]);
     }
 
     public function destroy(Request $request): JsonResponse

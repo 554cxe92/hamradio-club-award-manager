@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AwardRecord extends Model
 {
-    protected $fillable = ['event_id', 'callsign', 'award_no', 'mode', 'issued_at', 'pdf_path'];
+    protected $fillable = ['event_id', 'callsign', 'award_no', 'mode', 'award_type', 'issued_at', 'pdf_path'];
 
     protected function casts(): array
     {

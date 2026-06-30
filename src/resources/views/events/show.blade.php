@@ -615,9 +615,15 @@ function onAirModal() {
 @endif
 
 const _t = {
-    noContacts:  '{{ __('app.event.noContacts') }}',
-    eligible:    '{{ __('app.event.eligible') }}',
-    notEligible: '{{ __('app.event.notEligible') }}',
+    noContacts:          '{{ __('app.event.noContacts') }}',
+    eligible:            '{{ __('app.event.eligible') }}',
+    notEligible:         '{{ __('app.event.notEligible') }}',
+    swlDiplomaSection:   '{{ __('app.event.swlDiplomaSection') }}',
+    swlEligible:         '{{ __('app.event.swlEligible') }}',
+    swlNotEligible:      '{{ __('app.event.swlNotEligible') }}',
+    downloadSwlDiploma:  '{{ __('app.event.downloadSwlDiploma') }}',
+    selectDiplomas:      '{{ __('app.event.selectDiplomas') }}',
+    downloadSelected:    '{{ __('app.event.downloadSelected') }}',
     band:        '{{ __('app.logbook.band') }}',
     total:       '{{ __('app.event.total') }}',
     totalValid:  '{{ __('app.event.totalValid') }}',
@@ -717,6 +723,62 @@ function renderResults(data) {
             <span class="font-semibold">${label}</span>${opBadge}
             <span class="ml-2 opacity-75">${data.diploma.progress}</span>
             ${downloadBtn}
+        </div>`;
+    }
+
+    // SWL diploma eligibility banner
+    if (data.swl_diploma) {
+        const swl        = data.swl_diploma;
+        const callsign   = data.callsign || document.getElementById('callsign-input').value.toUpperCase();
+        const swlColor   = swl.eligible
+            ? 'bg-purple-50 border-purple-200 text-purple-800'
+            : 'bg-gray-50 border-gray-200 text-gray-700';
+        const swlLabel   = swl.eligible ? _t.swlEligible : _t.swlNotEligible;
+        const dlIcon     = `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>`;
+
+        let swlDownloadBtn = '';
+        if (swl.eligible) {
+            const swlBaseUrl = `{{ route('event.diploma-pdf', $event->slug) }}?type=swl&callsign=${encodeURIComponent(callsign)}`;
+            const modes      = data.swl_eligible_modes || [];
+
+            if (modes.length <= 1) {
+                const modeParam = modes.length === 1 ? `&mode=${encodeURIComponent(modes[0])}` : '';
+                swlDownloadBtn = `<div class="mt-2">
+                    <a href="${swlBaseUrl}${modeParam}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-purple-600 text-white rounded-md text-sm font-bold hover:bg-purple-700 transition shadow-sm">
+                        ${dlIcon}
+                        ${_t.downloadSwlDiploma}
+                    </a>
+                </div>`;
+            } else {
+                const checkboxes = modes.map(m =>
+                    `<label class="flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" value="${m}" checked
+                               class="swl-diploma-mode-cb w-4 h-4 rounded border-purple-400 text-purple-600 focus:ring-purple-500">
+                        <span class="font-medium">${m}</span>
+                    </label>`
+                ).join('');
+
+                swlDownloadBtn = `<div class="mt-3 space-y-1.5" data-swl-diploma-selector data-base-url="${swlBaseUrl}">
+                    <p class="text-xs font-semibold uppercase tracking-wide opacity-70 mb-1">${_t.selectDiplomas}</p>
+                    ${checkboxes}
+                    <div class="pt-1">
+                        <button onclick="downloadSelectedSwlDiplomas(this)"
+                                class="inline-flex items-center gap-1.5 px-4 py-2 bg-purple-600 text-white rounded-md text-sm font-bold hover:bg-purple-700 transition shadow-sm">
+                            ${dlIcon}
+                            ${_t.downloadSelected}
+                        </button>
+                    </div>
+                </div>`;
+            }
+        }
+
+        html += `<div class="mb-4 rounded-md border px-4 py-3 text-sm ${swlColor}">
+            <div class="flex items-center gap-2 mb-1">
+                <span class="text-xs font-bold uppercase tracking-wide bg-purple-200 text-purple-800 px-1.5 py-0.5 rounded">${_t.swlDiplomaSection}</span>
+            </div>
+            <span class="font-semibold">${swlLabel}</span>
+            <span class="ml-2 opacity-75">${swl.progress}</span>
+            ${swlDownloadBtn}
         </div>`;
     }
 
@@ -871,6 +933,22 @@ function downloadSelectedDiplomas(btn) {
     const container = btn.closest('[data-diploma-selector]');
     const baseUrl   = container.dataset.baseUrl;
     const checked   = [...container.querySelectorAll('.diploma-mode-cb:checked')];
+    if (checked.length === 0) return;
+    checked.forEach((cb, i) => {
+        setTimeout(() => {
+            const iframe = document.createElement('iframe');
+            iframe.style.cssText = 'display:none;width:0;height:0;border:none;position:absolute;';
+            iframe.src = `${baseUrl}&mode=${encodeURIComponent(cb.value)}`;
+            document.body.appendChild(iframe);
+            setTimeout(() => iframe.remove(), 10000);
+        }, i * 1500);
+    });
+}
+
+function downloadSelectedSwlDiplomas(btn) {
+    const container = btn.closest('[data-swl-diploma-selector]');
+    const baseUrl   = container.dataset.baseUrl;
+    const checked   = [...container.querySelectorAll('.swl-diploma-mode-cb:checked')];
     if (checked.length === 0) return;
     checked.forEach((cb, i) => {
         setTimeout(() => {

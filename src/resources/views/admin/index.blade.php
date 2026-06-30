@@ -515,7 +515,11 @@
                         <tr>
                             <td class="px-4 py-3 font-mono text-gray-700" x-text="a.award_no"></td>
                             <td class="px-4 py-3 font-bold text-gray-900" x-text="a.callsign"></td>
-                            <td class="px-4 py-3 text-gray-600" x-text="a.mode ?? '—'"></td>
+                            <td class="px-4 py-3 text-gray-600">
+                                <span x-text="a.mode ?? '—'"></span>
+                                <span x-show="a.award_type === 'swl'"
+                                      class="ml-1.5 text-xs font-semibold bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded">SWL</span>
+                            </td>
                             <td class="px-4 py-3 text-gray-500 text-xs" x-text="a.issued_at ? new Date(a.issued_at).toLocaleDateString() : '—'"></td>
                             <td class="px-4 py-3">
                                 <span x-show="a.pdf_path" class="text-green-600 text-xs font-medium" x-text="'✓ ' + t.stored"></span>
@@ -1363,6 +1367,7 @@
                                             <option value="date">{{ __('app.admin.dateField') }}</option>
                                             <option value="event_callsign">{{ __('app.admin.eventCallsign') }}</option>
                                             <option value="event_name">{{ __('app.admin.eventName') }}</option>
+                                            <option value="award_type">{{ __('app.admin.awardTypeField') }}</option>
                                             <option value="text">{{ __('app.admin.customText') }}</option>
                                         </select>
                                     </td>

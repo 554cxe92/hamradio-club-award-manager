@@ -1,4 +1,4 @@
-name: hb9vc-laravel
+name: hamradio-award-manager
 
 services:
   app:
@@ -7,7 +7,7 @@ services:
       dockerfile: docker/php/Dockerfile
       args:
         PHP_VERSION: ${PHP_VERSION:-8.2}
-    container_name: hb9vc_laravel_app
+    container_name: award_manager_app
     restart: unless-stopped
     working_dir: /var/www/html
     volumes:
@@ -57,11 +57,11 @@ services:
       db:
         condition: service_healthy
     networks:
-      - hb9vc_net
+      - award_manager_net
 
   nginx:
     image: nginx:1.25-alpine
-    container_name: hb9vc_laravel_nginx
+    container_name: award_manager_nginx
     restart: unless-stopped
     ports:
       - "8090:80"
@@ -71,11 +71,11 @@ services:
     depends_on:
       - app
     networks:
-      - hb9vc_net
+      - award_manager_net
 
   db:
     image: ${DB_IMAGE:-mariadb}:${DB_VERSION:-10.6}
-    container_name: hb9vc_laravel_db
+    container_name: award_manager_db
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootsecret}
@@ -95,11 +95,11 @@ services:
       retries: 10
       start_period: 30s
     networks:
-      - hb9vc_net
+      - award_manager_net
 
   phpmyadmin:
     image: phpmyadmin:5.2
-    container_name: hb9vc_laravel_pma
+    container_name: award_manager_pma
     restart: unless-stopped
     ports:
       - "8091:80"
@@ -112,12 +112,12 @@ services:
       db:
         condition: service_healthy
     networks:
-      - hb9vc_net
+      - award_manager_net
 
 volumes:
   mysql_data:
   uploads:
 
 networks:
-  hb9vc_net:
+  award_manager_net:
     driver: bridge

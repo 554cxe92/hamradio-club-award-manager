@@ -36,7 +36,7 @@ return [
     'event' => [
         'about'             => 'About this event',
         'checkContacts'     => 'Check your contacts',
-        'searchDescription' => 'Enter your callsign to see which contacts with :callsign were logged during this event and whether you qualify for the diploma.',
+        'searchDescription' => 'Enter your callsign to see which contacts with :callsign were logged during this event and whether you qualify for the diploma. SWL listeners can enter their SWL callsign to check SWL diploma eligibility.',
         'downloadAdif'      => 'Download QSOs (.adif)',
         'requirements'      => 'Diploma Requirements',
         'minQsos'           => 'Minimum QSOs',
@@ -58,7 +58,7 @@ return [
         'countingRule'      => 'Counting rule',
         'countingRuleDesc'  => 'Maximum :count QSO(s) counted per band/mode combination.',
         'awardAvailable'    => 'Awards',
-        'awardDesc'         => 'A diploma PDF is available for download once you meet the requirements above. Search for your callsign to check your eligibility.',
+        'awardDesc'         => 'A diploma PDF is available for download once you meet the requirements above. Search for your callsign to check your eligibility. SWL listeners can search for their SWL callsign to check SWL diploma eligibility.',
         'adminPanel'        => '← Admin panel',
         'exportAdif'        => 'Export all QSOs (ADIF)',
         'noContacts'        => 'No contacts found for this callsign in this event.',

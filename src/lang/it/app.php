@@ -35,7 +35,7 @@ return [
     'event' => [
         'about'             => 'Informazioni su questo evento',
         'checkContacts'     => 'Controlla i tuoi contatti',
-        'searchDescription' => 'Inserisci il tuo nominativo per vedere quali contatti con :callsign sono stati registrati durante questo evento e se sei idoneo per il diploma.',
+        'searchDescription' => 'Inserisci il tuo nominativo per vedere quali contatti con :callsign sono stati registrati durante questo evento e se sei idoneo per il diploma. Gli ascoltatori SWL possono inserire il loro nominativo SWL per verificare l\'idoneità al diploma SWL.',
         'downloadAdif'      => 'Scarica i QSO (.adif)',
         'requirements'      => 'Requisiti del diploma',
         'minQsos'           => 'QSO minimi',
@@ -57,7 +57,7 @@ return [
         'countingRule'      => 'Regola di conteggio',
         'countingRuleDesc'  => 'Massimo :count QSO conteggiati per combinazione banda/modo.',
         'awardAvailable'    => 'Premi',
-        'awardDesc'         => 'Un diploma PDF è disponibile per il download una volta soddisfatti i requisiti sopra indicati. Cerca il tuo nominativo per verificare la tua idoneità.',
+        'awardDesc'         => 'Un diploma PDF è disponibile per il download una volta soddisfatti i requisiti sopra indicati. Cerca il tuo nominativo per verificare la tua idoneità. Gli ascoltatori SWL possono cercare il loro nominativo SWL per verificare l\'idoneità al diploma SWL.',
         'adminPanel'        => '← Pannello admin',
         'exportAdif'        => 'Esporta tutti i QSO (ADIF)',
         'noContacts'        => 'Nessun contatto trovato per questo nominativo in questo evento.',

@@ -35,7 +35,7 @@ return [
     'event' => [
         'about'             => 'Über dieses Event',
         'checkContacts'     => 'Kontakte prüfen',
-        'searchDescription' => 'Geben Sie Ihr Rufzeichen ein, um zu sehen, welche Kontakte mit :callsign geloggt wurden und ob Sie sich für das Diplom qualifizieren.',
+        'searchDescription' => 'Geben Sie Ihr Rufzeichen ein, um zu sehen, welche Kontakte mit :callsign geloggt wurden und ob Sie sich für das Diplom qualifizieren. SWL-Hörer können ihr SWL-Rufzeichen eingeben, um die SWL-Diplom-Berechtigung zu prüfen.',
         'downloadAdif'      => 'QSOs herunterladen (.adif)',
         'requirements'      => 'Diplom Anforderungen',
         'minQsos'           => 'Mindestanzahl QSOs',
@@ -57,7 +57,7 @@ return [
         'countingRule'      => 'Zählregel',
         'countingRuleDesc'  => 'Maximal :count QSO(s) pro Band/Betriebsart-Kombination gewertet.',
         'awardAvailable'    => 'Auszeichnungen',
-        'awardDesc'         => 'Ein Diplom-PDF steht zum Download bereit, sobald Sie die oben genannten Anforderungen erfüllen. Suchen Sie nach Ihrem Rufzeichen, um Ihre Berechtigung zu prüfen.',
+        'awardDesc'         => 'Ein Diplom-PDF steht zum Download bereit, sobald Sie die oben genannten Anforderungen erfüllen. Suchen Sie nach Ihrem Rufzeichen, um Ihre Berechtigung zu prüfen. SWL-Hörer können ihr SWL-Rufzeichen eingeben, um die SWL-Diplom-Berechtigung zu prüfen.',
         'adminPanel'        => '← Admin-Panel',
         'exportAdif'        => 'Alle QSOs exportieren (ADIF)',
         'noContacts'        => 'Keine Kontakte für dieses Rufzeichen in diesem Event gefunden.',

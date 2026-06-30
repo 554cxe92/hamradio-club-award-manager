@@ -35,7 +35,7 @@ return [
     'event' => [
         'about'             => 'À propos de cet événement',
         'checkContacts'     => 'Vérifier vos contacts',
-        'searchDescription' => 'Entrez votre indicatif pour voir quels contacts avec :callsign ont été enregistrés pendant cet événement et si vous êtes éligible au diplôme.',
+        'searchDescription' => 'Entrez votre indicatif pour voir quels contacts avec :callsign ont été enregistrés pendant cet événement et si vous êtes éligible au diplôme. Les auditeurs SWL peuvent entrer leur indicatif SWL pour vérifier leur éligibilité au diplôme SWL.',
         'downloadAdif'      => 'Télécharger les QSOs (.adif)',
         'requirements'      => 'Conditions du diplôme',
         'minQsos'           => 'QSOs minimum',
@@ -57,7 +57,7 @@ return [
         'countingRule'      => 'Règle de comptage',
         'countingRuleDesc'  => 'Maximum :count QSO(s) comptés par combinaison bande/mode.',
         'awardAvailable'    => 'Récompenses',
-        'awardDesc'         => 'Un diplôme PDF est disponible au téléchargement une fois les conditions ci-dessus remplies. Recherchez votre indicatif pour vérifier votre éligibilité.',
+        'awardDesc'         => 'Un diplôme PDF est disponible au téléchargement une fois les conditions ci-dessus remplies. Recherchez votre indicatif pour vérifier votre éligibilité. Les auditeurs SWL peuvent rechercher leur indicatif SWL pour vérifier leur éligibilité au diplôme SWL.',
         'adminPanel'        => '← Panneau admin',
         'exportAdif'        => 'Exporter tous les QSOs (ADIF)',
         'noContacts'        => 'Aucun contact trouvé pour cet indicatif dans cet événement.',

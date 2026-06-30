@@ -782,9 +782,12 @@ function renderResults(data) {
         </div>`;
     }
 
-    // No QSOs — show requirement hint then stop (matrix table has nothing to show)
+    // No QSOs — show requirement hint then stop (matrix table has nothing to show).
+    // Skip the "no contacts" message when SWL entries were found (SWL block already explains).
     if (data.count === 0) {
-        html += `<p class="text-sm text-gray-400">${_t.noContacts}</p>`;
+        if (!data.swl_diploma) {
+            html += `<p class="text-sm text-gray-400">${_t.noContacts}</p>`;
+        }
         return html;
     }
 

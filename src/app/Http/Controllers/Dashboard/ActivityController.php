@@ -273,6 +273,7 @@ class ActivityController extends Controller
             'band'        => $qso->band,
             'mode'        => $qso->mode,
             'qso_date'    => $qso->qso_date,
+            'profile_id'  => $qso->log->profile_id ?? null,
             'event'       => $qso->log->event ?? null,
             'user'        => $qso->log->profile ?? null,
             'swl_entries' => $qso->swlEntries->map(fn($s) => [

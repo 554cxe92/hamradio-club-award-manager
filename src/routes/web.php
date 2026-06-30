@@ -38,6 +38,7 @@ use App\Http\Controllers\Dashboard\LogbookController;
 use App\Http\Controllers\Dashboard\QsoNotesController;
 use App\Http\Controllers\Dashboard\SessionController;
 use App\Http\Controllers\Dashboard\PropagationController;
+use App\Http\Controllers\Dashboard\SwlManualEntryController;
 use App\Http\Controllers\Dashboard\UploadsController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
@@ -101,6 +102,8 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::patch ('/swl/{swl}',     [LogbookController::class, 'updateSwl'])->name('swl.update');
         Route::delete('/swl/{swl}',     [LogbookController::class, 'destroySwl'])->name('swl.destroy');
         Route::delete('/qso/{qso}',     [LogbookController::class, 'destroy'])->name('qso.destroy');
+        Route::get   ('/swl/entry',     [SwlManualEntryController::class, 'show'])->name('swl.entry');
+        Route::post  ('/swl/entry',     [SwlManualEntryController::class, 'store'])->name('swl.entry.store');
 
         // On Air Sessions
         Route::post ('/session/start',        [SessionController::class, 'startSession'])->name('session.start');

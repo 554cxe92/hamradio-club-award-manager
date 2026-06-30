@@ -2488,7 +2488,12 @@
                     <tbody class="divide-y divide-gray-100">
                         <tr>
                             <td class="px-4 py-3 font-mono font-bold text-gray-900 relative">
-                                <span x-text="qso.call"></span>
+                                <div class="flex items-center gap-2">
+                                    <span x-text="qso.call"></span>
+                                    <button @click="openQsoSwlModal(qso.id)"
+                                            class="text-xs text-blue-400 hover:text-blue-600 border border-blue-200 hover:border-blue-400 rounded px-1 py-0.5 font-sans font-normal leading-none"
+                                            title="{{ __('app.swlEntry.addSwl') }}">+SWL</button>
+                                </div>
                                 <template x-if="qso.swl_entries && qso.swl_entries.length > 0">
                                     <span class="absolute w-0.5 bg-blue-300" style="left:1.5rem;top:50%;bottom:0;"></span>
                                 </template>
@@ -2537,6 +2542,50 @@
                     <button @click="adminLogbook.page++; loadAdminLogbook()" :disabled="adminLogbook.current_page >= adminLogbook.last_page"
                             class="px-3 py-1 rounded border border-gray-300 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed">&#8594;</button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- ── Per-QSO Add SWL Modal (admin logbook) ────────────────────────────────── --}}
+    <div x-show="qsoSwlModal.open" x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+         @keydown.escape.window="qsoSwlModal.open = false">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
+            <h2 class="text-lg font-semibold text-gray-800">{{ __('app.swlEntry.addSwl') }}</h2>
+            <div class="grid grid-cols-2 gap-3">
+                <div class="col-span-2">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.swlCall') }} <span class="text-red-500">*</span></label>
+                    <input x-model="qsoSwlModal.swl_call" type="text"
+                           @input="qsoSwlModal.swl_call = $event.target.value.toUpperCase(); qsoSwlModal.error = ''"
+                           placeholder="{{ __('app.logbook.swlPlaceholder') }}"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400 font-mono uppercase"
+                           :class="qsoSwlModal.error ? 'border-red-400' : 'border-gray-300'">
+                    <p x-show="qsoSwlModal.error" x-text="qsoSwlModal.error" class="text-xs text-red-500 mt-1"></p>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.swlRstRcvd') }}</label>
+                    <input x-model="qsoSwlModal.rst_rcvd" type="text" maxlength="10"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.swlName') }}</label>
+                    <input x-model="qsoSwlModal.swl_name" type="text" maxlength="120"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400">
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.logbook.swlQth') }}</label>
+                    <input x-model="qsoSwlModal.swl_qth" type="text" maxlength="120"
+                           class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:ring-2 focus:ring-blue-400">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-1">
+                <button @click="qsoSwlModal.open = false"
+                        class="px-4 py-2 rounded border border-gray-300 text-sm text-gray-700 hover:bg-gray-50">{{ __('app.logbook.cancel') }}</button>
+                <button @click="submitQsoSwl()" :disabled="qsoSwlModal.saving || !qsoSwlModal.swl_call.trim()"
+                        class="px-4 py-2 rounded bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-50">
+                    <span x-show="!qsoSwlModal.saving">{{ __('app.logbook.swlAdd') }}</span>
+                    <span x-show="qsoSwlModal.saving">{{ __('app.logbook.saving') }}</span>
+                </button>
             </div>
         </div>
     </div>
@@ -3345,6 +3394,13 @@ function adminPanel() {
             eventId: '', userId: '', call: '', dateFrom: '', dateTo: '', band: '', mode: '',
             dxccQuery: '', dxccNumber: null, dxccCountriesList: [], dxccSuggestions: [], dxccOpen: false,
             data: [], loading: false, page: 1, current_page: 1, last_page: 1, total: 0,
+        },
+
+        // ── Per-QSO SWL modal
+        qsoSwlModal: {
+            open: false, qsoId: null,
+            swl_call: '', rst_rcvd: '', swl_name: '', swl_qth: '',
+            saving: false, error: '',
         },
 
         // ── SWL Cabrillo import
@@ -4525,6 +4581,32 @@ function adminPanel() {
             } catch (e) {
                 console.error('Failed to load DXCC countries:', e);
             }
+        },
+
+        openQsoSwlModal(qsoId) {
+            this.qsoSwlModal = { open: true, qsoId, swl_call: '', rst_rcvd: '', swl_name: '', swl_qth: '', saving: false, error: '' };
+        },
+        async submitQsoSwl() {
+            if (!this.qsoSwlModal.swl_call.trim()) return;
+            this.qsoSwlModal.saving = true;
+            this.qsoSwlModal.error  = '';
+            try {
+                const data = await this.apiFetch(`/dashboard/qso/${this.qsoSwlModal.qsoId}/swl`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        swl_call: this.qsoSwlModal.swl_call,
+                        rst_rcvd: this.qsoSwlModal.rst_rcvd  || null,
+                        swl_name: this.qsoSwlModal.swl_name  || null,
+                        swl_qth:  this.qsoSwlModal.swl_qth   || null,
+                    }),
+                });
+                const qso = this.adminLogbook.data.find(q => q.id === this.qsoSwlModal.qsoId);
+                if (qso) qso.swl_entries.push({ id: data.id, swl_call: data.call, rst_rcvd: this.qsoSwlModal.rst_rcvd || null, swl_name: this.qsoSwlModal.swl_name || null, swl_qth: this.qsoSwlModal.swl_qth || null, swl_country: null });
+                this.qsoSwlModal.open = false;
+            } catch (e) {
+                this.qsoSwlModal.error = e.message || '{{ addslashes(__('app.logbook.saveError')) }}';
+            }
+            this.qsoSwlModal.saving = false;
         },
 
         // ─── SWL Cabrillo import ─────────────────────────────────────────────

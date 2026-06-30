@@ -105,6 +105,7 @@
                     <a href="{{ route('dashboard.index') }}" class="text-gray-600 hover:text-gray-900">{{ __('app.header.dashboard') }}</a>
                     <a href="{{ route('dashboard.activity.index') }}" class="text-gray-600 hover:text-gray-900 hidden sm:inline">{{ __('app.header.activity') }}</a>
                     <a href="{{ route('dashboard.propagation') }}" class="text-gray-600 hover:text-gray-900 hidden sm:inline">Propagation</a>
+                    <a href="{{ route('dashboard.swl.entry') }}" class="text-gray-600 hover:text-gray-900 hidden sm:inline">{{ __('app.header.swlEntry') }}</a>
 
                     <span class="text-gray-400 hidden sm:inline">|</span>
                     <a href="{{ route('dashboard.profile') }}" class="text-gray-700 hover:text-blue-600 font-semibold transition">

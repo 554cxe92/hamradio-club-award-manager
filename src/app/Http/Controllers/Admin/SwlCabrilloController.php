@@ -3,17 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Qso;
-use App\Models\RejectedSwlEntry;
-use App\Models\SwlEntry;
 use App\Services\CabrilloParser;
+use App\Services\SwlMatchingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 class SwlCabrilloController extends Controller
 {
-    public function upload(Request $request, CabrilloParser $parser): JsonResponse
+    public function upload(Request $request, CabrilloParser $parser, SwlMatchingService $matcher): JsonResponse
     {
         $request->validate([
             'file'     => 'required|file|max:4096',
@@ -47,89 +45,25 @@ class SwlCabrilloController extends Controller
                 continue;
             }
 
-            $baseQuery = fn() => Qso::query()
-                ->join('qso_logs', 'qsos.log_id', '=', 'qso_logs.id')
-                ->where('qsos.call', $row['theircall'])
-                ->where('qsos.band', $row['band'])
-                ->where('qsos.mode', $row['mode'])
-                ->select('qsos.*');
+            $result = $matcher->processRow(
+                swlCall:   $swlCall,
+                theircall: $row['theircall'],
+                band:      $row['band'],
+                mode:      $row['mode'],
+                dt:        $dt,
+                rstRcvd:   $row['rst_rcvd'],
+                swlName:   $swlName,
+                swlQth:    $swlQth,
+                eventId:   $eventId,
+                mycall:    $row['mycall'],
+            );
 
-            $applyEventScope = function ($query) use ($eventId, $row) {
-                if ($eventId) {
-                    $query->where('qso_logs.event_id', $eventId);
-                } elseif ($row['mycall']) {
-                    $query->whereHas('log.event', fn($q) =>
-                        $q->whereRaw('UPPER(callsign) = ?', [strtoupper($row['mycall'])])
-                    );
-                }
-                return $query;
+            match ($result['status']) {
+                'matched'  => $matched++,
+                'skipped'  => $skipped++,
+                'rejected' => $rejected++,
+                default    => null,
             };
-
-            // Try exact match within ±2 minutes
-            $qso = $applyEventScope($baseQuery())
-                ->whereBetween('qsos.qso_date', [
-                    $dt->copy()->subMinutes(2)->toDateTimeString(),
-                    $dt->copy()->addMinutes(2)->toDateTimeString(),
-                ])
-                ->first();
-
-            if ($qso) {
-                $alreadyExists = SwlEntry::where('qso_id', $qso->id)
-                    ->whereRaw('UPPER(swl_call) = ?', [$swlCall])
-                    ->exists();
-
-                if ($alreadyExists) {
-                    $skipped++;
-                    continue;
-                }
-
-                SwlEntry::create([
-                    'qso_id'   => $qso->id,
-                    'swl_call' => $swlCall,
-                    'rst_rcvd' => $row['rst_rcvd'],
-                    'swl_name' => $swlName,
-                    'swl_qth'  => $swlQth,
-                ]);
-
-                $matched++;
-                continue;
-            }
-
-            // No match — find nearest QSO (same call/band/mode, any time) for manual review
-            $nearMatch = $applyEventScope($baseQuery())
-                ->selectRaw('qsos.*, ABS(TIMESTAMPDIFF(SECOND, qsos.qso_date, ?)) as _time_diff', [$dt->toDateTimeString()])
-                ->orderByRaw('_time_diff')
-                ->first();
-
-            // Skip if an identical rejected entry already exists to avoid duplicate spam on re-upload
-            $duplicateRejected = RejectedSwlEntry::whereRaw('UPPER(swl_call) = ?', [$swlCall])
-                ->where('theircall', $row['theircall'])
-                ->where('band', $row['band'])
-                ->where('mode', $row['mode'])
-                ->where('qso_date', $dt->toDateTimeString())
-                ->exists();
-
-            if ($duplicateRejected) {
-                $skipped++;
-                continue;
-            }
-
-            RejectedSwlEntry::create([
-                'swl_call'                     => $swlCall,
-                'swl_name'                     => $swlName,
-                'swl_qth'                      => $swlQth,
-                'theircall'                    => $row['theircall'],
-                'band'                         => $row['band'],
-                'mode'                         => $row['mode'],
-                'qso_date'                     => $dt,
-                'rst_rcvd'                     => $row['rst_rcvd'],
-                'event_id'                     => $eventId,
-                'near_match_qso_id'            => $nearMatch?->id,
-                'near_match_time_diff_seconds' => $nearMatch ? (int) $nearMatch->_time_diff : null,
-                'reject_reason'                => $nearMatch ? RejectedSwlEntry::REASON_TIME_MISMATCH : RejectedSwlEntry::REASON_NO_MATCH,
-            ]);
-
-            $rejected++;
         }
 
         return response()->json([

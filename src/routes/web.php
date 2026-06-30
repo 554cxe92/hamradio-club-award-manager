@@ -20,6 +20,7 @@ use App\Http\Controllers\Admin\SessionAuditController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UserAdminController;
 use App\Http\Controllers\AdifExportController;
+use App\Http\Controllers\EventSwlCabrilloController;
 use App\Http\Controllers\Auth\ChangePasswordController;
 use App\Http\Controllers\DiplomaController;
 use App\Http\Controllers\EventController;
@@ -54,6 +55,7 @@ Route::get('/event/{slug}', [EventController::class, 'show'])->name('event.show'
 Route::get('/event/{slug}/status-image', [StatusController::class, 'onAirImage'])->name('event.status-image');
 Route::get('/search', SearchController::class)->name('search');
 Route::get('/event/{slug}/diploma-pdf', [DiplomaController::class, 'download'])->name('event.diploma-pdf');
+Route::post('/event/{slug}/swl-cabrillo', [EventSwlCabrilloController::class, 'upload'])->name('event.swl-cabrillo');
 
 // QSL PDF stub (Phase 8+)
 Route::get('/event/{slug}/qsl-pdf', fn() => abort(501))->name('event.qsl-pdf');

@@ -281,6 +281,118 @@
         </div>
     </div>
 
+    {{-- ── SWL Cabrillo Upload ───────────────────────────────────────────────── --}}
+    <div x-data="{
+            open: false,
+            loading: false,
+            result: null,
+            error: null,
+            openModal()  { this.open = true; this.result = null; this.error = null; },
+            closeModal() { this.open = false; },
+            async submit(e) {
+                this.loading = true; this.error = null;
+                try {
+                    const resp = await fetch('{{ route('event.swl-cabrillo', $event->slug) }}', {
+                        method: 'POST',
+                        headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
+                        body: new FormData(e.target),
+                    });
+                    const json = await resp.json();
+                    if (!resp.ok) { this.error = json.message || 'Upload failed.'; }
+                    else { this.result = json; e.target.reset(); }
+                } catch (err) {
+                    this.error = err.message;
+                } finally {
+                    this.loading = false;
+                }
+            }
+        }"
+         @keydown.escape.window="closeModal()">
+
+        <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
+            <div class="px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <svg class="w-5 h-5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                    </svg>
+                    <h2 class="text-base font-semibold text-gray-900">{{ __('app.event.swlUploadTitle') }}</h2>
+                </div>
+                <button @click="openModal()"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 bg-purple-600 text-white rounded-lg text-sm font-medium hover:bg-purple-700 transition">
+                    {{ __('app.event.swlUploadBtn') }}
+                </button>
+            </div>
+            <div class="px-6 pb-4">
+                <p class="text-sm text-gray-500">{{ __('app.event.swlUploadDesc') }}</p>
+            </div>
+        </div>
+
+        {{-- Modal --}}
+        <div x-show="open" x-cloak
+             class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+             @click.self="closeModal()">
+            <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4"
+                 x-transition:enter="transition ease-out duration-200"
+                 x-transition:enter-start="opacity-0 scale-95"
+                 x-transition:enter-end="opacity-100 scale-100">
+
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-bold text-gray-900">{{ __('app.event.swlUploadTitle') }}</h2>
+                    <button @click="closeModal()" class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+                </div>
+
+                {{-- Success result --}}
+                <template x-if="result">
+                    <div class="space-y-3">
+                        <div class="bg-green-50 border border-green-200 rounded-lg p-4 space-y-1.5">
+                            <p class="text-sm font-semibold text-green-800"
+                               x-text="'{{ __('app.event.swlUploadFor') }}'.replace(':call', result.swl_call)"></p>
+                            <p class="text-sm text-gray-700"
+                               x-text="`${result.matched} {{ __('app.event.swlUploadMatched') }}`"></p>
+                            <template x-if="result.rejected > 0">
+                                <p class="text-sm text-amber-600"
+                                   x-text="`${result.rejected} {{ __('app.event.swlUploadRejected') }}`"></p>
+                            </template>
+                            <template x-if="result.skipped > 0">
+                                <p class="text-sm text-gray-400"
+                                   x-text="`${result.skipped} {{ __('app.event.swlUploadSkipped') }}`"></p>
+                            </template>
+                        </div>
+                        <button @click="result = null"
+                                class="text-sm text-purple-600 hover:text-purple-800 underline">
+                            {{ __('app.event.swlUploadAnother') }}
+                        </button>
+                    </div>
+                </template>
+
+                {{-- Form (hidden after successful upload) --}}
+                <template x-if="!result">
+                    <form @submit.prevent="submit($event)" class="space-y-4">
+                        <template x-if="error">
+                            <div class="bg-red-50 border border-red-200 rounded-lg p-3">
+                                <p class="text-sm text-red-700" x-text="error"></p>
+                            </div>
+                        </template>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.event.swlUploadFile') }}</label>
+                            <input type="file" name="file" accept=".cbr,.log,.txt" required
+                                   class="block w-full text-sm text-gray-500
+                                          file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0
+                                          file:text-sm file:font-semibold file:bg-purple-50 file:text-purple-700
+                                          hover:file:bg-purple-100 cursor-pointer">
+                        </div>
+                        <button type="submit" :disabled="loading"
+                                class="w-full py-2 px-4 bg-purple-600 text-white rounded-lg text-sm font-semibold hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
+                            <span x-show="!loading">{{ __('app.event.swlUploadSubmit') }}</span>
+                            <span x-show="loading" x-cloak>{{ __('app.event.swlUploadUploading') }}</span>
+                        </button>
+                    </form>
+                </template>
+
+            </div>
+        </div>
+    </div>
+
     {{-- ── Diploma Conditions (guests + non-operator users only) ────────────── --}}
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm">
         <div class="px-6 py-4 border-b border-gray-100">

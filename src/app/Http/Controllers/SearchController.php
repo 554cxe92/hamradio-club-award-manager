@@ -96,10 +96,11 @@ class SearchController extends Controller
             }
         }
 
-        // SWL diploma eligibility — check if this callsign has SWL observations in the event
+        // SWL diploma eligibility — runs whenever an event is identified, regardless of
+        // whether diploma conditions are configured (SWL entries may still be shown).
         $swlDiploma       = null;
         $swlEligibleModes = [];
-        if ($event && is_array($conditions) && count($conditions) > 0) {
+        if ($event) {
             $swlEntries = SwlEntry::where('swl_call', $callsign)
                 ->whereHas('qso.log', fn($q) => $q->where('event_id', $event->id))
                 ->with('qso:id,band,mode,dxcc,cont')
@@ -114,8 +115,18 @@ class SearchController extends Controller
                     'cont' => $e->qso->cont,
                 ])->toArray();
 
-                $swlDiploma       = $this->diplomaService->checkEligibility($swlQsoData, $conditions, $eventDxccInfo);
-                $swlEligibleModes = $this->diplomaService->eligibleModes($swlQsoData, $conditions, $eventDxccInfo);
+                if (is_array($conditions) && count($conditions) > 0) {
+                    $swlDiploma       = $this->diplomaService->checkEligibility($swlQsoData, $conditions, $eventDxccInfo);
+                    $swlEligibleModes = $this->diplomaService->eligibleModes($swlQsoData, $conditions, $eventDxccInfo);
+                } else {
+                    $swlDiploma = [
+                        'eligible'          => false,
+                        'progress'          => count($swlQsoData) . ' observation(s) logged',
+                        'operator_type'     => 'default',
+                        'counted'           => count($swlQsoData),
+                        'max_per_band_mode' => 0,
+                    ];
+                }
                 $swlDiploma['swl_count'] = count($swlQsoData);
             }
         }

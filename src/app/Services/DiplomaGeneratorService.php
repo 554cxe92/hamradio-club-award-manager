@@ -232,7 +232,7 @@ class DiplomaGeneratorService
             $value = match ($def[$systemKey] ?? '') {
                 'callsign'       => $award->callsign,
                 'award_no'       => sprintf('%04d', $award->award_no),
-                'mode'           => $award->mode ?? '',
+                'mode'           => ($award->award_type === 'swl' ? 'SWL ' : '') . ($award->mode ?? ''),
                 'award_type'     => $award->award_type === 'swl' ? 'SWL' : '',
                 'date'           => $award->issued_at?->format((string) ($def['format'] ?? 'd.m.Y')) ?? '',
                 'event_callsign' => $event->callsign,
@@ -295,7 +295,7 @@ class DiplomaGeneratorService
             $values[$entry['pdf_field']] = match ($entry['system_value']) {
                 'callsign'       => $award->callsign,
                 'award_no'       => 'No. ' . sprintf('%04d', $award->award_no),
-                'mode'           => $award->mode ?? '',
+                'mode'           => ($award->award_type === 'swl' ? 'SWL ' : '') . ($award->mode ?? ''),
                 'award_type'     => $award->award_type === 'swl' ? 'SWL' : '',
                 'date'           => $award->issued_at?->format((string) ($entry['format'] ?? 'd.m.Y')) ?? '',
                 'event_callsign' => $event->callsign,

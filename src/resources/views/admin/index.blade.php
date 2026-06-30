@@ -3638,7 +3638,7 @@ function adminPanel() {
             const res = await fetch(url, { ...options, headers });
             if (!res.ok) {
                 const data = await res.json().catch(() => ({}));
-                throw new Error(data.message || 'API Error');
+                throw new Error(data.message || `HTTP ${res.status}`);
             }
             return res.json();
         },

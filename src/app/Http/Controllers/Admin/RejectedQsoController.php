@@ -9,6 +9,7 @@ use App\Models\RejectedQso;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\DxccLookupService;
+use App\Services\SwlMatchingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -89,7 +90,7 @@ class RejectedQsoController extends Controller
                 if (!$alreadyExists) {
                     $dxcc = $dxccLookup->lookup($rq->call);
 
-                    Qso::create([
+                    $newQso = Qso::create([
                         'log_id'   => $log->id,
                         'call'     => $rq->call,
                         'band'     => $rq->band,
@@ -105,6 +106,8 @@ class RejectedQsoController extends Controller
                         'cqz'      => $dxcc['cqz'] ?? null,
                         'ituz'     => $dxcc['ituz'] ?? null,
                     ]);
+
+                    app(SwlMatchingService::class)->retroMatchForQso($newQso, $rq->event_id);
                 }
 
                 $rq->delete();

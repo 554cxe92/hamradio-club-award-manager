@@ -18,10 +18,7 @@ use App\Models\Profile;
 use App\Models\Qso;
 use App\Models\QsoLog;
 use App\Models\RejectedQso;
-use App\Models\RejectedSwlEntry;
-use App\Models\SwlEntry;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use App\Services\DxccLookupService;
@@ -48,6 +45,7 @@ class AdifUploadService
     public function __construct(
         private AdifParser        $parser,
         private DxccLookupService $dxccLookup,
+        private SwlMatchingService $swlMatcher,
     ) {}
 
     /**
@@ -393,36 +391,7 @@ class AdifUploadService
                     ->get(['id', 'call', 'band', 'mode', 'qso_date']);
 
                 foreach ($newQsos as $qso) {
-                    $dt = Carbon::parse($qso->qso_date);
-
-                    $pending = RejectedSwlEntry::where('event_id', $event->id)
-                        ->where('theircall', $qso->call)
-                        ->where('band', $qso->band)
-                        ->where('mode', $qso->mode)
-                        ->whereBetween('qso_date', [
-                            $dt->copy()->subMinutes(3)->toDateTimeString(),
-                            $dt->copy()->addMinutes(3)->toDateTimeString(),
-                        ])
-                        ->get();
-
-                    foreach ($pending as $rejected) {
-                        $alreadyLinked = SwlEntry::where('qso_id', $qso->id)
-                            ->whereRaw('UPPER(swl_call) = ?', [strtoupper($rejected->swl_call)])
-                            ->exists();
-
-                        if (!$alreadyLinked) {
-                            SwlEntry::create([
-                                'qso_id'   => $qso->id,
-                                'swl_call' => strtoupper($rejected->swl_call),
-                                'rst_rcvd' => $rejected->rst_rcvd,
-                                'swl_name' => $rejected->swl_name,
-                                'swl_qth'  => $rejected->swl_qth,
-                            ]);
-                            $swlRetroMatched++;
-                        }
-
-                        $rejected->delete();
-                    }
+                    $swlRetroMatched += $this->swlMatcher->retroMatchForQso($qso, $event->id);
                 }
             }
 

@@ -9,6 +9,7 @@ use App\Models\OperatorSession;
 use App\Models\Qso;
 use App\Services\CallbookService;
 use App\Services\DxccLookupService;
+use App\Services\SwlMatchingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -239,6 +240,9 @@ class SessionController extends Controller
                 'ituz'    => $dxcc['ituz'],
             ]);
         }
+
+        // 5. Retro-match any pending rejected SWL entries for this QSO
+        app(SwlMatchingService::class)->retroMatchForQso($qso, $eventId);
 
         return response()->json(['ok' => true, 'qso' => $qso]);
     }

@@ -110,4 +110,47 @@ class SwlMatchingService
 
         return ['status' => 'rejected', 'swl_entry' => null, 'rejected_entry' => $rejected];
     }
+
+    /**
+     * Promote any rejected SWL entries that now have a matching QSO within ±3 minutes.
+     * Called after a QSO is persisted by any path (ADIF upload, live logging, admin re-validation).
+     *
+     * @return int Number of rejected entries promoted to swl_entries
+     */
+    public function retroMatchForQso(Qso $qso, int $eventId): int
+    {
+        $dt      = Carbon::parse($qso->qso_date);
+        $matched = 0;
+
+        $pending = RejectedSwlEntry::where('event_id', $eventId)
+            ->where('theircall', $qso->call)
+            ->where('band', $qso->band)
+            ->where('mode', $qso->mode)
+            ->whereBetween('qso_date', [
+                $dt->copy()->subMinutes(3)->toDateTimeString(),
+                $dt->copy()->addMinutes(3)->toDateTimeString(),
+            ])
+            ->get();
+
+        foreach ($pending as $rejected) {
+            $alreadyLinked = SwlEntry::where('qso_id', $qso->id)
+                ->whereRaw('UPPER(swl_call) = ?', [strtoupper($rejected->swl_call)])
+                ->exists();
+
+            if (!$alreadyLinked) {
+                SwlEntry::create([
+                    'qso_id'   => $qso->id,
+                    'swl_call' => strtoupper($rejected->swl_call),
+                    'rst_rcvd' => $rejected->rst_rcvd,
+                    'swl_name' => $rejected->swl_name,
+                    'swl_qth'  => $rejected->swl_qth,
+                ]);
+                $matched++;
+            }
+
+            $rejected->delete();
+        }
+
+        return $matched;
+    }
 }

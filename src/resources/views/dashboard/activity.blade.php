@@ -587,28 +587,22 @@
                         <th class="px-4 py-3 text-left font-medium text-gray-600">Date / Time</th>
                         <th class="px-4 py-3 text-left font-medium text-gray-600">Event</th>
                         <th class="px-4 py-3 text-left font-medium text-gray-600">Operator</th>
+                        <th class="px-4 py-3"></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                     <template x-if="logbook.loading">
-                        <tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">Loading...</td></tr>
+                        <tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">Loading...</td></tr>
                     </template>
                     <template x-if="!logbook.loading && logbook.data.length === 0">
-                        <tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">No QSOs found.</td></tr>
+                        <tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">No QSOs found.</td></tr>
                     </template>
                 </tbody>
                 <template x-for="qso in logbook.data" :key="qso.id">
                     <tbody class="divide-y divide-gray-100">
                         <tr>
                             <td class="px-4 py-3 font-mono font-bold text-gray-900 relative">
-                                <div class="flex items-center gap-2">
-                                    <span x-text="qso.call"></span>
-                                    <template x-if="qso.profile_id === currentProfileId || isAdmin">
-                                        <button @click="openQsoSwlModal(qso.id)"
-                                                class="text-xs text-blue-400 hover:text-blue-600 border border-blue-200 hover:border-blue-400 rounded px-1 py-0.5 font-sans font-normal leading-none"
-                                                title="{{ __('app.swlEntry.addSwl') }}">+SWL</button>
-                                    </template>
-                                </div>
+                                <span x-text="qso.call"></span>
                                 <template x-if="qso.swl_entries && qso.swl_entries.length > 0">
                                     <span class="absolute w-0.5 bg-blue-300" style="left:1.5rem;top:50%;bottom:0;"></span>
                                 </template>
@@ -618,10 +612,23 @@
                             <td class="px-4 py-3 text-gray-600" x-text="qso.qso_date ? qso.qso_date.substring(0, 16) : '—'"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.event?.callsign || '—'"></td>
                             <td class="px-4 py-3 text-gray-600" x-text="qso.user?.callsign || '—'"></td>
+                            <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                                <template x-if="qso.profile_id === currentProfileId || isAdmin">
+                                    <button @click="openQsoSwlModal(qso.id)"
+                                            class="text-blue-500 hover:text-blue-700 p-1 rounded hover:bg-blue-50"
+                                            title="{{ __('app.swlEntry.addSwl') }}">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
+                                            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3z"/>
+                                            <path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
+                                        </svg>
+                                    </button>
+                                </template>
+                            </td>
                         </tr>
                         <template x-for="(swl, swlIdx) in (qso.swl_entries || [])" :key="swl.id">
                             <tr class="bg-blue-50">
-                                <td colspan="6" class="py-1.5 pr-4 text-xs">
+                                <td colspan="7" class="py-1.5 pr-4 text-xs">
                                     <div class="relative flex items-center" style="padding-left:2.5rem;">
                                         <div class="absolute top-0 w-0.5 bg-blue-300"
                                              :style="`left:1.5rem;bottom:${swlIdx < qso.swl_entries.length - 1 ? '0' : '50%'}`"></div>

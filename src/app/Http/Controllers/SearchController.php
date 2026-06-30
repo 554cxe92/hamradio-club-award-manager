@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Event;
 use App\Models\Qso;
+use App\Models\SwlEntry;
 use App\Services\DiplomaService;
 use App\Services\DxccLookupService;
 use Illuminate\Http\JsonResponse;
@@ -69,13 +70,15 @@ class SearchController extends Controller
 
         $count = array_sum(array_map(fn($modes) => array_sum($modes), $matrix));
 
-        // Diploma eligibility
+        $conditions    = $event?->diploma_conditions;
+        $eventDxccInfo = ($event && is_array($conditions) && count($conditions) > 0)
+            ? $this->resolveEventDxccInfo($event)
+            : [];
+
+        // QSO diploma eligibility
         $diploma       = null;
         $eligibleModes = [];
-        $conditions    = $event?->diploma_conditions;
         if (is_array($conditions) && count($conditions) > 0) {
-            $eventDxccInfo = $this->resolveEventDxccInfo($event);
-
             if ($count === 0) {
                 // No QSOs yet: classify via DXCC lookup to show the applicable requirement.
                 $operatorType = $this->diplomaService->classifyCallsign($callsign, $eventDxccInfo);
@@ -93,12 +96,58 @@ class SearchController extends Controller
             }
         }
 
+        // SWL diploma eligibility — runs whenever an event is identified, regardless of
+        // whether diploma conditions are configured (SWL entries may still be shown).
+        $swlDiploma       = null;
+        $swlEligibleModes = [];
+        $swlMatrix        = [];
+        if ($event) {
+            $swlEntries = SwlEntry::where('swl_call', $callsign)
+                ->whereHas('qso.log', fn($q) => $q->where('event_id', $event->id))
+                ->with('qso:id,band,mode,dxcc,cont')
+                ->get();
+
+            if ($swlEntries->isNotEmpty()) {
+                $swlQsoData = $swlEntries->map(fn($e) => [
+                    'band' => $e->qso->band,
+                    'mode' => $e->qso->mode,
+                    'call' => $callsign,
+                    'dxcc' => $e->qso->dxcc,
+                    'cont' => $e->qso->cont,
+                ])->toArray();
+
+                // Build raw band/mode matrix for the SWL observations table
+                foreach ($swlQsoData as $obs) {
+                    $b = $obs['band'] ?? 'Unknown';
+                    $m = $obs['mode'] ?? 'Unknown';
+                    $swlMatrix[$b][$m] = ($swlMatrix[$b][$m] ?? 0) + 1;
+                }
+
+                if (is_array($conditions) && count($conditions) > 0) {
+                    $swlDiploma       = $this->diplomaService->checkEligibility($swlQsoData, $conditions, $eventDxccInfo);
+                    $swlEligibleModes = $this->diplomaService->eligibleModes($swlQsoData, $conditions, $eventDxccInfo);
+                } else {
+                    $swlDiploma = [
+                        'eligible'          => false,
+                        'progress'          => count($swlQsoData) . ' observation(s) logged',
+                        'operator_type'     => 'default',
+                        'counted'           => count($swlQsoData),
+                        'max_per_band_mode' => 0,
+                    ];
+                }
+                $swlDiploma['swl_count'] = count($swlQsoData);
+            }
+        }
+
         return response()->json([
-            'callsign'       => $callsign,
-            'count'          => $count,
-            'matrix'         => $matrix,
-            'diploma'        => $diploma,
-            'eligible_modes' => $eligibleModes,
+            'callsign'           => $callsign,
+            'count'              => $count,
+            'matrix'             => $matrix,
+            'diploma'            => $diploma,
+            'eligible_modes'     => $eligibleModes,
+            'swl_diploma'        => $swlDiploma,
+            'swl_eligible_modes' => $swlEligibleModes,
+            'swl_matrix'         => $swlMatrix,
         ]);
     }
 

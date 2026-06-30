@@ -131,16 +131,6 @@ class LogbookController extends Controller
 
         $swlCall = strtoupper(trim($validated['swl_call']));
 
-        // Reject standard HAM callsign formats (prefix + digit + 2-4 letters, optional /suffix)
-        if (preg_match('/^[A-Z0-9]{1,3}[0-9][A-Z]{2,4}(\/[A-Z0-9]+)?$/', $swlCall)) {
-            return response()->json(['message' => __('app.logbook.swlInvalidCallsign')], 422);
-        }
-
-        // Must contain at least one digit or separator (hyphen/space); SWL formats: HB9-1134, VE2 456
-        if (! preg_match('/[0-9\- ]/', $swlCall)) {
-            return response()->json(['message' => __('app.logbook.swlInvalidCallsign')], 422);
-        }
-
         $swl = SwlEntry::create([
             'qso_id'         => $qso->id,
             'swl_call'       => $swlCall,

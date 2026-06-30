@@ -126,10 +126,6 @@ function renderUploadResult(data, status) {
         ? `<p class="text-sm text-gray-500 mt-1">${data.duplicates} {{ __('app.upload.duplicates', [':count' => '']) }}</p>`
         : '';
 
-    const swlRetro = (data.swl_retro_matched || 0) > 0
-        ? `<p class="text-sm text-purple-700 mt-1">${data.swl_retro_matched} {{ __('app.upload.swlRetroMatched', [':count' => '']) }}</p>`
-        : '';
-
     let modeHtml = '';
     if (data.stats && data.stats.byMode) {
         const pills = Object.entries(data.stats.byMode)
@@ -151,7 +147,7 @@ function renderUploadResult(data, status) {
             <p class="text-green-800 font-semibold">
                 ✓ ${data.imported} {{ __('app.upload.successPrefix') }} ${data.operator_callsign}
             </p>
-            ${warn}${dupes}${swlRetro}
+            ${warn}${dupes}
         </div>
         ${modeHtml}
         ${bandHtml}

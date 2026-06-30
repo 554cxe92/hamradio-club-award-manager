@@ -221,6 +221,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::post  ('/swl/cabrillo',          [SwlCabrilloController::class, 'upload'])->name('swl.cabrillo');
         Route::get   ('/rejected-swl',          [RejectedSwlController::class, 'index'])->name('rejected-swl.index');
         Route::post  ('/rejected-swl/approve',  [RejectedSwlController::class, 'approve'])->name('rejected-swl.approve');
+        Route::post  ('/rejected-swl/rescan',   [RejectedSwlController::class, 'rescan'])->name('rejected-swl.rescan');
         Route::delete('/rejected-swl',          [RejectedSwlController::class, 'destroy'])->name('rejected-swl.destroy');
 
         // Backup

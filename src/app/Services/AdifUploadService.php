@@ -45,7 +45,6 @@ class AdifUploadService
     public function __construct(
         private AdifParser        $parser,
         private DxccLookupService $dxccLookup,
-        private SwlMatchingService $swlMatcher,
     ) {}
 
     /**
@@ -381,21 +380,11 @@ class AdifUploadService
                 ];
             }
 
-            $swlRetroMatched = 0;
-
             if (!empty($qsoRows)) {
                 Qso::insert($qsoRows);
-
-                // Retro-match rejected SWL entries that now have a QSO within ±3 minutes
-                $newQsos = Qso::where('log_id', $log->id)
-                    ->get(['id', 'call', 'band', 'mode', 'qso_date']);
-
-                foreach ($newQsos as $qso) {
-                    $swlRetroMatched += $this->swlMatcher->retroMatchForQso($qso, $event->id);
-                }
             }
 
-            return ['log' => $log, 'imported' => count($qsoRows), 'duplicates' => $duplicates, 'swl_retro_matched' => $swlRetroMatched];
+            return ['log' => $log, 'imported' => count($qsoRows), 'duplicates' => $duplicates];
         });
 
         // ── Stats for immediate display ────────────────────────────────────────
@@ -420,7 +409,6 @@ class AdifUploadService
             'log_id'               => $logId,
             'imported'             => $result['imported'],
             'duplicates'           => $result['duplicates'],
-            'swl_retro_matched'    => $result['swl_retro_matched'],
             'filtered_out'         => $filteredOut,
             'filtered_out_operator'=> $filteredOutOperator,
             'filtered_out_station' => $filteredOutStation,

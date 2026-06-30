@@ -386,6 +386,8 @@ return [
             'btnRescan'       => 'QSOs erneut prüfen',
             'rescanDone'      => ':count Beobachtung(en) zugeordnet und übernommen.',
             'rescanNone'      => 'Keine neuen Übereinstimmungen gefunden.',
+            'callsignMatch'   => 'Im Logbuch',
+            'btnLink'         => 'Verknüpfen & Genehmigen',
             'approveHint'     => 'Nur Einträge mit einem nahen QSO können genehmigt werden.',
             'approved'        => ':count SWL-Eintrag/-Einträge genehmigt.',
             'dismissed'       => ':count Eintrag/-Einträge verworfen.',

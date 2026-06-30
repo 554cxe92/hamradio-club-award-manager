@@ -386,6 +386,8 @@ return [
             'btnRescan'       => 'Riscansiona QSO',
             'rescanDone'      => ':count osservazione/i abbinate e promosse.',
             'rescanNone'      => 'Nessuna nuova corrispondenza trovata.',
+            'callsignMatch'   => 'Nel registro',
+            'btnLink'         => 'Collega & Approva',
             'approveHint'     => 'Solo le voci con un QSO vicino possono essere approvate.',
             'approved'        => ':count voce/voci SWL approvata/e.',
             'dismissed'       => ':count voce/voci eliminata/e.',

@@ -388,6 +388,8 @@ return [
             'btnRescan'       => 'Rescanner les QSOs',
             'rescanDone'      => ':count observation(s) appariée(s) et promue(s).',
             'rescanNone'      => 'Aucune nouvelle correspondance trouvée.',
+            'callsignMatch'   => 'Dans le carnet',
+            'btnLink'         => 'Lier & Approuver',
             'approveHint'     => 'Seules les entrées avec un QSO proche peuvent être approuvées.',
             'approved'        => ':count entrée(s) SWL approuvée(s).',
             'dismissed'       => ':count entrée(s) rejetée(s).',

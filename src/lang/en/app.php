@@ -417,6 +417,8 @@ return [
             'btnRescan'       => 'Rescan QSOs',
             'rescanDone'      => ':count observation(s) matched and promoted.',
             'rescanNone'      => 'No new matches found.',
+            'callsignMatch'   => 'In logbook',
+            'btnLink'         => 'Link & Approve',
             'approveHint'     => 'Only entries with a near-match QSO can be approved.',
             'approved'        => 'Approved :count SWL entry/entries.',
             'dismissed'       => 'Dismissed :count entry/entries.',

@@ -32,28 +32,57 @@ class RejectedSwlController extends Controller
 
         $items = $query->paginate(50);
 
-        $items->through(fn($e) => [
-            'id'                           => $e->id,
-            'swl_call'                     => $e->swl_call,
-            'swl_name'                     => $e->swl_name,
-            'swl_qth'                      => $e->swl_qth,
-            'theircall'                    => $e->theircall,
-            'band'                         => $e->band,
-            'mode'                         => $e->mode,
-            'qso_date'                     => $e->qso_date?->toIso8601String(),
-            'rst_rcvd'                     => $e->rst_rcvd,
-            'event'                        => $e->event,
-            'reject_reason'                => $e->reject_reason,
-            'near_match_time_diff_seconds' => $e->near_match_time_diff_seconds,
-            'near_match_qso'               => $e->nearMatchQso ? [
-                'id'       => $e->nearMatchQso->id,
-                'call'     => $e->nearMatchQso->call,
-                'band'     => $e->nearMatchQso->band,
-                'mode'     => $e->nearMatchQso->mode,
-                'qso_date' => $e->nearMatchQso->qso_date?->toIso8601String(),
-                'event'    => $e->nearMatchQso->log?->event,
-            ] : null,
-        ]);
+        $items->through(function ($e) {
+            $callsignMatches = $e->event_id && $e->theircall
+                ? Qso::join('qso_logs', 'qsos.log_id', '=', 'qso_logs.id')
+                    ->where('qso_logs.event_id', $e->event_id)
+                    ->where('qsos.call', $e->theircall)
+                    ->whereNotExists(fn ($q) => $q
+                        ->from('swl_entries')
+                        ->whereColumn('swl_entries.qso_id', 'qsos.id')
+                        ->whereRaw('UPPER(swl_entries.swl_call) = ?', [strtoupper($e->swl_call)])
+                    )
+                    ->selectRaw('qsos.id, qsos.call, qsos.band, qsos.mode, qsos.qso_date,
+                        ABS(TIMESTAMPDIFF(SECOND, qsos.qso_date, ?)) as time_diff_seconds',
+                        [$e->qso_date?->toDateTimeString() ?? now()->toDateTimeString()])
+                    ->orderBy('time_diff_seconds')
+                    ->get()
+                    ->map(fn ($q) => [
+                        'id'                => $q->id,
+                        'call'              => $q->call,
+                        'band'              => $q->band,
+                        'mode'              => $q->mode,
+                        'qso_date'          => $q->qso_date instanceof \Carbon\Carbon
+                            ? $q->qso_date->toIso8601String()
+                            : (string) $q->qso_date,
+                        'time_diff_seconds' => (int) $q->time_diff_seconds,
+                    ])
+                : collect();
+
+            return [
+                'id'                           => $e->id,
+                'swl_call'                     => $e->swl_call,
+                'swl_name'                     => $e->swl_name,
+                'swl_qth'                      => $e->swl_qth,
+                'theircall'                    => $e->theircall,
+                'band'                         => $e->band,
+                'mode'                         => $e->mode,
+                'qso_date'                     => $e->qso_date?->toIso8601String(),
+                'rst_rcvd'                     => $e->rst_rcvd,
+                'event'                        => $e->event,
+                'reject_reason'                => $e->reject_reason,
+                'near_match_time_diff_seconds' => $e->near_match_time_diff_seconds,
+                'near_match_qso'               => $e->nearMatchQso ? [
+                    'id'       => $e->nearMatchQso->id,
+                    'call'     => $e->nearMatchQso->call,
+                    'band'     => $e->nearMatchQso->band,
+                    'mode'     => $e->nearMatchQso->mode,
+                    'qso_date' => $e->nearMatchQso->qso_date?->toIso8601String(),
+                    'event'    => $e->nearMatchQso->log?->event,
+                ] : null,
+                'callsign_matches'             => $callsignMatches,
+            ];
+        });
 
         return response()->json($items);
     }
@@ -94,6 +123,36 @@ class RejectedSwlController extends Controller
         });
 
         return response()->json(['ok' => true, 'approved' => $approved]);
+    }
+
+    public function link(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'id'     => 'required|integer|exists:rejected_swl_entries,id',
+            'qso_id' => 'required|integer|exists:qsos,id',
+        ]);
+
+        $entry = RejectedSwlEntry::findOrFail($validated['id']);
+
+        DB::transaction(function () use ($entry, $validated) {
+            $alreadyExists = SwlEntry::where('qso_id', $validated['qso_id'])
+                ->whereRaw('UPPER(swl_call) = ?', [strtoupper($entry->swl_call)])
+                ->exists();
+
+            if (! $alreadyExists) {
+                SwlEntry::create([
+                    'qso_id'   => $validated['qso_id'],
+                    'swl_call' => $entry->swl_call,
+                    'rst_rcvd' => $entry->rst_rcvd,
+                    'swl_name' => $entry->swl_name,
+                    'swl_qth'  => $entry->swl_qth,
+                ]);
+            }
+
+            $entry->delete();
+        });
+
+        return response()->json(['ok' => true]);
     }
 
     public function rescan(Request $request): JsonResponse

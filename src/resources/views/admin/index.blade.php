@@ -2812,6 +2812,31 @@
                                     </td>
                                 </tr>
                             </template>
+                            {{-- Callsign-match sub-rows (logbook hits regardless of time) --}}
+                            <template x-if="entry.callsign_matches && entry.callsign_matches.length > 0">
+                                <template x-for="(match, matchIdx) in entry.callsign_matches" :key="match.id">
+                                    <tr class="bg-blue-50">
+                                        <td colspan="8" class="py-1.5 pr-4 text-xs">
+                                            <div class="relative flex items-center justify-between" style="padding-left:2.5rem;">
+                                                <div class="absolute w-0.5 bg-blue-300"
+                                                     :style="matchIdx < entry.callsign_matches.length - 1 ? 'left:1.5rem;top:0;bottom:0' : 'left:1.5rem;top:0;bottom:50%'"></div>
+                                                <div class="absolute h-0.5 bg-blue-300" style="left:1.5rem;top:50%;width:1rem;transform:translateY(-50%)"></div>
+                                                <span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                                    <span class="bg-blue-100 text-blue-700 font-semibold px-1.5 py-0.5 rounded">{{ __('app.admin.rejectedSwl.callsignMatch') }}</span>
+                                                    <span class="font-mono font-semibold text-blue-800" x-text="match.call"></span>
+                                                    <span class="text-gray-500" x-text="(match.band ?? '—') + ' ' + (match.mode ?? '—')"></span>
+                                                    <span class="text-gray-500" x-text="match.qso_date ? match.qso_date.substring(0,16).replace('T',' ') : '—'"></span>
+                                                    <span class="text-blue-600 font-medium" x-text="'Δ ' + match.time_diff_seconds + 's'"></span>
+                                                </span>
+                                                <button @click="linkRejectedSwl(entry.id, match.id)"
+                                                        class="shrink-0 ml-4 px-2 py-0.5 text-xs bg-blue-600 text-white rounded hover:bg-blue-700">
+                                                    {{ __('app.admin.rejectedSwl.btnLink') }}
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </template>
                         </tbody>
                     </template>
                 </table>
@@ -4719,6 +4744,18 @@ function adminPanel() {
                 }
             } catch (e) {
                 console.error('rescanRejectedSwl', e);
+            }
+        },
+
+        async linkRejectedSwl(entryId, qsoId) {
+            try {
+                const res = await this.apiFetch('{{ route('admin.rejected-swl.link') }}', {
+                    method: 'POST',
+                    body: JSON.stringify({ id: entryId, qso_id: qsoId }),
+                });
+                if (res.ok) this.loadRejectedSwl();
+            } catch (e) {
+                console.error('linkRejectedSwl', e);
             }
         },
 

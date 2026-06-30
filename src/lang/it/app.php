@@ -34,7 +34,7 @@ return [
 
     'event' => [
         'about'             => 'Informazioni su questo evento',
-        'checkContacts'     => 'Controlla i tuoi contatti',
+        'checkContacts'     => 'Controlla contatti & idoneità SWL',
         'searchDescription' => 'Inserisci il tuo nominativo per vedere quali contatti con :callsign sono stati registrati durante questo evento e se sei idoneo per il diploma. Gli ascoltatori SWL possono inserire il loro nominativo SWL per verificare l\'idoneità al diploma SWL.',
         'downloadAdif'      => 'Scarica i QSO (.adif)',
         'requirements'      => 'Requisiti del diploma',
@@ -53,7 +53,7 @@ return [
         'selectDiplomas'    => 'Seleziona i diplomi da scaricare',
         'downloadSelected'  => 'Scarica selezionati',
         'search'            => 'Cerca',
-        'searchPlaceholder' => 'es. HB9XYZ',
+        'searchPlaceholder' => 'es. HB9XYZ o HB9-001-SWL',
         'countingRule'      => 'Regola di conteggio',
         'countingRuleDesc'  => 'Massimo :count QSO conteggiati per combinazione banda/modo.',
         'awardAvailable'    => 'Premi',

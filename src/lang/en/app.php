@@ -35,7 +35,7 @@ return [
 
     'event' => [
         'about'             => 'About this event',
-        'checkContacts'     => 'Check your contacts',
+        'checkContacts'     => 'Check contacts & SWL eligibility',
         'searchDescription' => 'Enter your callsign to see which contacts with :callsign were logged during this event and whether you qualify for the diploma. SWL listeners can enter their SWL callsign to check SWL diploma eligibility.',
         'downloadAdif'      => 'Download QSOs (.adif)',
         'requirements'      => 'Diploma Requirements',
@@ -54,7 +54,7 @@ return [
         'selectDiplomas'    => 'Select diplomas to download',
         'downloadSelected'  => 'Download Selected',
         'search'            => 'Search',
-        'searchPlaceholder' => 'e.g. HB9XYZ',
+        'searchPlaceholder' => 'e.g. HB9XYZ or HB9-001-SWL',
         'countingRule'      => 'Counting rule',
         'countingRuleDesc'  => 'Maximum :count QSO(s) counted per band/mode combination.',
         'awardAvailable'    => 'Awards',

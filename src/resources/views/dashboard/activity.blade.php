@@ -464,6 +464,16 @@
 
     {{-- ── Logbook tab ─────────────────────────────────────────────────────────── --}}
     <div x-show="activeTab === 'logbook'" x-cloak>
+        <div class="flex items-center gap-4 mb-4">
+            <label class="inline-flex items-center gap-1.5 text-sm text-gray-700 cursor-pointer">
+                <input type="radio" x-model="logbook.view" value="qso" @change="logbook.page = 1; loadLogbook()">
+                <span>QSO Logs</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 text-sm text-gray-700 cursor-pointer">
+                <input type="radio" x-model="logbook.view" value="swl" @change="logbook.page = 1; loadLogbook()">
+                <span>SWL Logs</span>
+            </label>
+        </div>
         <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
             <div class="flex flex-wrap gap-3 items-end">
                 <div>
@@ -571,7 +581,7 @@
 
         <div class="flex items-center gap-2 mb-3 px-1 text-sm text-gray-600" x-show="!logbook.loading || logbook.total > 0">
             <span class="font-semibold text-gray-800" x-text="logbook.total"></span>
-            <span>QSOs</span>
+            <span x-text="logbook.view === 'swl' ? 'SWL logs' : 'QSOs'"></span>
             <template x-if="logbookIsFiltered && logbook.totalAll > 0 && logbook.totalAll !== logbook.total">
                 <span class="text-gray-400">(<span x-text="logbook.totalAll"></span> total without filter)</span>
             </template>
@@ -581,7 +591,7 @@
             <table class="min-w-full divide-y divide-gray-200 text-sm">
                 <thead class="bg-gray-50">
                     <tr>
-                        <th class="px-4 py-3 text-left font-medium text-gray-600">Call</th>
+                        <th class="px-4 py-3 text-left font-medium text-gray-600" x-text="logbook.view === 'swl' ? 'SWL Call' : 'Call'"></th>
                         <th class="px-4 py-3 text-left font-medium text-gray-600">Band</th>
                         <th class="px-4 py-3 text-left font-medium text-gray-600">Mode</th>
                         <th class="px-4 py-3 text-left font-medium text-gray-600">Date / Time</th>
@@ -595,9 +605,10 @@
                         <tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">Loading...</td></tr>
                     </template>
                     <template x-if="!logbook.loading && logbook.data.length === 0">
-                        <tr><td colspan="7" class="px-4 py-8 text-center text-gray-400">No QSOs found.</td></tr>
+                        <tr><td colspan="7" class="px-4 py-8 text-center text-gray-400" x-text="logbook.view === 'swl' ? 'No SWL logs found.' : 'No QSOs found.'"></td></tr>
                     </template>
                 </tbody>
+                <template x-if="logbook.view === 'qso'">
                 <template x-for="qso in logbook.data" :key="qso.id">
                     <tbody class="divide-y divide-gray-100">
                         <tr>
@@ -655,9 +666,58 @@
                         </template>
                     </tbody>
                 </template>
+                </template>
+                <template x-if="logbook.view === 'swl'">
+                <template x-for="swl in logbook.data" :key="swl.id">
+                    <tbody class="divide-y divide-gray-100">
+                        <tr>
+                            <td class="px-4 py-3 relative" colspan="6">
+                                <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                    <span class="font-mono font-bold text-blue-700" x-text="swl.swl_call"></span>
+                                    <template x-if="swl.swl_name">
+                                        <span class="text-blue-500 text-xs" x-text="'— ' + swl.swl_name"></span>
+                                    </template>
+                                    <template x-if="swl.swl_qth">
+                                        <span class="text-blue-400 text-xs" x-text="'(' + swl.swl_qth + ')'"></span>
+                                    </template>
+                                    <template x-if="swl.rst_rcvd">
+                                        <span class="text-gray-500 text-xs">RST <span class="font-mono" x-text="swl.rst_rcvd"></span></span>
+                                    </template>
+                                    <template x-if="swl.swl_country">
+                                        <span class="text-gray-500 text-xs" x-text="swl.swl_country"></span>
+                                    </template>
+                                </div>
+                                <template x-if="swl.qso">
+                                    <span class="absolute w-0.5 bg-gray-300" style="left:1.5rem;top:50%;bottom:0;"></span>
+                                </template>
+                            </td>
+                            <td class="px-4 py-2.5"></td>
+                        </tr>
+                        <template x-if="swl.qso">
+                            <tr class="bg-gray-50">
+                                <td colspan="7" class="py-1.5 pr-4 text-xs">
+                                    <div class="relative flex items-center" style="padding-left:2.5rem;">
+                                        <div class="absolute top-0 w-0.5 bg-gray-300" style="left:1.5rem;bottom:50%;"></div>
+                                        <div class="absolute h-0.5 bg-gray-300" style="left:1.5rem;top:50%;width:1rem;transform:translateY(-50%)"></div>
+                                        <span class="inline-flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                                            <span class="bg-gray-200 text-gray-600 font-semibold px-1.5 py-0.5 rounded">QSO</span>
+                                            <span class="font-mono font-semibold text-gray-800" x-text="swl.qso.call"></span>
+                                            <span class="text-gray-500" x-text="swl.qso.band"></span>
+                                            <span class="text-gray-500" x-text="swl.qso.mode"></span>
+                                            <span class="text-gray-500" x-text="swl.qso.qso_date ? swl.qso.qso_date.substring(0, 16) : '—'"></span>
+                                            <span class="text-gray-500" x-text="swl.qso.event?.callsign || '—'"></span>
+                                            <span class="text-gray-500" x-text="swl.qso.user?.callsign || '—'"></span>
+                                        </span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </template>
+                </template>
             </table>
             <div x-show="logbook.last_page > 1" class="px-4 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between text-sm text-gray-600">
-                <span>{{ __('app.admin.page') }} <span x-text="logbook.current_page"></span> {{ __('app.admin.of') }} <span x-text="logbook.last_page"></span> &mdash; <span x-text="logbook.total"></span> QSOs</span>
+                <span>{{ __('app.admin.page') }} <span x-text="logbook.current_page"></span> {{ __('app.admin.of') }} <span x-text="logbook.last_page"></span> &mdash; <span x-text="logbook.total"></span> <span x-text="logbook.view === 'swl' ? 'SWL logs' : 'QSOs'"></span></span>
                 <div class="flex gap-2">
                     <button @click="logbook.page--; loadLogbook()" :disabled="logbook.current_page <= 1"
                             class="px-3 py-1 rounded border border-gray-300 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed">&#8592;</button>
@@ -760,6 +820,7 @@ function activityPanel() {
 
         // ── Logbook
         logbook: {
+            view: 'qso',
             eventId: '', userId: '', call: '', dateFrom: '', dateTo: '', band: '', mode: '',
             dxccQuery: '', dxccNumber: null, dxccCountriesList: [], dxccSuggestions: [], dxccOpen: false,
             data: [], loading: false, page: 1, current_page: 1, last_page: 1, total: 0, totalAll: 0,
@@ -781,28 +842,35 @@ function activityPanel() {
                 if (['stats','sessions','logbook'].includes(h)) this.activeTab = h;
             });
 
-            this.loadStats();
-
             this.$watch('activeTab', (tab) => {
                 window.location.hash = tab;
-                if (tab === 'stats') {
-                    this.loadStats();
-                }
-                if (tab === 'sessions' && !this._sessionsInitLoaded) {
-                    this._sessionsInitLoaded = true;
-                    if (this.sessionsEventIds.length > 0) this.sessionsLoad();
-                }
-                if (tab === 'logbook' && !this._logbookInitLoaded) {
-                    this._logbookInitLoaded = true;
-                    this.loadDxccCountries();
-                    this.loadLogbook();
-                }
+                this.onTabActivated(tab);
             });
+
+            // $watch only fires on later changes, not for the value already
+            // set above from the URL hash — run once here so deep-linking to
+            // e.g. #logbook or #sessions actually loads that tab's data.
+            this.onTabActivated(this.activeTab);
 
             this._sessionsGanttIv = setInterval(() => {
                 const d = new Date();
                 this.sessionsGanttNowPct = (d.getUTCHours() + d.getUTCMinutes() / 60) / 24 * 100;
             }, 60000);
+        },
+
+        onTabActivated(tab) {
+            if (tab === 'stats') {
+                this.loadStats();
+            }
+            if (tab === 'sessions' && !this._sessionsInitLoaded) {
+                this._sessionsInitLoaded = true;
+                if (this.sessionsEventIds.length > 0) this.sessionsLoad();
+            }
+            if (tab === 'logbook' && !this._logbookInitLoaded) {
+                this._logbookInitLoaded = true;
+                this.loadDxccCountries();
+                this.loadLogbook();
+            }
         },
 
         async apiFetch(url, options = {}) {
@@ -984,7 +1052,7 @@ function activityPanel() {
             this.logbook.loading = true;
             const wasFiltered = this.logbookIsFiltered;
             try {
-                const params = new URLSearchParams({ page: this.logbook.page });
+                const params = new URLSearchParams({ page: this.logbook.page, view: this.logbook.view });
                 if (this.logbook.eventId)   params.set('event_id',  this.logbook.eventId);
                 if (this.logbook.userId)     params.set('user_id',   this.logbook.userId);
                 if (this.logbook.dateFrom)   params.set('date_from', this.logbook.dateFrom);

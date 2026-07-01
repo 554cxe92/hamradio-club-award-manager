@@ -20,6 +20,7 @@ use App\Models\OperatorSession;
 use App\Models\Profile;
 use App\Models\Qso;
 use App\Models\QsoLog;
+use App\Models\SwlEntry;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -235,6 +236,13 @@ class ActivityController extends Controller
 
     public function logbook(Request $request): JsonResponse
     {
+        return $request->query('view') === 'swl'
+            ? $this->swlLogbook($request)
+            : $this->qsoLogbook($request);
+    }
+
+    private function qsoLogbook(Request $request): JsonResponse
+    {
         $user       = $request->user();
         $allowedIds = $this->allowedEventIds($user);
 
@@ -287,6 +295,58 @@ class ActivityController extends Controller
         ]);
 
         return response()->json($qsos);
+    }
+
+    private function swlLogbook(Request $request): JsonResponse
+    {
+        $user       = $request->user();
+        $allowedIds = $this->allowedEventIds($user);
+
+        $query = SwlEntry::with(['qso.log.profile', 'qso.log.event:id,callsign,slug'])
+            ->join('qsos', 'swl_entries.qso_id', '=', 'qsos.id')
+            ->join('qso_logs', 'qsos.log_id', '=', 'qso_logs.id')
+            ->whereIn('qso_logs.event_id', $allowedIds)
+            ->orderByDesc('qsos.qso_date');
+
+        if ($request->filled('event_id') && in_array((int) $request->event_id, $allowedIds)) {
+            $query->where('qso_logs.event_id', $request->integer('event_id'));
+        }
+        if ($request->filled('user_id'))   $query->where('qso_logs.profile_id', $request->integer('user_id'));
+        if ($request->filled('date_from')) $query->where('qsos.qso_date', '>=', $request->date_from);
+        if ($request->filled('date_to'))   $query->where('qsos.qso_date', '<=', $request->date_to);
+        if ($request->filled('band'))      $query->where('qsos.band', $request->band);
+        if ($request->filled('mode'))      $query->where('qsos.mode', $request->mode);
+        if ($request->filled('dxcc'))      $query->where('qsos.dxcc', $request->integer('dxcc'));
+        if ($request->filled('call')) {
+            $search = '%' . strtoupper($request->call) . '%';
+            $query->where(function ($q) use ($search) {
+                $q->whereRaw('UPPER(qsos.call) LIKE ?', [$search])
+                  ->orWhereRaw('UPPER(swl_entries.swl_call) LIKE ?', [$search]);
+            });
+        }
+
+        $entries = $query->select('swl_entries.*')->paginate(100);
+
+        $entries->through(fn($swl) => [
+            'id'          => $swl->id,
+            'swl_call'    => $swl->swl_call,
+            'rst_rcvd'    => $swl->rst_rcvd,
+            'swl_name'    => $swl->swl_name,
+            'swl_qth'     => $swl->swl_qth,
+            'swl_country' => $swl->swl_country,
+            'qso'         => [
+                'id'         => $swl->qso->id,
+                'call'       => $swl->qso->call,
+                'band'       => $swl->qso->band,
+                'mode'       => $swl->qso->mode,
+                'qso_date'   => $swl->qso->qso_date,
+                'profile_id' => $swl->qso->log->profile_id ?? null,
+                'event'      => $swl->qso->log->event ?? null,
+                'user'       => $swl->qso->log->profile ?? null,
+            ],
+        ]);
+
+        return response()->json($entries);
     }
 
     public function dxccCountries(): JsonResponse

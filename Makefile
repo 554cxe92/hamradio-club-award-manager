@@ -1,14 +1,25 @@
 # ── HAM Radio Club Award Manager — Makefile ───────────────────────────────
 #
-# All commands run inside Docker. Never run PHP/Composer/npm on the host.
+# All commands run inside Docker. Never run PHP/Composer on the host.
+# (There is no npm/Vite build step — frontend assets load from CDN. See CLAUDE.md.)
+#
+# Every target below also carries an inline `## ` doc comment; run
+# `make help` (or just `make`, the default goal) to print an always-current,
+# auto-generated list straight from those comments.
 #
 # SETUP
 #   make init              Copy .env.example to .env (first-time only)
-#   make up                Build + start all containers, tail app logs
+#   make up                Build (if needed) + start all containers, tail app logs
 #   make down              Stop all containers
-#   make build             Rebuild Docker images
+#   make build             Build Docker images (incremental)
+#   make rebuild           Force-rebuild all Docker images (no cache)
 #   make restart           Restart the app container only
 #   make fresh             Destroy containers + volumes, start from scratch
+#
+# LOGS
+#   make logs              Tail all container logs
+#   make logs-app          Tail PHP-FPM logs only
+#   make logs-nginx        Tail nginx logs only
 #
 # SHELL ACCESS
 #   make shell             Bash in app container (www-data)
@@ -21,26 +32,25 @@
 #   make migrate-fresh     Drop all tables + re-migrate
 #   make migrate-fresh-seed  Fresh migrate + seed
 #   make seed              Run seeders only
+#   make seed-large        Seed a realistic 4-week special event (SEED_QSOS=N to override QSO count, default 6000)
+#   make dev-reset         Wipe DB and create a single admin user (HB9ADM / Admin1234!) — clean slate for dev
+#   make adif              Fresh DB + diploma test QSOs (CALL=<callsign> COUNT=<n>, defaults HB9XYZ / 200)
 #   make tinker            Laravel REPL
 #   make cache-clear       Clear all caches (optimize:clear)
 #   make route-list        List registered routes
 #
-# COMPOSER / NPM
+# COMPOSER
 #   make composer CMD="…"  Run any composer command
 #   make composer-install  Install all Composer dependencies
-#   make npm CMD="…"       Run any npm command
-#   make npm-install       Install npm dependencies
-#   make npm-dev           Start Vite dev server (hot reload)
-#   make npm-build         Build production assets
-#
-# LOGS
-#   make logs              Tail all container logs
-#   make logs-app          Tail PHP-FPM logs only
-#   make logs-nginx        Tail nginx logs only
 #
 # TESTING
-#   make test-db           Create hb9vc_logbook_test database (run once; also called automatically by test targets)
-#   make sync-test-db      Copy hb9vc_logbook into hb9vc_logbook_test
+#   make test-db           Create the test database (run once; also called automatically by the test targets below)
+#   make sync-test-db      Copy the main app DB into the test DB
+#   make test-db-backup    Snapshot the current test DB so test runs can restore it afterward
+#   make test-db-restore   Restore the snapshotted test DB after a test run
+#   make test-db-schema    Ensure the test DB schema exists (used before dataset generation or tests)
+#   make cty-fetch         Download the latest Big CTY.dat and rebuild DxccLookupService::PREFIXES
+#   make test-dataset      Build a non-destructive aggregate diploma test dataset for all configured events
 #   make test              Run all PHPUnit tests and restore the test DB snapshot afterward
 #   make test-unit         Run unit tests only and restore the test DB snapshot afterward
 #   make test-full         Run unit tests, then feature/integration tests, and restore the test DB snapshot afterward
@@ -88,9 +98,17 @@
 #                          Useful for deploying to different environments (staging,
 #                          production) with separate FTP credentials.
 #
+# HELP
+#   make help              Print this same target list, generated from the
+#                          `## ` doc comment on each target (always in sync).
+#
 # ─────────────────────────────────────────────────────────────────────────
 
-.PHONY: init up down build logs shell artisan composer migrate migrate-fresh seed seed-large dev-reset adif tinker test-db sync-test-db test-db-backup test-db-restore test-db-schema test test-unit test-full test-dataset clean-data cty-fetch font tag deploy fresh
+.PHONY: init build rebuild up down restart logs logs-app logs-nginx shell shell-root db-shell \
+        artisan migrate migrate-fresh migrate-fresh-seed seed seed-large dev-reset adif tinker \
+        cache-clear route-list composer composer-install \
+        test-db sync-test-db test-db-backup test-db-restore test-db-schema cty-fetch test-dataset \
+        test test-unit test-full test-filter clean-data font tag deploy fresh help
 
 # Load stack versions from versions.env
 include versions.env

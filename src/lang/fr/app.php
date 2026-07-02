@@ -67,6 +67,7 @@ return [
         'swlUploadTitle'        => 'Soumettre un log SWL',
         'swlUploadBtn'          => 'Télécharger Cabrillo',
         'swlUploadDesc'         => 'Auditeur SWL ? Téléchargez votre fichier Cabrillo pour enregistrer vos observations pour cet événement. Votre indicatif est lu automatiquement depuis l\'en-tête du fichier.',
+        'swlUploadInfo'         => 'Chaque ligne Cabrillo doit signaler un contact bidirectionnel réel : THEIRCALL doit être la station que :callsign a effectivement travaillée (pas :callsign lui-même), avec la même bande, le même mode et la même heure que ce QSO. Un simple rapport d\'écoute de :callsign ne peut pas être vérifié et sera rejeté.',
         'swlUploadFile'         => 'Fichier Cabrillo (.cbr, .log)',
         'swlUploadSubmit'       => 'Télécharger',
         'swlUploadUploading'    => 'Téléchargement…',

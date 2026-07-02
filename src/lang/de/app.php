@@ -67,6 +67,7 @@ return [
         'swlUploadTitle'        => 'SWL-Log einreichen',
         'swlUploadBtn'          => 'Cabrillo hochladen',
         'swlUploadDesc'         => 'SWL-Hörer? Laden Sie Ihren Cabrillo-Log hoch, um Ihre Beobachtungen für dieses Event einzureichen. Ihr Rufzeichen wird automatisch aus dem Datei-Header gelesen.',
+        'swlUploadInfo'         => 'Jede Cabrillo-Zeile muss einen echten Zweiweg-Kontakt melden: THEIRCALL muss die Station sein, mit der :callsign tatsächlich gearbeitet hat (nicht :callsign selbst), mit demselben Band, derselben Betriebsart und Zeit wie dieser QSO. Eine Meldung, nur :callsign gehört zu haben, kann nicht verifiziert werden und wird abgelehnt.',
         'swlUploadFile'         => 'Cabrillo-Datei (.cbr, .log)',
         'swlUploadSubmit'       => 'Hochladen',
         'swlUploadUploading'    => 'Hochladen…',

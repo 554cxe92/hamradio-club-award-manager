@@ -67,6 +67,7 @@ return [
         'swlUploadTitle'        => 'Invia log SWL',
         'swlUploadBtn'          => 'Carica Cabrillo',
         'swlUploadDesc'         => 'Sei un ascoltatore SWL? Carica il tuo file Cabrillo per registrare le tue osservazioni per questo evento. Il tuo nominativo viene letto automaticamente dall\'intestazione del file.',
+        'swlUploadInfo'         => 'Ogni riga Cabrillo deve riportare un contatto bidirezionale reale: THEIRCALL deve essere la stazione effettivamente lavorata da :callsign (non :callsign stesso), con la stessa banda, modo e orario di quel QSO. Una semplice segnalazione di aver ascoltato :callsign non può essere verificata e verrà rifiutata.',
         'swlUploadFile'         => 'File Cabrillo (.cbr, .log)',
         'swlUploadSubmit'       => 'Carica',
         'swlUploadUploading'    => 'Caricamento…',

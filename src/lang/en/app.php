@@ -68,6 +68,7 @@ return [
         'swlUploadTitle'        => 'Submit SWL Log',
         'swlUploadBtn'          => 'Upload Cabrillo',
         'swlUploadDesc'         => 'SWL listener? Upload your Cabrillo log to record your observations for this event. Your callsign is read automatically from the file header.',
+        'swlUploadInfo'         => 'Each Cabrillo line must report a real two-way contact: THEIRCALL must be the station :callsign actually worked (not :callsign itself), matching the exact band, mode and time of that QSO. A report of simply hearing :callsign transmitting cannot be verified and will be rejected.',
         'swlUploadFile'         => 'Cabrillo file (.cbr, .log)',
         'swlUploadSubmit'       => 'Upload',
         'swlUploadUploading'    => 'Uploading…',

@@ -373,6 +373,9 @@
                                 <p class="text-sm text-red-700" x-text="error"></p>
                             </div>
                         </template>
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                            <p class="text-xs text-blue-800">{{ __('app.event.swlUploadInfo', ['callsign' => $event->callsign]) }}</p>
+                        </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">{{ __('app.event.swlUploadFile') }}</label>
                             <input type="file" name="file" accept=".cbr,.log,.txt" required

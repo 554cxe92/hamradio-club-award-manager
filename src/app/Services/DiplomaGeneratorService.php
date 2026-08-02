@@ -258,6 +258,14 @@ class DiplomaGeneratorService
             $this->applyFont($pdf, $def['font'] ?? '', $fieldSize, $defaultFont);
             $pdf->SetTextColor(...$fieldColor);
 
+            // Auto-fit: shrink font if text exceeds field box width ($w > 0).
+            if ($w > 0) {
+                $fieldSize = $this->autoFitFont($pdf, $text, $w, $fieldSize, $def['font'] ?? '', $defaultFont);
+                $fontSizeMm = $fieldSize * (25.4 / 72.0);
+                $renderY    = $h > 0 ? $y + max(0.0, ($h - $fontSizeMm) / 2.0) : $y;
+                $cellH      = $h > 0 ? $fontSizeMm : 0;
+            }
+
             if ($w > 0 && $fieldSpacing <= 0) {
                 // Field box without spacing: Cell($w) gives correct L/C/R alignment.
                 $pdf->SetXY($x, $renderY);
@@ -346,6 +354,40 @@ class DiplomaGeneratorService
             $pdf->Cell(0, 0, $ch, 0, 0, 'L', false);
             $curX += $pdf->GetStringWidth($ch) + $spacing;
         }
+    }
+
+    /**
+     * Shrink font size until $text fits within $maxWidthMm.
+     *
+     * Steps down from $startSize in 0.5pt increments until GetStringWidth($text) <= $maxWidthMm,
+     * or until the font reaches the minimum size ($minSize, default 4pt).
+     *
+     * @param Fpdi $pdf        The PDF writer instance.
+     * @param string $text     The text to measure.
+     * @param float $maxWidthMm Maximum width in mm the text must fit within.
+     * @param float $startSize  Starting font size in pt.
+     * @param string $fontName  Field-specific font name (may be empty → use default).
+     * @param string $default   Event-level default font name (passed to applyFont).
+     * @param float $minSize    Minimum allowed font size in pt.
+     * @return float           The final font size in pt after auto-fitting.
+     */
+    private function autoFitFont(Fpdi $pdf, string $text, float $maxWidthMm, float $startSize, string $fontName, string $default, float $minSize = 4.0): float
+    {
+        $size = $startSize;
+        $step = 0.5;
+
+        while ($size >= $minSize) {
+            $this->applyFont($pdf, $fontName, $size, $default);
+            $width = $pdf->GetStringWidth($text);
+            if ($width <= $maxWidthMm) {
+                return $size;
+            }
+            $size -= $step;
+        }
+
+        // Return final size even if it doesn't fit
+        $this->applyFont($pdf, $fontName, $size, $default);
+        return $size;
     }
 
     /**

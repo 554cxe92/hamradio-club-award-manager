@@ -259,20 +259,27 @@ class DiplomaGeneratorService
             $pdf->SetTextColor(...$fieldColor);
 
             // Auto-fit: shrink font if text exceeds field box width ($w > 0).
-            if ($w > 0) {
-                $fieldSize = $this->autoFitFont($pdf, $text, $w, $fieldSize, $def['font'] ?? '', $defaultFont);
+            $fitWidth = $w > 0 ? $w : 0;
+            if ($fitWidth > 0) {
+                $fieldSize = $this->autoFitFont($pdf, $text, $fitWidth, $fieldSize, $def['font'] ?? '', $defaultFont);
                 $fontSizeMm = $fieldSize * (25.4 / 72.0);
                 $renderY    = $h > 0 ? $y + max(0.0, ($h - $fontSizeMm) / 2.0) : $y;
                 $cellH      = $h > 0 ? $fontSizeMm : 0;
             }
 
-            if ($w > 0 && $fieldSpacing <= 0) {
-                // Field box without spacing: Cell($w) gives correct L/C/R alignment.
-                $pdf->SetXY($x, $renderY);
-                $pdf->Cell($w, $cellH, $text, 0, 0, $align, false);
+            // Always use explicit positioning — FPDF Cell() does NOT constrain text width,
+            // so even shrunken text can overflow the field box. writeText() handles alignment
+            // and positioning correctly regardless of whether text exceeds the field.
+            if ($fitWidth > 0) {
+                // Constrained rendering: position based on field box edges.
+                $renderX = match ($align) {
+                    'C'     => $x + $fitWidth / 2,
+                    'R'     => $x + $fitWidth,
+                    default => $x,
+                };
+                $this->writeText($pdf, $renderX, $renderY, $text, $align, 0);
             } else {
                 // Point-based, or field box with character spacing.
-                // For the spacing path renderX = x + w/2 (C) so writeText centres correctly.
                 $renderX = $w > 0
                     ? match ($align) {
                         'C'     => $x + $w / 2,
@@ -359,8 +366,8 @@ class DiplomaGeneratorService
     /**
      * Shrink font size until $text fits within $maxWidthMm.
      *
-     * Steps down from $startSize in 0.5pt increments until GetStringWidth($text) <= $maxWidthMm,
-     * or until the font reaches the minimum size ($minSize, default 4pt).
+     * Steps down from $startSize in 0.25pt increments until GetStringWidth($text) <= $maxWidthMm,
+     * or until the font reaches the minimum size ($minSize, default 3pt).
      *
      * @param Fpdi $pdf        The PDF writer instance.
      * @param string $text     The text to measure.
@@ -371,10 +378,10 @@ class DiplomaGeneratorService
      * @param float $minSize    Minimum allowed font size in pt.
      * @return float           The final font size in pt after auto-fitting.
      */
-    private function autoFitFont(Fpdi $pdf, string $text, float $maxWidthMm, float $startSize, string $fontName, string $default, float $minSize = 4.0): float
+    private function autoFitFont(Fpdi $pdf, string $text, float $maxWidthMm, float $startSize, string $fontName, string $default, float $minSize = 3.0): float
     {
         $size = $startSize;
-        $step = 0.5;
+        $step = 0.25;
 
         while ($size >= $minSize) {
             $this->applyFont($pdf, $fontName, $size, $default);

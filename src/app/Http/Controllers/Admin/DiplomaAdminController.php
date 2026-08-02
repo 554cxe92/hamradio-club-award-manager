@@ -447,7 +447,8 @@ class DiplomaAdminController extends Controller
     {
         abort_if(! $award->pdf_path || ! Storage::disk('uploads')->exists($award->pdf_path), 404, 'PDF not generated yet.');
 
-        $filename = $award->event->slug . '_diploma_' . $award->callsign . '_' . $award->award_no . '.pdf';
+        $safeCallsign = str_replace('/', '-', $award->callsign);
+        $filename = $award->event->slug . '_diploma_' . $safeCallsign . '_' . $award->award_no . '.pdf';
 
         return Storage::disk('uploads')->download($award->pdf_path, $filename, [
             'Content-Type' => 'application/pdf',

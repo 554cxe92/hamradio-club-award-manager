@@ -68,7 +68,8 @@ class DiplomaController extends Controller
 
         $typeSuffix = $awardType === 'swl' ? '_swl' : '';
         $modeSuffix = $mode ? '_' . strtolower($mode) : '';
-        $filename   = $event->slug . '_diploma_' . $callsign . $typeSuffix . $modeSuffix . '.pdf';
+        $safeCallsign = str_replace('/', '-', $callsign);
+        $filename   = $event->slug . '_diploma_' . $safeCallsign . $typeSuffix . $modeSuffix . '.pdf';
 
         return Storage::disk('uploads')->download($path, $filename, [
             'Content-Type' => 'application/pdf',

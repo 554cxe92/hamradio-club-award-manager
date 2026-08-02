@@ -133,7 +133,8 @@ class DiplomaGeneratorService
         }
 
         Storage::disk('uploads')->makeDirectory('diplomas');
-        $filename = 'diplomas/' . $event->slug . '_' . $award->callsign . '_' . $award->award_no . '.pdf';
+        $safeCallsign = str_replace('/', '-', $award->callsign);
+        $filename = 'diplomas/' . $event->slug . '_' . $safeCallsign . '_' . $award->award_no . '.pdf';
         $outPath  = Storage::disk('uploads')->path($filename);
 
         // ── New format: mapping has pdf_field keys ────────────────────────────────

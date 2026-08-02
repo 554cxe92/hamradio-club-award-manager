@@ -148,15 +148,17 @@ class LargeEventSeeder extends Seeder
         'UA9YYY','4X4FR', '5B4AHO','CT1ABC','EI3XYZ','GM4JKL',
         'IS0MNO','IT9ABC','OZ1PQR','TF3STU','RA3VWX','RV9YZA',
         'UT5BCD','UX3EFG','WA1HIJ','WB2KLM','NW5NOP','KG4QRS',
+        'MM/HB9HXG/P', 'MM/HB9ABC/P', 'GM4/JA1XYZ', 'G3/JW1ABC', 'DL1/MM/HB9DEF',
     ];
 
     // ── Deterministic DX test callsigns ───────────────────────────────────────
 
     /**
-     * These 4 callsigns are injected with exact QSO counts so every
+     * Deterministic callsigns injected with exact QSO counts so every
      * diploma criteria branch can be tested from the public search page.
      *
      * Each entry: callsign, continent, DXCC country, QSOs specs, expected result.
+     * Callsigns with '/' (portable/special) test filename sanitization in diploma PDF generation.
      */
     private const DX_TEST = [
         [
@@ -199,6 +201,30 @@ class LargeEventSeeder extends Seeder
                 ['band' => '40m', 'mode' => 'SSB'],   // 1 QSO — threshold is 1 → ELIGIBLE
             ],
             'expected'  => 'ELIGIBLE (1/1 QSOs)',
+        ],
+        [
+            'callsign'  => 'MM/HB9HXG/P',
+            'origin'    => 'Switzerland (portable)',
+            'continent' => 'EU',
+            'category'  => 'sameDxccSameContinent',
+            'qsos'      => [
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '40m', 'mode' => 'SSB'],
+                ['band' => '20m', 'mode' => 'CW'],
+                ['band' => '15m', 'mode' => 'FT8'],
+            ],
+            'expected'  => 'ELIGIBLE (4/4 QSOs; tests "/" in callsign → filename sanitization)',
+        ],
+        [
+            'callsign'  => 'GM4/JA1XYZ/P',
+            'origin'    => 'Japan (portable Scotland)',
+            'continent' => 'EU',
+            'category'  => 'sameContinentDifferentDxcc',
+            'qsos'      => [
+                ['band' => '20m', 'mode' => 'SSB'],
+                ['band' => '40m', 'mode' => 'CW'],
+            ],
+            'expected'  => 'ELIGIBLE (2/1 QSOs; tests "/" in callsign)',
         ],
         [
             'callsign'  => 'VK2TX',

@@ -4,11 +4,44 @@
 @section('content')
 <div class="max-w-5xl mx-auto px-4 py-10 space-y-6" x-data="logbook()">
 
-    <div class="flex items-start justify-between">
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">{{ __('app.logbook.title') }}</h1>
-            <p class="text-sm text-gray-500 mt-1">{{ __('app.logbook.subtitle') }} — <strong>{{ $profileCallsign }}</strong></p>
+            <p class="text-sm text-gray-500 mt-1">
+                @if($viewingOther && $viewedProfile)
+                    Logbook for <span class="font-semibold text-gray-700">{{ $viewedProfile->callsign }}</span>
+                @else
+                    {{ __('app.logbook.subtitle') }} — <strong>{{ $profileCallsign }}</strong>
+                @endif
+            </p>
         </div>
+
+        @if(auth()->user()->isAdmin())
+        <div class="flex items-center gap-3 shrink-0">
+            <form method="GET" action="{{ route('dashboard.logbook') }}" class="flex items-center gap-2">
+                <label class="text-xs font-medium text-gray-500 whitespace-nowrap">View operator:</label>
+                <select name="user_id" onchange="this.form.submit()"
+                        class="border border-gray-300 rounded px-2.5 py-1.5 text-sm text-gray-700 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    <option value="">— My Logbook —</option>
+                    @foreach($allProfiles as $p)
+                        @if(auth()->user()->profile_id !== $p->id)
+                        <option value="{{ $p->id }}" @selected($viewingOther && $viewedProfile && $viewedProfile->id === $p->id)>
+                            {{ $p->callsign }}
+                        </option>
+                        @endif
+                    @endforeach
+                </select>
+            </form>
+            <a href="{{ route('dashboard.index') }}"
+               class="text-xs text-gray-400 hover:text-gray-600 hover:underline flex items-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+                </svg>
+                Dashboard
+            </a>
+        </div>
+        @endif
+
         @if($authorizedEvents->isNotEmpty())
         <button @click="openAdd()"
                 class="px-4 py-2 text-sm bg-indigo-600 text-white rounded hover:bg-indigo-700 font-medium">
@@ -19,7 +52,9 @@
 
     {{-- ── Filter bar ────────────────────────────────────────────────────────── --}}
     <form x-ref="filterForm" method="GET" action="{{ route('dashboard.logbook') }}" class="bg-white rounded-xl border border-gray-200 shadow-sm p-4">
-        @if(request('profile_id'))
+        @if(auth()->user()->isAdmin() && request('user_id'))
+            <input type="hidden" name="user_id" value="{{ request('user_id') }}">
+        @elseif(request('profile_id'))
             <input type="hidden" name="profile_id" value="{{ request('profile_id') }}">
         @endif
         <div class="flex flex-wrap gap-3 items-end">
@@ -99,8 +134,13 @@
             </div>
             {{-- Clear --}}
             <div class="self-end">
+                @if(auth()->user()->isAdmin() && request('user_id'))
+                <a href="{{ route('dashboard.logbook', ['user_id' => request('user_id')]) }}"
+                   class="inline-flex items-center h-8 px-4 text-sm bg-gray-100 text-gray-700 rounded hover:bg-gray-200">{{ __('app.logbook.clearBtn') }}</a>
+                @else
                 <a href="{{ route('dashboard.logbook', request('profile_id') ? ['profile_id' => request('profile_id')] : []) }}"
                    class="inline-flex items-center h-8 px-4 text-sm bg-gray-100 text-gray-700 rounded hover:bg-gray-200">{{ __('app.logbook.clearBtn') }}</a>
+                @endif
             </div>
             {{-- Hidden submit — ensures Enter key always submits the form --}}
             <button type="submit" class="hidden"></button>

@@ -283,7 +283,7 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
             <p class="text-sm text-gray-500">{{ __('app.dashboard.uploadLogDesc') }}</p>
         </a>
 
-        <a href="{{ route('dashboard.logbook') }}"
+        <a href="{{ route('dashboard.logbook', $viewingOther ? ['user_id' => $viewedUser->id] : []) }}"
            class="group bg-white border border-gray-200 rounded-xl p-5 shadow-sm hover:border-blue-300 hover:shadow-md transition">
             <div class="flex items-center gap-3 mb-2">
                 <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">

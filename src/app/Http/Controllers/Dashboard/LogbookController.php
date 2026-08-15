@@ -11,6 +11,7 @@ use App\Models\Profile;
 use App\Models\Qso;
 use App\Models\QsoLog;
 use App\Models\SwlEntry;
+use App\Models\User;
 use App\Services\DxccLookupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,12 +23,22 @@ class LogbookController extends Controller
     {
         $user = $request->user();
 
-        // Admins can view any operator's logbook via ?profile_id=X
-        if ($user->isAdmin() && $request->filled('profile_id')) {
-            $profile = Profile::findOrFail($request->integer('profile_id'));
-        } else {
-            $profile = $user->profile;
+        $viewingOther = false;
+        $viewedProfile = null;
+
+        // Admin can view any operator's logbook via ?profile_id=X or ?user_id=X
+        if ($user->isAdmin()) {
+            if ($request->filled('user_id')) {
+                $targetUser = User::with('profile')->findOrFail($request->integer('user_id'));
+                $viewingOther = true;
+                $viewedProfile = $targetUser->profile;
+            } elseif ($request->filled('profile_id')) {
+                $viewingOther = true;
+                $viewedProfile = Profile::findOrFail($request->integer('profile_id'));
+            }
         }
+
+        $profile = $viewedProfile ?? $user->profile;
 
         $filters = $request->only(['call', 'date_from', 'date_to', 'band', 'mode', 'event_id', 'dxcc']);
 
@@ -82,18 +93,19 @@ class LogbookController extends Controller
 
         $missingDxcc = $profile ? $dxcc->missingCount($profile->id) : 0;
 
-        return view('dashboard.logbook', [
-            'qsos'               => $qsos,
-            'profileCallsign'    => $profile?->callsign ?? $user->callsign(),
-            'filters'            => $filters,
-            'events'             => $events,
-            'authorizedEvents'   => $authorizedEvents,
-            'allProfiles'        => $allProfiles,
-            'bands'              => SessionController::BANDS,
-            'modes'              => SessionController::MODES,
-            'missingDxcc'        => $missingDxcc,
-            'dxccList'           => DxccHelper::allEntities(),
-            'filterCountryName'  => isset($filters['dxcc'])
+        return view('dashboard.logbook', compact(
+            'qsos', 'profile', 'viewingOther', 'viewedProfile'
+        ) + [
+            'profileCallsign'   => $profile?->callsign ?? $user->callsign(),
+            'filters'           => $filters,
+            'events'            => $events,
+            'authorizedEvents'  => $authorizedEvents,
+            'allProfiles'       => $allProfiles,
+            'bands'             => SessionController::BANDS,
+            'modes'             => SessionController::MODES,
+            'missingDxcc'       => $missingDxcc,
+            'dxccList'          => DxccHelper::allEntities(),
+            'filterCountryName' => isset($filters['dxcc'])
                 ? (DxccHelper::countryName((int) $filters['dxcc']) ?? '')
                 : '',
         ]);

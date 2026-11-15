@@ -31,7 +31,7 @@ class ProfileController extends Controller
                 "unique:profiles,callsign,{$user->profile->id}",
             ],
             'name'  => ['nullable', 'string', 'max:255'],
-            'email' => ['nullable', 'email', 'max:255', "unique:users,email,{$user->id}"],
+            'email' => ['nullable', 'email:rfc,strict', 'max:255', "unique:users,email,{$user->id}"],
         ], [
             'callsign.regex' => __('app.auth.callsign_regex_error') ?? 'Callsign may only contain letters, digits, and /.',
         ]);

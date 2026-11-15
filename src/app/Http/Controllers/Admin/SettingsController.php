@@ -35,7 +35,7 @@ class SettingsController extends Controller
             'mail_api_service'  => ['nullable', 'string', 'in:mailgun,postmark,resend,ses'],
             'mail_api_key'      => ['nullable', 'string', 'max:500'],
             'mail_api_domain'   => ['nullable', 'string', 'max:255'],
-            'mail_from_address' => ['nullable', 'email', 'max:255'],
+            'mail_from_address' => ['nullable', 'email:rfc,strict', 'max:255'],
             'mail_from_name'    => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -59,7 +59,7 @@ class SettingsController extends Controller
     public function testEmail(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'to' => ['required', 'email'],
+            'to' => ['required', 'email:rfc,strict'],
         ]);
 
         try {

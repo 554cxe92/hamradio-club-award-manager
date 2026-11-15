@@ -142,14 +142,14 @@ $continentNames = \App\Services\PropagationMatrixService::CONTINENTS;
             </div>
         </div>
 
-        {{-- Ollama chat widget --}}
+        {{-- AI chat widget --}}
         <div class="lg:col-span-2 flex flex-col bg-white rounded-xl border border-gray-200 overflow-hidden"
              x-data="propagationChat()" x-init="init()">
 
             <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
                 <div>
                     <h2 class="font-semibold text-gray-900 text-sm">Ask the Elmer</h2>
-                    <p class="text-[10px] text-gray-400">{{ config('services.ollama.model') }} · propagation advisor</p>
+                    <p class="text-[10px] text-gray-400">{{ app(\App\Services\AiChatService::class)->model() }} · propagation advisor</p>
                 </div>
                 <div class="flex items-center gap-2">
                     <button @click="clearChat()" title="Clear chat" class="text-[10px] text-gray-400 hover:text-gray-600 transition">✕ clear</button>

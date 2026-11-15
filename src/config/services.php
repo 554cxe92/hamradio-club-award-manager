@@ -53,6 +53,17 @@ return [
         'password' => env('HAMQTH_PASSWORD'),
     ],
 
+    // Propagation chat widget ("elmer"). AI_PROVIDER: venice | ollama
+    'ai' => [
+        'provider' => env('AI_PROVIDER', 'venice'),
+    ],
+
+    'venice' => [
+        'base_url' => env('VENICE_BASE_URL', 'https://api.venice.ai/api/v1'),
+        'api_key'  => env('VENICE_API_KEY'),
+        'model'    => env('VENICE_MODEL', 'google-gemma-4-31b-it'),
+    ],
+
     'ollama' => [
         'base_url' => env('OLLAMA_BASE_URL', 'https://ollama.com'),
         'api_key'  => env('OLLAMA_API_KEY'),

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
-use App\Services\OllamaService;
+use App\Services\AiChatService;
 use App\Services\PropagationMatrixService;
 use App\Services\SolarDataService;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +15,7 @@ class PropagationController extends Controller
     public function __construct(
         private SolarDataService $solar,
         private PropagationMatrixService $matrix,
-        private OllamaService $ollama,
+        private AiChatService $ai,
     ) {}
 
     public function show(): View
@@ -49,7 +49,7 @@ class PropagationController extends Controller
         $history[] = ['role' => 'user', 'content' => $message];
 
         try {
-            $reply = $this->ollama->chat($context, $history);
+            $reply = $this->ai->chat($context, $history);
         } catch (\Throwable $e) {
             return response()->json(['error' => 'AI service unavailable: ' . $e->getMessage()], 503);
         }

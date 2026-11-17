@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
-# Production deployment script.
-# Called by `make deploy` or GitHub Actions on tag push.
+# Deployment script (production + T1 staging).
+# Called by `make deploy` or `make deploy-t1` or GitHub Actions on tag push.
 #
-# Required environment variables (set in deploy.env or CI secrets):
+# Required environment variables (set in deploy.env / deploy-t1.env or CI secrets):
 #   FTP_HOST        — FTP hostname (e.g. hb9vc.ch)
 #   FTP_USER        — FTP username
 #   FTP_PASSWORD    — FTP password
 #   FTP_REMOTE_DIR  — Remote target directory (e.g. /awards.hb9vc.ch)
+#   APP_HOST        — Public hostname for post-deploy hooks (e.g. awards.hb9vc.ch)
 #   DEPLOY_TOKEN    — Token for the /run-migrate endpoint
 #
-# src/.env.production must exist locally (gitignored, never committed).
-# It is uploaded to the server as .env during deploy.
+# The environment-specific .env file is selected via ENV_FILE:
+#   ENV_FILE=production  → src/.env.production  (default)
+#   ENV_FILE=t1          → src/.env.t1
+#
+# The selected file is uploaded to the server as .env during deploy.
 
 set -euo pipefail
 
@@ -25,11 +29,31 @@ set +a
 # SRC_DIR: override source directory (used by make deploy to pass a writable copy)
 SRC_DIR="${SRC_DIR:-$ROOT_DIR/src}"
 
-echo "=== HB9VC Awards — Production Deploy ==="
+# ENV_FILE: which .env file to deploy (default: production)
+ENV_FILE="${ENV_FILE:-production}"
+ENV_SOURCE="$SRC_DIR/.env.${ENV_FILE}"
+
+if [ ! -f "$ENV_SOURCE" ]; then
+  echo "Error: $ENV_SOURCE not found."
+  echo "Copy the example file and fill in the values."
+  exit 1
+fi
+
+if [ "$ENV_FILE" = "production" ]; then
+  ENV_LABEL="Production"
+elif [ "$ENV_FILE" = "t1" ]; then
+  ENV_LABEL="T1 Staging"
+else
+  ENV_LABEL="$ENV_FILE"
+fi
+echo "=== HB9VC Awards — ${ENV_LABEL} Deploy ==="
 echo "    PHP:  ${PHP_VERSION}"
 echo "    Tag:  ${DEPLOY_TAG:-manual}"
 echo "    Host: ${FTP_HOST}"
+echo "    Dir:  ${FTP_REMOTE_DIR}"
+echo "    App:  ${APP_HOST}"
 echo "    Src:  ${SRC_DIR}"
+echo "    Env:  .env.${ENV_FILE}"
 echo ""
 
 # ── Step 1: Build production vendor/ ────────────────────────────────────
@@ -59,6 +83,7 @@ set ftp:nop-interval 30
 mirror --reverse --delete --verbose \
   --exclude-glob .env \
   --exclude-glob .env.production \
+  --exclude-glob .env.t1 \
   --exclude-glob .git \
   --exclude-glob .gitignore \
   --exclude-glob phpunit.xml \
@@ -83,13 +108,13 @@ mirror --reverse --delete --verbose \
 bye
 LFTP_SCRIPT
 
-# ── Step 3: Upload production .env ────────────────────────────────────────
+# ── Step 3: Upload environment .env ───────────────────────────────────────
 echo ""
-echo "--- [3/4] Uploading production .env (from src/.env.production) ---"
+echo "--- [3/4] Uploading .env.${ENV_FILE} ---"
 
-# Inject APP_VERSION and APP_BUILD_DATE into a temp copy of .env.production
+# Inject APP_VERSION and APP_BUILD_DATE into a temp copy
 DEPLOY_ENV_TMP="$(mktemp)"
-cp "$SRC_DIR/.env.production" "$DEPLOY_ENV_TMP"
+cp "$ENV_SOURCE" "$DEPLOY_ENV_TMP"
 BUILD_DATE="$(date -u +'%d/%m/%Y %H:%M UTC')"
 DEPLOY_VERSION="${DEPLOY_TAG#v}"
 if [ -z "$DEPLOY_VERSION" ]; then
@@ -118,7 +143,7 @@ echo ""
 echo "--- [4/4] Running post-deploy hooks (migrate + optimize) ---"
 sleep 5  # give server a moment to settle after file sync
 HTTP_STATUS=$(curl -o /tmp/deploy-response.txt -w "%{http_code}" -s \
-  "https://${APP_HOST:-awards.hb9vc.ch}/run-migrate?token=${DEPLOY_TOKEN}")
+  "https://${APP_HOST}/run-migrate?token=${DEPLOY_TOKEN}")
 
 if [ "$HTTP_STATUS" = "200" ]; then
   echo "Post-deploy hooks completed:"

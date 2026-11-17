@@ -83,9 +83,9 @@
 #
 #
 #   make deploy            Deploy the current src/ directory to the Plesk server via
-#                          FTP. Runs composer install --no-dev inside an ephemeral
-#                          php:cli container (no Docker-in-Docker). Credentials are
-#                          read from deploy.env (copy from deploy.env.example).
+#                          FTP (production). Runs composer install --no-dev inside an
+#                          ephemeral php:cli container. Credentials are read from
+#                          deploy.env (copy from deploy.env.example). Uses src/.env.production.
 #                          APP_VERSION and APP_BUILD_DATE are injected into the
 #                          server .env so the footer shows the correct version.
 #
@@ -98,6 +98,15 @@
 #                          Useful for deploying to different environments (staging,
 #                          production) with separate FTP credentials.
 #
+#   make deploy-t1         Deploy the current src/ directory to the T1 staging
+#                          subdomain (t1-awards.hb9vc.ch) via FTP. Credentials are
+#                          read from deploy-t1.env (copy from deploy-t1.env.example).
+#                          Uses src/.env.t1 for the server .env.
+#
+#   make deploy-t1 TAG=v1.0.3
+#                          Same as deploy-t1 but sets APP_VERSION=v1.0.3 in the
+#                          server .env.
+#
 # HELP
 #   make help              Print this same target list, generated from the
 #                          `## ` doc comment on each target (always in sync).
@@ -108,7 +117,7 @@
         artisan migrate migrate-fresh migrate-fresh-seed seed seed-large dev-reset adif tinker \
         cache-clear route-list composer composer-install \
         test-db sync-test-db test-db-backup test-db-restore test-db-schema cty-fetch test-dataset \
-        test test-unit test-full test-filter clean-data font tag deploy fresh help
+        test test-unit test-full test-filter clean-data font tag deploy deploy-t1 fresh help
 
 # Load stack versions from versions.env
 include versions.env
@@ -409,6 +418,33 @@ deploy: ## Deploy current src/ to Plesk via FTP. Use TAG=v1.0.3 to set version, 
 			SRC_DIR=/tmp/src SKIP_VENDOR_BUILD=1 bash /deploy/scripts/deploy.sh \
 		"
 	@echo "--- Deploy complete ---"
+
+deploy-t1: ## Deploy current src/ to T1 staging (t1-awards.hb9vc.ch) via FTP. Uses deploy-t1.env + src/.env.t1.
+	@if [ ! -f deploy-t1.env ]; then \
+		echo "Error: deploy-t1.env not found. Copy deploy-t1.env.example and fill in values."; \
+		exit 1; \
+	fi
+	@echo "--- Deploying to T1 staging via ephemeral container ---"
+	@source versions.env && \
+	docker run --rm \
+		--env-file deploy-t1.env \
+		-e DEPLOY_TAG=$(TAG) \
+		-e GIT_BRANCH=$(GIT_BRANCH) \
+		-e GIT_HASH=$(GIT_HASH) \
+		-e ENV_FILE=t1 \
+		-v "$(PWD)/src:/deploy/src:ro" \
+		-v "$(PWD)/scripts:/deploy/scripts:ro" \
+		-v "$(PWD)/versions.env:/deploy/versions.env:ro" \
+		-w /deploy \
+		php:$${PHP_VERSION}-cli \
+		bash -c " \
+			apt-get update -qq && apt-get install -y -qq lftp curl > /dev/null 2>&1 && \
+			curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer > /dev/null 2>&1 && \
+			cp -a /deploy/src /tmp/src && \
+			cd /tmp/src && composer install --no-dev --optimize-autoloader --no-interaction --no-ansi --ignore-platform-reqs && \
+			SRC_DIR=/tmp/src SKIP_VENDOR_BUILD=1 bash /deploy/scripts/deploy.sh \
+		"
+	@echo "--- T1 deploy complete ---"
 
 # ── Nuke ──────────────────────────────────────────────────────────────────────
 fresh: ## Destroy all containers + volumes and start fresh

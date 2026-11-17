@@ -20,7 +20,9 @@ memory/
 src/.env
 src/.env.backup
 src/.env.production
+src/.env.t1
 deploy.env
+deploy-t1.env
 
 # Laravel
 src/vendor/

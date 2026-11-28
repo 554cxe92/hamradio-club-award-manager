@@ -70,10 +70,31 @@ else
            && composer install --no-dev --optimize-autoloader --no-interaction --no-ansi --ignore-platform-reqs"
 fi
 
+# ── lftp helper ───────────────────────────────────────────────────────────
+# `lftp -u user,pass host` misparses passwords containing '?' (the connection
+# hangs), so credentials go into a private rc file with the password quoted.
+# Usage: lftp_run <<'EOF' ... lftp commands ... EOF
+lftp_run() {
+  local rc pw
+  rc="$(mktemp)"
+  chmod 600 "$rc"
+  # Escape backslashes and double quotes for lftp's quoted-string syntax
+  pw="${FTP_PASSWORD//\\/\\\\}"
+  pw="${pw//\"/\\\"}"
+  {
+    printf 'open -u "%s","%s" %s\n' "$FTP_USER" "$pw" "$FTP_HOST"
+    cat
+  } > "$rc"
+  local status=0
+  lftp -f "$rc" || status=$?
+  rm -f "$rc"
+  return "$status"
+}
+
 # ── Step 2: Upload application files ─────────────────────────────────────
 echo ""
 echo "--- [2/4] Uploading files to FTP (${FTP_HOST}${FTP_REMOTE_DIR}) ---"
-lftp -u "${FTP_USER},${FTP_PASSWORD}" "${FTP_HOST}" << LFTP_SCRIPT
+lftp_run << LFTP_SCRIPT
 set ftp:ssl-allow no
 set ssl:verify-certificate no
 set net:timeout 60
@@ -130,7 +151,7 @@ grep -q '^APP_BUILD_DATE=' "$DEPLOY_ENV_TMP" \
   || echo "APP_BUILD_DATE=\"${BUILD_DATE}\"" >> "$DEPLOY_ENV_TMP"
 echo "    Version: ${DEPLOY_VERSION}  Build date: ${BUILD_DATE}"
 
-lftp -u "${FTP_USER},${FTP_PASSWORD}" "${FTP_HOST}" << LFTP_SCRIPT
+lftp_run << LFTP_SCRIPT
 set ftp:ssl-allow no
 set ssl:verify-certificate no
 cd ${FTP_REMOTE_DIR} && put $DEPLOY_ENV_TMP -o .env

@@ -1,0 +1,74 @@
+# ── HAM Radio Club Award Manager — Dev Image Cleanup ────────────────────────
+#
+# TRIGGER
+#   Daily at 03:00 UTC (scheduled), or manually via workflow_dispatch.
+#
+# WHAT IT DOES
+#   Lists the develop-* image versions in ghcr.io for this package and
+#   deletes all but the 3 most recently created ones. Release images
+#   (semver tags, latest, or anything without a develop-* tag) are
+#   never touched.
+#
+# WHY
+#   Branch builds push a new `develop-<sha>` image on every merge. Those
+#   images are build/verification artifacts — they pile up as untagged
+#   digests that cost storage and obscure real releases. Keeping the
+#   last 3 gives you the immediate history without the bloat.
+#
+# ─────────────────────────────────────────────────────────────────────────
+
+name: Dev Image Cleanup
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  cleanup:
+    name: Keep last 3 develop images
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete old develop images
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # The package name for the container registry equals the repo name.
+          # The REST API needs it as the URL path segment (owner/name -> name).
+          PKG="$(basename "$PACKAGE" | tr '[:upper:]' '[:lower:]')"
+          echo "Package: ${PKG}"
+
+          # Fetch every version of the container package (paginated).
+          # jq emits one compact JSON object per line.
+          versions="$(gh api --paginate \
+            "/user/packages/container/${PKG}/versions" \
+            --jq '.[] | {id, created_at, tags: (.metadata.container.tags // [])}')"
+
+          # Keep the 3 newest versions whose tags contain a develop-* tag;
+          # everything else with a develop-* tag is a deletion candidate.
+          # - sort_by(created_at) works on ISO 8601 timestamps lexically
+          # - .[3:] drops the 3 keepers
+          to_delete="$(echo "$versions" | jq -s \
+            '[.[] | select((.tags | any(startswith("develop-"))))] \
+            | sort_by(.created_at) | reverse | .[3:] | .[].id')"
+
+          if [ -z "$to_delete" ]; then
+            echo "No develop images to delete (only 0-3 exist, or none are tagged develop-*)."
+            exit 0
+          fi
+
+          echo "Deleting develop image versions:"
+          echo "$to_delete"
+          for id in $to_delete; do
+            echo "  DELETE ${PKG} version ${id}"
+            gh api -X DELETE "/user/packages/container/${PKG}/versions/${id}"
+          done
+
+          echo "Cleanup complete."

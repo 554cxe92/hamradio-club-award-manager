@@ -125,9 +125,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Load PHP_VERSION from versions.env
+        run: grep -E '^PHP_VERSION=' versions.env >> "$GITHUB_ENV"
+
       - name: composer audit
         run: |
-          docker run --rm -v "$PWD/src:/app" -w /app php:8.2-cli sh -c '
+          docker run --rm -v "$PWD/src:/app" -w /app php:${PHP_VERSION}-cli sh -c '
             curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-            composer audit --locked --no-interaction --format=plain
+            composer audit --locked --no-interaction --no-ansi --format=plain
           '

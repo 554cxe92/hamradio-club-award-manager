@@ -1,6 +1,10 @@
 # ── Stage 1: Install production Composer dependencies ────────────────────
 ARG PHP_VERSION=8.5
-FROM composer:2.7 AS vendor
+FROM php:${PHP_VERSION}-cli AS vendor
+
+# Install Composer inside the PHP 8.5 runtime (the app needs PHP ^8.5;
+# the composer:* images are pinned to older PHP and can't parse current code)
+RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
 
 WORKDIR /app
 COPY src/ .

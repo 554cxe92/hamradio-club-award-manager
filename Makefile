@@ -2,6 +2,7 @@
 #
 # All commands run inside Docker. Never run PHP/Composer on the host.
 # (There is no npm/Vite build step — frontend assets load from CDN. See CLAUDE.md.)
+# CDN JS/CSS are pinned with SRI hashes in src/config/cdn.json (make cdn-pin, host python3 + curl).
 #
 # Every target below also carries an inline `## ` doc comment; run
 # `make help` (or just `make`, the default goal) to print an always-current,
@@ -15,6 +16,8 @@
 #   make rebuild           Force-rebuild all Docker images (no cache)
 #   make restart           Restart the app container only
 #   make fresh             Destroy containers + volumes, start from scratch
+#   make cdn-pin           Pin CDN JS/CSS to newest version in range + SRI (runs on up/build)
+#   make cdn-check         Show pending CDN pin changes without writing
 #
 # LOGS
 #   make logs              Tail all container logs
@@ -113,7 +116,7 @@
 #
 # ─────────────────────────────────────────────────────────────────────────
 
-.PHONY: init build rebuild up down restart logs logs-app logs-nginx shell shell-root db-shell \
+.PHONY: init build rebuild up down restart cdn-pin cdn-check logs logs-app logs-nginx shell shell-root db-shell \
         artisan migrate migrate-fresh migrate-fresh-seed seed seed-large dev-reset adif tinker \
         cache-clear route-list composer composer-install \
         test-db sync-test-db test-db-backup test-db-restore test-db-schema cty-fetch test-dataset \
@@ -136,13 +139,13 @@ init: ## First-time setup: copy .env.example → .env
 	else echo ".env already exists, skipping."; fi
 
 # ── Lifecycle ─────────────────────────────────────────────────────────────────
-build: ## Build all Docker images (incremental)
+build: cdn-pin ## Build all Docker images (incremental)
 	$(COMPOSE) build
 
-rebuild: ## Force-rebuild all Docker images (no cache)
+rebuild: cdn-pin ## Force-rebuild all Docker images (no cache)
 	$(COMPOSE) build --no-cache
 
-up: ## Build (if needed) + start all services
+up: cdn-pin ## Build (if needed) + start all services
 	$(COMPOSE) up -d --build
 	@echo ""
 	@echo "  App:        http://localhost:8090"
@@ -156,6 +159,12 @@ down: ## Stop all services
 
 restart: ## Restart app container only
 	$(COMPOSE) restart app
+
+cdn-pin: ## Pin CDN assets (Alpine, flatpickr, Chart.js, htmx) to the newest version in range + SRI hash (src/config/cdn.json)
+	@python3 -I scripts/cdn-pin.py
+
+cdn-check: ## Show which CDN pins would change, without writing
+	@python3 -I scripts/cdn-pin.py --check
 
 # ── Logs ──────────────────────────────────────────────────────────────────────
 logs: ## Tail all container logs

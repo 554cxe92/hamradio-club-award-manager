@@ -10,7 +10,7 @@
     <link rel="icon" href="/favicon.ico" sizes="any">
 
     <script src="https://cdn.tailwindcss.com"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script defer src="{{ config('cdn.alpinejs.url') }}" integrity="{{ config('cdn.alpinejs.integrity') }}" crossorigin="anonymous"></script>
 
     <style>[x-cloak] { display: none !important; }</style>
     <link rel="manifest" href="/manifest.json">

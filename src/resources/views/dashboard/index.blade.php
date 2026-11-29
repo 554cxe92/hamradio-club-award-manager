@@ -556,7 +556,7 @@ $chartColors = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#db
 
 @push('scripts')
 {{-- Chart.js must load before the inline script below --}}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script src="{{ config('cdn.chartjs.url') }}" integrity="{{ config('cdn.chartjs.integrity') }}" crossorigin="anonymous"></script>
 <script>
 function cockpit() {
 const ALL_BANDS = @json($allBands);

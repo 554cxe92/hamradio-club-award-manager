@@ -28,7 +28,7 @@ Originally a Next.js app, rewritten as a full-stack Laravel/Docker project.
 | Database | MariaDB 10.11 |
 | Web server | Nginx 1.25 |
 | PDF generation | FPDI (free) + FPDF |
-| Frontend interactivity | HTMX 1.9, Alpine.js 3.x |
+| Frontend interactivity | HTMX 1.9, Alpine.js 3.x, flatpickr, Chart.js 4 (jsDelivr, pinned + SRI) |
 | CSS | Tailwind CSS (CDN) |
 | Container runtime | Docker + Docker Compose |
 
@@ -65,11 +65,13 @@ All commands run from the project root (where `Makefile` lives).
 
 ```bash
 make init                # First-time: copy .env.example → .env
-make up                  # Build (if needed) + start all containers; tails app logs
+make up                  # Pin CDN assets, build (if needed) + start all containers; tails app logs
 make down                # Stop all containers
 make restart             # Restart app container only
-make build               # Rebuild Docker images (incremental)
-make rebuild             # Force-rebuild all images (no cache)
+make build               # Pin CDN assets + rebuild Docker images (incremental)
+make rebuild             # Pin CDN assets + force-rebuild all images (no cache)
+make cdn-pin             # Pin CDN JS/CSS to the newest version in range + SRI hash
+make cdn-check           # Show pending CDN pin changes without writing
 make fresh               # Destroy all containers + volumes and start fresh
 ```
 
@@ -125,6 +127,20 @@ make font NAME=path/to/font.ttf
 ```
 
 Converts a TTF or OTF font to FPDF format (`.php` + `.z`), copies the result to `src/storage/app/uploads/fonts/`, and auto-commits both files to the current git branch. Font files are committed to git so they ship with the app and avoid `proc_open` issues on shared hosting.
+
+### CDN asset pinning
+
+Alpine.js, flatpickr, Chart.js and htmx load from jsDelivr, pinned to an exact version with an SRI hash in `src/config/cdn.json`. Views use `config('cdn.<name>.url')` and `config('cdn.<name>.integrity')`; `CdnPinsTest` fails if a view loads a raw CDN URL.
+
+`make up`, `make build` and `make rebuild` run `make cdn-pin` first. It moves each pin to the newest version in the asset's `range` (alpinejs `3`, flatpickr `latest`, chart.js `4`, htmx.org `1.9`) and re-hashes the file. It needs host `python3` + `curl`. When offline it keeps the current pins; set `CDN_PIN_STRICT=1` to fail instead. It refuses to update if the CDN serves different bytes for an unchanged version.
+
+Workflow when `make up` prints `CDN pins updated: …`:
+
+1. Test the app in the browser and run `make test`.
+2. Commit `src/config/cdn.json`.
+3. `make tag` / `make deploy` as usual.
+
+`make deploy` uploads the working tree, so commit (or revert) a pin change before deploying. `make cdn-check` shows pending changes without writing. Tailwind's Play CDN (`cdn.tailwindcss.com`) is not pinned: it compiles CSS in the browser and can't use SRI.
 
 ### Release & Deploy
 

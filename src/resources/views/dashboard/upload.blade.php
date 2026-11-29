@@ -2,7 +2,7 @@
 @section('title', __('app.upload.title'))
 
 @push('styles')
-<script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
+<script defer src="{{ config('cdn.htmx.url') }}" integrity="{{ config('cdn.htmx.integrity') }}" crossorigin="anonymous"></script>
 @endpush
 
 @section('content')

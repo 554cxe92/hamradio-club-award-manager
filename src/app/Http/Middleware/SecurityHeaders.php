@@ -40,7 +40,9 @@ class SecurityHeaders
         $set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()');
 
-        if ($request->isSecure()) {
+        // On Plesk TLS ends at the nginx proxy and no proxies are trusted, so
+        // isSecure() is false there; config('security.hsts') covers that case.
+        if ($request->isSecure() || config('security.hsts')) {
             // No includeSubDomains: other *.hb9vc.ch hosts are outside this app.
             $set('Strict-Transport-Security', 'max-age=31536000');
         }

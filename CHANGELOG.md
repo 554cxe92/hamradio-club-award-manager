@@ -8,6 +8,11 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 
 ### Security
 
+- **HTTP security headers:** New `SecurityHeaders` middleware sets the following:
+  - On HTML pages: Content-Security-Policy, `X-Frame-Options: DENY`, and COOP/CORP `same-origin`.
+  - On every response: `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` and HSTS (production).
+
+  It also removes `X-Powered-By`, and `expose_php = Off` and nginx `server_tokens off` hide the PHP and nginx versions. Static files get `nosniff` via `public/.htaccess`. `CSP_REPORT_ONLY` and `HSTS_ENABLED` can be set in `.env`. Found by an OWASP ZAP scan.
 - **CDN assets pinned with SRI:** Alpine.js (`alpinejs@3.x.x`), flatpickr (unversioned) and Chart.js (`chart.js@4`) were loaded from floating CDN URLs, so upstream releases reached production without testing. All CDN JS/CSS (incl. htmx, moved from unpkg to jsDelivr) are now pinned to exact versions with sha384 integrity hashes in `src/config/cdn.json`. New `make cdn-pin` / `make cdn-check`; `make up`/`build`/`rebuild` refresh the pins to the newest version in range. `CdnPinsTest` enforces it. Found by an OWASP ZAP scan (SRI attribute missing).
 
 ### Fixed

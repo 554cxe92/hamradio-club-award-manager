@@ -128,6 +128,21 @@ make font NAME=path/to/font.ttf
 
 Converts a TTF or OTF font to FPDF format (`.php` + `.z`), copies the result to `src/storage/app/uploads/fonts/`, and auto-commits both files to the current git branch. Font files are committed to git so they ship with the app and avoid `proc_open` issues on shared hosting.
 
+### Security headers
+
+`App\Http\Middleware\SecurityHeaders` (registered globally) sets the browser security headers, so they are the same locally and on Plesk:
+
+- **All responses:** `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, HSTS (see below). `X-Powered-By` is removed.
+- **HTML pages only:** `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy` / `Cross-Origin-Resource-Policy: same-origin` and a Content-Security-Policy. Other responses skip these, because other sites embed the event status image and PDFs open in the browser viewer.
+- **CSP:** scripts and styles may load only from the app itself, jsDelivr and the Tailwind CDN (plus the Matomo host when `MATOMO_ENABLED=true`). Also `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` and `frame-ancestors 'none'`. `'unsafe-inline'` / `'unsafe-eval'` are still allowed, because of inline `<script>` blocks, inline event handlers, Alpine.js and Tailwind's Play CDN. A new external host (CDN, analytics, images) must be added in the middleware or the browser will block it.
+
+| `.env` | Default | Effect |
+|---|---|---|
+| `CSP_REPORT_ONLY` | `false` | `true` sends the CSP as `Content-Security-Policy-Report-Only`: violations are logged in the browser console but nothing is blocked |
+| `HSTS_ENABLED` | `true` when `APP_ENV=production` | Always send `Strict-Transport-Security`. On Plesk, TLS ends at the nginx proxy, so the request looks like HTTP to PHP. `public/.htaccess` forces HTTPS there. |
+
+Static files never reach PHP. They get `nosniff` from `public/.htaccess` (Apache on Plesk) and `docker/nginx/default.conf` (local). `expose_php = Off` is set in `docker/php/php.ini` / `php-prod.ini`, and nginx has `server_tokens off`.
+
 ### CDN asset pinning
 
 Alpine.js, flatpickr, Chart.js and htmx load from jsDelivr, pinned to an exact version with an SRI hash in `src/config/cdn.json`. Views use `config('cdn.<name>.url')` and `config('cdn.<name>.integrity')`; `CdnPinsTest` fails if a view loads a raw CDN URL.

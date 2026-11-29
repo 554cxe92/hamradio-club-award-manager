@@ -1,3 +1,9 @@
+# Static files (images, robots.txt, …) never reach Laravel's SecurityHeaders
+# middleware; give them nosniff here. PHP responses set it themselves.
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+</IfModule>
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes

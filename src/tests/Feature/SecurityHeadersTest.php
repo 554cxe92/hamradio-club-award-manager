@@ -58,9 +58,18 @@ class SecurityHeadersTest extends TestCase
 
     public function test_hsts_only_over_https(): void
     {
+        config(['security.hsts' => false]);
         $this->get(route('auth.login'))->assertHeaderMissing('Strict-Transport-Security');
 
         $this->get(str_replace('http://', 'https://', route('auth.login')))
+            ->assertHeader('Strict-Transport-Security', 'max-age=31536000');
+    }
+
+    public function test_hsts_forced_by_config_behind_tls_proxy(): void
+    {
+        config(['security.hsts' => true]);
+
+        $this->get(route('auth.login'))   // plain http, as PHP sees it behind the Plesk proxy
             ->assertHeader('Strict-Transport-Security', 'max-age=31536000');
     }
 

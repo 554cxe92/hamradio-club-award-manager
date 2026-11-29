@@ -4,7 +4,11 @@ FROM php:${PHP_VERSION}-cli AS vendor
 
 # Install Composer inside the PHP 8.5 runtime (the app needs PHP ^8.5;
 # the composer:* images are pinned to older PHP and can't parse current code)
-RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+# Install unzip: Composer extracts package dist zips with it (php:*-cli has neither unzip nor the zip extension)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
 
 WORKDIR /app
 COPY src/ .

@@ -6,6 +6,10 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 
 ## [Unreleased] — develop
 
+### Security
+
+- **CDN assets pinned with SRI:** Alpine.js (`alpinejs@3.x.x`), flatpickr (unversioned) and Chart.js (`chart.js@4`) were loaded from floating CDN URLs, so upstream releases reached production without testing. All CDN JS/CSS (incl. htmx, moved from unpkg to jsDelivr) are now pinned to exact versions with sha384 integrity hashes in `src/config/cdn.json`. New `make cdn-pin` / `make cdn-check`; `make up`/`build`/`rebuild` refresh the pins to the newest version in range. `CdnPinsTest` enforces it. Found by an OWASP ZAP scan (SRI attribute missing).
+
 ### Fixed
 
 - **User role update silent failure:** The role `<select>` and "force password change" checkbox in the admin Users tab called `patchUser()` which was never defined in the per-row Alpine.js component. The global component had `updateUserRole()` (different name, different scope), so all inline user updates silently failed — no request was ever sent to the server. Fixed by adding a `patchUser(id, data)` method directly to the per-row `x-data` block, consistent with the existing `save()` method in the same component.

@@ -7,8 +7,8 @@ echo "==> Checking Laravel installation..."
 
 # First-time setup: create Laravel project if not yet present
 if [ ! -f "${WORKDIR}/composer.json" ]; then
-    echo "==> No composer.json found — installing fresh Laravel 11..."
-    composer create-project laravel/laravel:^11.0 /tmp/laravel --no-interaction --prefer-dist
+    echo "==> No composer.json found — installing fresh Laravel 13..."
+    composer create-project laravel/laravel:^13.0 /tmp/laravel --no-interaction --prefer-dist
     cp -a /tmp/laravel/. "${WORKDIR}/"
     rm -rf /tmp/laravel
     echo "==> Laravel scaffold created."

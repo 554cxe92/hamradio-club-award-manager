@@ -74,7 +74,7 @@ services:
       - award_manager_net
 
   db:
-    image: ${DB_IMAGE:-mariadb}:${DB_VERSION:-10.6}
+    image: ${DB_IMAGE:-mariadb}:${DB_VERSION:-10.11}
     container_name: award_manager_db
     restart: unless-stopped
     environment:

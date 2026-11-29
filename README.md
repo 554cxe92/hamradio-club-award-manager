@@ -1,6 +1,6 @@
 # HAM Radio Club Award Manager
 
-A Laravel 11 web application for managing HAM radio special-event activations. Operators upload ADIF log files, the system tracks QSOs, checks diploma eligibility, and generates award PDFs.
+A Laravel 13 web application for managing HAM radio special-event activations. Operators upload ADIF log files, the system tracks QSOs, checks diploma eligibility, and generates award PDFs.
 
 Originally a Next.js app, rewritten as a full-stack Laravel/Docker project.
 
@@ -24,8 +24,8 @@ Originally a Next.js app, rewritten as a full-stack Laravel/Docker project.
 
 | Layer | Technology |
 |---|---|
-| Backend | PHP 8.2, Laravel 11 |
-| Database | MariaDB 10.6 |
+| Backend | PHP 8.5, Laravel 13 |
+| Database | MariaDB 10.11 |
 | Web server | Nginx 1.25 |
 | PDF generation | FPDI (free) + FPDF |
 | Frontend interactivity | HTMX 1.9, Alpine.js 3.x |

@@ -1,4 +1,4 @@
-ARG PHP_VERSION=8.2
+ARG PHP_VERSION=8.5
 FROM php:${PHP_VERSION}-fpm
 
 RUN apt-get update \
@@ -31,7 +31,7 @@ RUN apt-get update \
         gd \
         xml \
         zip \
-        opcache \
+        $(php -r "echo PHP_VERSION_ID < 80500 ? 'opcache' : '';") \
     # Purge build-time deps
     && apt-get purge -y --auto-remove \
         libpng-dev \

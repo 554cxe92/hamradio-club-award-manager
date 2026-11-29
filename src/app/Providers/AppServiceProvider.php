@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\DiplomaService;
+use App\Services\DxccLookupService;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
@@ -14,7 +16,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Laravel 13 resolves a nullable class parameter with a null default
+        // (`?DxccLookupService $dxccLookup = null`) to null instead of an
+        // instance. Bind explicitly so container-resolved DiplomaService keeps
+        // its DXCC lookup; `new DiplomaService()` in unit tests stays lookup-free.
+        $this->app->bind(DiplomaService::class, fn ($app) => new DiplomaService(
+            $app->make(DxccLookupService::class)
+        ));
     }
 
     /**

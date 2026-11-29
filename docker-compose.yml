@@ -6,7 +6,7 @@ services:
       context: .
       dockerfile: docker/php/Dockerfile
       args:
-        PHP_VERSION: ${PHP_VERSION:-8.2}
+        PHP_VERSION: ${PHP_VERSION:-8.5}
     container_name: award_manager_app
     restart: unless-stopped
     working_dir: /var/www/html

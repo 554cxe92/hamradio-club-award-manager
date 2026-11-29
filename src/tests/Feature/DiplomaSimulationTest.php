@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\Event;
 use App\Models\User;
 use App\Services\DiplomaGeneratorService;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Mockery\MockInterface;
@@ -40,7 +40,7 @@ class DiplomaSimulationTest extends TestCase
         // We need the mocked file to exist for streamDownload to work
         Storage::disk('uploads')->put('diplomas/test-simulation.pdf', 'generated pdf content');
 
-        $response = $this->withoutMiddleware(ValidateCsrfToken::class)
+        $response = $this->withoutMiddleware(PreventRequestForgery::class)
             ->actingAs($admin)
             ->post("/admin/events/{$event->id}/diploma-simulate");
 
@@ -61,7 +61,7 @@ class DiplomaSimulationTest extends TestCase
             'end_date'   => '2025-12-31 23:59:59',
         ]);
 
-        $response = $this->withoutMiddleware(ValidateCsrfToken::class)
+        $response = $this->withoutMiddleware(PreventRequestForgery::class)
             ->actingAs($user)
             ->post("/admin/events/{$event->id}/diploma-simulate");
 
@@ -80,7 +80,7 @@ class DiplomaSimulationTest extends TestCase
             'diploma_pdf_path' => 'missing.pdf'
         ]);
 
-        $response = $this->withoutMiddleware(ValidateCsrfToken::class)
+        $response = $this->withoutMiddleware(PreventRequestForgery::class)
             ->actingAs($admin)
             ->post("/admin/events/{$event->id}/diploma-simulate");
 

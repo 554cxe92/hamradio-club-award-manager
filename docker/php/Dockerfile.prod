@@ -1,5 +1,5 @@
 # ── Stage 1: Install production Composer dependencies ────────────────────
-ARG PHP_VERSION=8.2
+ARG PHP_VERSION=8.5
 FROM composer:2.7 AS vendor
 
 WORKDIR /app
@@ -39,7 +39,7 @@ RUN apt-get update \
         gd \
         xml \
         zip \
-        opcache \
+        $(php -r "echo PHP_VERSION_ID < 80500 ? 'opcache' : '';") \
     # Remove build-time deps and their transitive dependencies
     # (eliminates linux-libc-dev, libexpat1-dev, libheif-dev, libheif-plugin-*, etc.)
     && apt-get purge -y --auto-remove \

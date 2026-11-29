@@ -325,7 +325,7 @@ Route::get('/run-schedule', function () {
 })->withoutMiddleware([
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-    \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
 ]);
 
 // ── Log tail (debug) — same token as /run-migrate ─────────────────────────
@@ -344,7 +344,7 @@ Route::get('/log-tail', function () {
 })->withoutMiddleware([
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-    \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
 ]);
 
 // ── Fresh DB wipe — drops all tables and re-runs migrations ──────────────
@@ -375,7 +375,7 @@ Route::get('/run-fresh', function () {
 })->withoutMiddleware([
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-    \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
 ]);
 
 // ── Orphaned data cleanup — run manually when needed ─────────────────────
@@ -396,7 +396,7 @@ Route::get('/run-cleanup', function () {
 })->withoutMiddleware([
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-    \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
 ]);
 
 // ── Deploy hook — called by CI after each production FTP upload ───────────
@@ -427,5 +427,5 @@ Route::get('/run-migrate', function () {
 })->withoutMiddleware([
     \Illuminate\Session\Middleware\StartSession::class,
     \Illuminate\View\Middleware\ShareErrorsFromSession::class,
-    \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+    \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
 ]);

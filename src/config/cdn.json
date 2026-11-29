@@ -1,0 +1,45 @@
+{
+    "_comment": "Pinned CDN assets with SRI hashes. Edit only 'range' by hand; run `make cdn-pin` to refresh version/url/integrity (also runs on make up/build).",
+    "assets": {
+        "alpinejs": {
+            "package": "alpinejs",
+            "range": "3",
+            "file": "dist/cdn.min.js",
+            "version": "3.17.5",
+            "url": "https://cdn.jsdelivr.net/npm/alpinejs@3.17.5/dist/cdn.min.js",
+            "integrity": "sha384-FYLKjwG3aohNhNZoVG8sY/5ntunm+MqylL90Q+rT3OM7AwV9/BKFjk/RjoIpIgsI"
+        },
+        "flatpickr_js": {
+            "package": "flatpickr",
+            "range": "latest",
+            "file": "dist/flatpickr.min.js",
+            "version": "4.6.13",
+            "url": "https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js",
+            "integrity": "sha384-5JqMv4L/Xa0hfvtF06qboNdhvuYXUku9ZrhZh3bSk8VXF0A/RuSLHpLsSV9Zqhl6"
+        },
+        "flatpickr_css": {
+            "package": "flatpickr",
+            "range": "latest",
+            "file": "dist/flatpickr.min.css",
+            "version": "4.6.13",
+            "url": "https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css",
+            "integrity": "sha384-RkASv+6KfBMW9eknReJIJ6b3UnjKOKC5bOUaNgIY778NFbQ8MtWq9Lr/khUgqtTt"
+        },
+        "chartjs": {
+            "package": "chart.js",
+            "range": "4",
+            "file": "dist/chart.umd.min.js",
+            "version": "4.6.2",
+            "url": "https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js",
+            "integrity": "sha384-wFIO1nJgUOP2XDesMi2Xqyej8+jLnzOfBrJbdvz7Pp+UI88xOiL08fKFupi2KqR0"
+        },
+        "htmx": {
+            "package": "htmx.org",
+            "range": "1.9",
+            "file": "dist/htmx.min.js",
+            "version": "1.9.12",
+            "url": "https://cdn.jsdelivr.net/npm/htmx.org@1.9.12/dist/htmx.min.js",
+            "integrity": "sha384-ujb1lZYygJmzgSwoxRggbCHcjc0rB2XoQrxeTUQyRjrOnlCoYta87iKBWq3EsdM2"
+        }
+    }
+}

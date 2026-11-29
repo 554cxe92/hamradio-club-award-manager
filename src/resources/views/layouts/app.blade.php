@@ -9,9 +9,9 @@
 
     {{-- Tailwind CSS via CDN (replaced by Vite build in production) --}}
     <script src="https://cdn.tailwindcss.com"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script defer src="{{ config('cdn.alpinejs.url') }}" integrity="{{ config('cdn.alpinejs.integrity') }}" crossorigin="anonymous"></script>
 
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" href="{{ config('cdn.flatpickr_css.url') }}" integrity="{{ config('cdn.flatpickr_css.integrity') }}" crossorigin="anonymous">
 
     <style>[x-cloak] { display: none !important; }</style>
     @stack('styles')
@@ -218,7 +218,7 @@
         <div>{{ config('version.version') }} &middot; {{ config('version.build_date') }} &copy; 2026 Christian Ioiart (HB9HWY) &middot; <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener" class="underline hover:text-gray-600">AGPLv3</a> &middot; <a href="{{ config('version.source_url') }}" target="_blank" rel="noopener" class="underline hover:text-gray-600">Source</a></div>
     </footer>
 
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="{{ config('cdn.flatpickr_js.url') }}" integrity="{{ config('cdn.flatpickr_js.integrity') }}" crossorigin="anonymous"></script>
     <script>
     function makeFlatpickr(el, opts) {
         return flatpickr(el, Object.assign({

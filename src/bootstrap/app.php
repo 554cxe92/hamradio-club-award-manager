@@ -43,6 +43,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: \App\Http\Middleware\SetLocale::class);
 
+        // Security headers (CSP, X-Frame-Options, nosniff, …) on every response
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+
         // Redirect unauthenticated users to our login route (not the default 'login')
         $middleware->redirectGuestsTo(fn() => route('auth.login'));
     })

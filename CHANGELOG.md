@@ -17,6 +17,12 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 
 ### Fixed
 
+- **500 errors on manipulated input** (found by an authenticated OWASP ZAP scan):
+  - Profile and admin user `name` is now limited to 128 characters, and `email` to 191. The `users` columns are VARCHAR(191) (`Schema::defaultStringLength(191)`), but validation allowed 255, so longer values failed in SQL with "Data too long". Event `name` is limited to 191 for the same reason. The profile inputs have matching `maxlength` attributes.
+  - `PATCH /dashboard/profile` without an `email` or `name` field no longer fails with "Undefined array key".
+  - `StrongPassword` rejects non-string input. Before, `password[]=…` caused a TypeError in `strlen()`.
+  - Login, register, forgot-password and profile views no longer crash in `htmlspecialchars()` when the old input holds an array (e.g. `callsign[]=…`).
+  - New `MalformedInputTest` covers these cases.
 - **User role update silent failure:** The role `<select>` and "force password change" checkbox in the admin Users tab called `patchUser()` which was never defined in the per-row Alpine.js component. The global component had `updateUserRole()` (different name, different scope), so all inline user updates silently failed — no request was ever sent to the server. Fixed by adding a `patchUser(id, data)` method directly to the per-row `x-data` block, consistent with the existing `save()` method in the same component.
 
 - **Translations (DE / FR / IT):** Added all missing translation keys that existed in the EN reference file but were absent in the other three locales:

@@ -25,7 +25,7 @@ class UserAdminController extends Controller
             ],
             'password' => ['required', 'string', 'min:8'],
             'role'     => ['required', Rule::in(['admin', 'operator'])],
-            'email'    => ['nullable', 'email:rfc,strict', 'max:255'],
+            'email'    => ['nullable', 'email:rfc,strict', 'max:191'],
         ], [
             'callsign.regex'  => 'Callsign may only contain letters, digits, and /.',
             'callsign.unique' => 'This callsign is already registered.',
@@ -56,8 +56,8 @@ class UserAdminController extends Controller
             'role'                 => ['sometimes', Rule::in(['admin', 'operator'])],
             'must_change_password' => ['sometimes', 'boolean'],
             'is_active'            => ['sometimes', 'boolean'],
-            'name'                 => ['sometimes', 'nullable', 'string', 'max:255'],
-            'email'                => ['sometimes', 'nullable', 'email:rfc,strict', 'max:255'],
+            'name'                 => ['sometimes', 'nullable', 'string', 'max:128'],
+            'email'                => ['sometimes', 'nullable', 'email:rfc,strict', 'max:191'],
         ]);
 
         // Prevent removing the last admin

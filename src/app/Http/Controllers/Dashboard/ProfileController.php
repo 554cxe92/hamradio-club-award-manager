@@ -30,8 +30,8 @@ class ProfileController extends Controller
                 'regex:/^[A-Za-z0-9\/]+$/',
                 "unique:profiles,callsign,{$user->profile->id}",
             ],
-            'name'  => ['nullable', 'string', 'max:255'],
-            'email' => ['nullable', 'email:rfc,strict', 'max:255', "unique:users,email,{$user->id}"],
+            'name'  => ['nullable', 'string', 'max:128'],
+            'email' => ['nullable', 'email:rfc,strict', 'max:191', "unique:users,email,{$user->id}"],
         ], [
             'callsign.regex' => __('app.auth.callsign_regex_error') ?? 'Callsign may only contain letters, digits, and /.',
         ]);
@@ -40,8 +40,8 @@ class ProfileController extends Controller
 
         DB::transaction(function () use ($user, $data, $oldCallsign, $newCallsign) {
             $user->update([
-                'name'  => $data['name'],
-                'email' => $data['email'],
+                'name'  => $data['name'] ?? null,
+                'email' => $data['email'] ?? null,
             ]);
 
             $user->profile->update([

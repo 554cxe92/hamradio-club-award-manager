@@ -13,6 +13,11 @@ class StrongPassword implements ValidationRule
 {
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
+        if (!is_string($value)) {
+            $fail('The password must be a string.');
+            return;
+        }
+
         if (strlen($value) < 8) {
             $fail('The password must be at least 8 characters.');
             return;

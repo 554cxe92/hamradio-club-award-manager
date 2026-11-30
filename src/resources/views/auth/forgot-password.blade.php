@@ -20,7 +20,7 @@
             <div>
                 <label for="callsign" class="block text-sm font-medium text-gray-700 mb-1">{{ __('app.auth.callsign') }}</label>
                 <input id="callsign" name="callsign" type="text" autocomplete="username" required
-                       value="{{ old('callsign') }}"
+                       value="{{ is_string($v = old('callsign')) ? $v : '' }}"
                        placeholder="e.g. HB9VC"
                        class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm uppercase tracking-widest
                               focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">

@@ -19,7 +19,7 @@ class EventAdminController extends Controller
         $data = $request->validate([
             'slug'       => ['required', 'string', 'max:120', 'unique:events,slug', 'regex:/^[a-z0-9-]+$/'],
             'callsign'   => ['required', 'string', 'max:20'],
-            'name'       => ['nullable', 'string', 'max:255'],
+            'name'       => ['nullable', 'string', 'max:191'],
             'story'      => ['nullable', 'string'],
             'start_date' => ['required', 'date', ...($isProd ? ['after_or_equal:now'] : [])],
             'end_date'   => ['required', 'date', 'after_or_equal:start_date', ...($isProd ? ['after:now'] : [])],
@@ -57,7 +57,7 @@ class EventAdminController extends Controller
             'slug'       => ['sometimes', 'string', 'max:120', 'regex:/^[a-z0-9-]+$/',
                              Rule::unique('events', 'slug')->ignore($event->id)],
             'callsign'   => ['sometimes', 'string', 'max:20'],
-            'name'       => ['sometimes', 'nullable', 'string', 'max:255'],
+            'name'       => ['sometimes', 'nullable', 'string', 'max:191'],
             'story'      => ['sometimes', 'nullable', 'string'],
             'start_date' => ['sometimes', 'date'],
             'end_date'   => ['sometimes', 'date'],

@@ -33,7 +33,7 @@
                     {{ __('app.profile.callsign') }}
                 </label>
                 <input type="text" id="callsign" name="callsign" required
-                       value="{{ old('callsign', $user->callsign()) }}"
+                       value="{{ is_string($v = old('callsign', $user->callsign())) ? $v : '' }}"
                        class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 uppercase">
                 <p class="mt-1.5 text-xs text-gray-500">{{ __('app.profile.callsignDesc') }}</p>
             </div>
@@ -43,8 +43,8 @@
                 <label for="name" class="block text-sm font-semibold text-gray-700 mb-1">
                     {{ __('app.profile.name') }}
                 </label>
-                <input type="text" id="name" name="name"
-                       value="{{ old('name', $user->name) }}"
+                <input type="text" id="name" name="name" maxlength="128"
+                       value="{{ is_string($v = old('name', $user->name)) ? $v : '' }}"
                        class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
                 <p class="mt-1.5 text-xs text-gray-500">{{ __('app.profile.nameDesc') }}</p>
             </div>
@@ -54,8 +54,8 @@
                 <label for="email" class="block text-sm font-semibold text-gray-700 mb-1">
                     {{ __('app.profile.email') }}
                 </label>
-                <input type="email" id="email" name="email"
-                       value="{{ old('email', $user->email) }}"
+                <input type="email" id="email" name="email" maxlength="191"
+                       value="{{ is_string($v = old('email', $user->email)) ? $v : '' }}"
                        class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
                 <p class="mt-1.5 text-xs text-gray-500">{{ __('app.profile.emailDesc') }}</p>
             </div>

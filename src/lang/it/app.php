@@ -88,6 +88,7 @@ return [
     ],
 
     'auth' => [
+        'tooManyAttempts' => 'Troppi tentativi. Riprova tra :seconds secondi.',
         'signIn'                 => 'Accedi',
         'signInDescription'      => 'Accedi alla tua dashboard operatore',
         'callsign'               => 'Nominativo',
@@ -229,6 +230,7 @@ return [
         'auditNone'           => 'Nessuna sessione registrata.',
         'errorAlreadyActive'  => 'Hai già una sessione attiva. Terminala prima di avviarne una nuova.',
         'errorBandModeBusy'   => ':band / :mode è già utilizzato da un altro operatore.',
+        'startFailed'         => 'Non è stato possibile avviare la sessione. Riprova.',
         'forceEnd'            => 'Forza fine',
         'forceEndConfirm'     => 'Forzare la fine di questa sessione?',
         'columnCallsign'      => 'Nominativo',

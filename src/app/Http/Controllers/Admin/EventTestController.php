@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\UserFacingError;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Services\EventTestRunService;
@@ -21,7 +22,7 @@ class EventTestController extends Controller
             return response()->json($this->runner->run($event));
         } catch (\Throwable $e) {
             return response()->json([
-                'message' => $e->getMessage(),
+                'message' => UserFacingError::message($e, 'Event test run failed. See the application log.'),
             ], 422);
         }
     }

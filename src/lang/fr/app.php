@@ -88,6 +88,7 @@ return [
     ],
 
     'auth' => [
+        'tooManyAttempts' => 'Trop de tentatives. Veuillez réessayer dans :seconds secondes.',
         'signIn'                 => 'Se connecter',
         'signInDescription'      => 'Accédez à votre tableau de bord opérateur',
         'callsign'               => 'Indicatif',
@@ -231,6 +232,7 @@ return [
         'auditNone'           => 'Aucune session enregistrée pour l\'instant.',
         'errorAlreadyActive'  => 'Vous avez déjà une session active. Arrêtez-la avant d\'en démarrer une nouvelle.',
         'errorBandModeBusy'   => ':band / :mode est déjà utilisé par un autre opérateur.',
+        'startFailed'         => "La session n'a pas pu être démarrée. Veuillez réessayer.",
         'forceEnd'            => 'Forcer la fin',
         'forceEndConfirm'     => 'Forcer la fin de cette session ?',
         'columnCallsign'      => 'Indicatif',

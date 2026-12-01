@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Dashboard;
 
+use App\Support\UserFacingError;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\EventUploader;
@@ -89,7 +90,7 @@ class AdifUploadController extends Controller
 
             return response()->json($result);
         } catch (\RuntimeException $e) {
-            return response()->json(['error' => $e->getMessage()], 422);
+            return response()->json(['error' => UserFacingError::message($e, 'The ADIF file could not be processed.')], 422);
         }
     }
 

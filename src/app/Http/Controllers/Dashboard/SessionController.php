@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Dashboard;
 
+use App\Support\UserFacingError;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\EventUploader;
@@ -78,7 +79,7 @@ class SessionController extends Controller
                 ]);
             });
         } catch (\RuntimeException $e) {
-            return back()->withErrors(['band' => $e->getMessage()]);
+            return back()->withErrors(['band' => UserFacingError::message($e, __('app.session.startFailed'))]);
         }
 
         return redirect()->back()->with('success', __('app.session.started'));

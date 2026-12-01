@@ -64,16 +64,16 @@ Route::get('/event/{slug}/qsl-pdf', fn() => abort(501))->name('event.qsl-pdf');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login',    [LoginController::class, 'show'])->name('auth.login');
-    Route::post('/login',   [LoginController::class, 'store'])->name('auth.login.store')->middleware('detect.device');
+    Route::post('/login',   [LoginController::class, 'store'])->name('auth.login.store')->middleware(['detect.device', 'throttle:login']);
 
     Route::get('/register',  [RegisterController::class, 'show'])->name('auth.register');
-    Route::post('/register', [RegisterController::class, 'store'])->name('auth.register.store');
+    Route::post('/register', [RegisterController::class, 'store'])->name('auth.register.store')->middleware('throttle:register');
 
     Route::get('/forgot-password',   [ForgotPasswordController::class, 'show'])->name('auth.forgot-password');
-    Route::post('/forgot-password',  [ForgotPasswordController::class, 'store'])->name('auth.forgot-password.store');
+    Route::post('/forgot-password',  [ForgotPasswordController::class, 'store'])->name('auth.forgot-password.store')->middleware('throttle:forgot-password');
 
     Route::get('/reset-password',    [ResetPasswordController::class, 'show'])->name('auth.reset-password');
-    Route::post('/reset-password',   [ResetPasswordController::class, 'store'])->name('auth.reset-password.store');
+    Route::post('/reset-password',   [ResetPasswordController::class, 'store'])->name('auth.reset-password.store')->middleware('throttle:reset-password');
 });
 
 // ── Authenticated ─────────────────────────────────────────────────────────────
@@ -120,7 +120,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get  ('/callbook/lookup',        [SessionController::class, 'callbookLookup'])->name('callbook.lookup');
 
         Route::get  ('/propagation',      [PropagationController::class, 'show'])->name('propagation');
-        Route::post ('/propagation/chat', [PropagationController::class, 'chat'])->name('propagation.chat');
+        Route::post ('/propagation/chat', [PropagationController::class, 'chat'])->name('propagation.chat')->middleware('throttle:ai-chat');
 
         Route::get   ('/profile', [App\Http\Controllers\Dashboard\ProfileController::class, 'show'])->name('profile');
         Route::patch('/profile', [App\Http\Controllers\Dashboard\ProfileController::class, 'update'])->name('profile.update');

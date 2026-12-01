@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\UserFacingError;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Services\Backup\EventBackupService;
@@ -45,10 +46,10 @@ class BackupController extends Controller
                 'filename' => basename($zipPath),
             ]);
         } catch (\Exception $e) {
-            \Log::error('Backup creation failed', ['error' => $e->getMessage()]);
+            \Log::error('Backup creation failed', ['exception' => $e]);
             return response()->json([
                 'success' => false,
-                'message' => 'Backup creation failed: ' . $e->getMessage(),
+                'message' => 'Backup creation failed: ' . UserFacingError::message($e, 'see the application log.', report: false),
             ], 500);
         }
     }
@@ -91,10 +92,10 @@ class BackupController extends Controller
             // re-restored / deleted via the normal UI.
             return $this->restore($request, $safe);
         } catch (\Exception $e) {
-            \Log::error('Backup upload-restore failed', ['error' => $e->getMessage()]);
+            \Log::error('Backup upload-restore failed', ['exception' => $e]);
             return response()->json([
                 'success' => false,
-                'message' => 'Upload-restore failed: ' . $e->getMessage(),
+                'message' => 'Upload-restore failed: ' . UserFacingError::message($e, 'see the application log.', report: false),
             ], 500);
         }
     }
@@ -144,10 +145,10 @@ class BackupController extends Controller
                 'message' => 'Backup restored successfully',
             ]);
         } catch (\Exception $e) {
-            \Log::error('Backup restore failed', ['error' => $e->getMessage()]);
+            \Log::error('Backup restore failed', ['exception' => $e]);
             return response()->json([
                 'success' => false,
-                'message' => 'Restore failed: ' . $e->getMessage(),
+                'message' => 'Restore failed: ' . UserFacingError::message($e, 'see the application log.', report: false),
             ], 500);
         }
     }
@@ -181,10 +182,10 @@ class BackupController extends Controller
                 'filename' => basename($zipPath),
             ]);
         } catch (\Exception $e) {
-            \Log::error('Users backup creation failed', ['error' => $e->getMessage()]);
+            \Log::error('Users backup creation failed', ['exception' => $e]);
             return response()->json([
                 'success' => false,
-                'message' => 'Users backup failed: ' . $e->getMessage(),
+                'message' => 'Users backup failed: ' . UserFacingError::message($e, 'see the application log.', report: false),
             ], 500);
         }
     }
@@ -205,10 +206,10 @@ class BackupController extends Controller
                 'filename' => basename($zipPath),
             ]);
         } catch (\Exception $e) {
-            \Log::error('Event backup creation failed', ['error' => $e->getMessage()]);
+            \Log::error('Event backup creation failed', ['exception' => $e]);
             return response()->json([
                 'success' => false,
-                'message' => 'Event backup failed: ' . $e->getMessage(),
+                'message' => 'Event backup failed: ' . UserFacingError::message($e, 'see the application log.', report: false),
             ], 500);
         }
     }

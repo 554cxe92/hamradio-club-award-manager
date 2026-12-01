@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\UserFacingError;
 use App\Models\Event;
 use App\Models\Qso;
 use App\Models\SwlEntry;
@@ -63,7 +64,7 @@ class DiplomaController extends Controller
         try {
             $path = $this->generator->generate($event, $mockProfile, $qsos, $mode, $awardType);
         } catch (\RuntimeException $e) {
-            abort(403, $e->getMessage());
+            abort(403, UserFacingError::message($e, 'The diploma could not be generated.'));
         }
 
         $typeSuffix = $awardType === 'swl' ? '_swl' : '';

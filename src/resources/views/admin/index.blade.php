@@ -3864,7 +3864,7 @@ function adminPanel() {
             fd.append('font', file);
             fd.append('_token', document.querySelector('meta[name="csrf-token"]').content);
             try {
-                const res = await fetch('/admin/fonts', { method: 'POST', body: fd });
+                const res = await fetch('/admin/fonts', { method: 'POST', body: fd, headers: { 'Accept': 'application/json' } });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error ?? 'Upload failed');
                 this.diplomaModal.fonts.push(data);

@@ -89,6 +89,7 @@ return [
     ],
 
     'auth' => [
+        'tooManyAttempts' => 'Too many attempts. Please try again in :seconds seconds.',
         'signIn'                 => 'Sign in',
         'signInDescription'      => 'Access your operator dashboard',
         'callsign'               => 'Callsign',
@@ -230,6 +231,7 @@ return [
         'auditNone'           => 'No sessions recorded yet.',
         'errorAlreadyActive'  => 'You already have an active session. Stop it before starting a new one.',
         'errorBandModeBusy'   => ':band / :mode is already in use by another operator.',
+        'startFailed'         => 'The session could not be started. Please try again.',
         'forceEnd'            => 'Force End',
         'forceEndConfirm'     => 'Force-end this session?',
         'columnCallsign'      => 'Callsign',

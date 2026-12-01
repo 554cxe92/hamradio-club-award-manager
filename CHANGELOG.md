@@ -6,6 +6,10 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 
 ## [Unreleased] — develop
 
+### Changed
+
+- **`make tag` no longer merges `main` back into local `develop`.** The release commit (only `versions.env`) was merged into local `develop` but never pushed, so after every release local `develop` diverged from `origin/develop` and `git pull` failed. `APP_VERSION` on `develop` now lags behind the last release; nothing reads it there (deploys take the version from `TAG=` or branch@hash, and the next `make tag` bumps it on `main`).
+
 ### Security
 
 - **Rate limits on login, registration and password reset** (the app had none; found while reviewing an authenticated OWASP ZAP scan):

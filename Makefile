@@ -73,7 +73,11 @@
 #   make tag           Bump the PATCH component of APP_VERSION (e.g. 1.0.2 → 1.0.3),
 #                          merge develop into main, commit versions.env, create a git
 #                          tag (e.g. v1.0.3), push main + tag to origin, then switch
-#                          back to develop and merge main into it.
+#                          back to develop. main is NOT merged back into develop: the
+#                          release commit only touches versions.env, and merging it into
+#                          local develop (without pushing) made develop diverge from
+#                          origin/develop after every release. develop's APP_VERSION
+#                          lags behind; the next bump reads it from main.
 #                          Pushing the tag triggers the GitHub Actions pipeline
 #                          which builds the webapp Docker image and pushes it
 #                          to GHCR. No FTP deploy happens from CI.
@@ -393,8 +397,7 @@ tag: ## Bump APP_VERSION, merge develop->main, create vX.Y.Z tag, push (triggers
 	echo "Tagged and pushed v$$NEW_VERSION -- GitHub Actions will build webapp image." && \
 	echo "" && \
 	echo "--- Switching back to develop ---" && \
-	git checkout develop && \
-	git merge main
+	git checkout develop
 
 
 DEPLOY_ENV ?= deploy.env

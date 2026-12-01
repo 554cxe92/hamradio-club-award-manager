@@ -8,6 +8,10 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 
 ### Security
 
+- **AI propagation chat input checks** (found by an authenticated OWASP ZAP scan, which sent null bytes that the Venice API rejected, giving the user a 503):
+  - A message with control characters (other than tab and line breaks), longer than 2000 characters or not a string gets a 422 with a clear error and is not sent to the AI API. The chat input has `maxlength="2000"`.
+  - The chat history comes back from the browser, so it is cleaned instead of rejected: entries with a role other than user/assistant or non-string content are dropped, control characters are stripped and each entry is capped at 8000 characters.
+  - **Rate limit:** at most 20 chat messages per user per minute (`AI_CHAT_PER_MINUTE`), since each one is a paid AI API call. Above that the chat shows "Too many messages, please wait a minute." (HTTP 429) and nothing is sent to the AI API. The scan had sent 1,620 messages in one hour.
 - **No internal error details in responses** (found by an authenticated OWASP ZAP scan):
   - 19 error responses in 11 controllers passed `$e->getMessage()` to the client. The new `App\Support\UserFacingError` helper only shows messages from the app's own plain `\RuntimeException`s, which are written for the user. Database errors (`QueryException`/`PDOException` are `RuntimeException` subclasses), HTTP client errors and library errors are logged with a stack trace and replaced by a generic text.
   - Admin mail test: the mailer's message is still shown on purpose, since it is what the admin needs to fix the settings. It is now also logged.

@@ -4,6 +4,9 @@ namespace App\Providers;
 
 use App\Services\DiplomaService;
 use App\Services\DxccLookupService;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
@@ -31,6 +34,14 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+
+        // AI propagation chat: every message is a paid call to the AI API. Counted per user
+        // (club members may share one IP); an authenticated ZAP scan sent 1,620 in one hour.
+        RateLimiter::for('ai-chat', fn (Request $request) => Limit::perMinute(max(1, (int) config('services.ai.chat_per_minute', 20)))
+            ->by('ai-chat:' . ($request->user()?->id ?? $request->ip()))
+            ->response(fn () => response()->json(
+                ['error' => 'Too many messages, please wait a minute.'], 429
+            )));
 
         if (config('app.env') === 'production') {
             URL::forceScheme('https');

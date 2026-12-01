@@ -210,6 +210,7 @@ $continentNames = \App\Services\PropagationMatrixService::CONTINENTS;
                 <form @submit.prevent="send()" class="flex gap-2">
                     <input x-model="input"
                            type="text"
+                           maxlength="{{ \App\Http\Controllers\Dashboard\PropagationController::MAX_MESSAGE_LENGTH }}"
                            placeholder="Ask about propagation…"
                            :disabled="loading"
                            class="flex-1 text-xs border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50">

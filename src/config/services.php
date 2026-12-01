@@ -56,6 +56,8 @@ return [
     // Propagation chat widget ("elmer"). AI_PROVIDER: venice | ollama
     'ai' => [
         'provider' => env('AI_PROVIDER', 'venice'),
+        // Max propagation chat messages per user per minute (HTTP 429 above that).
+        'chat_per_minute' => (int) env('AI_CHAT_PER_MINUTE', 20),
     ],
 
     'venice' => [

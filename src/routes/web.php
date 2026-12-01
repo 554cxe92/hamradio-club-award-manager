@@ -64,16 +64,16 @@ Route::get('/event/{slug}/qsl-pdf', fn() => abort(501))->name('event.qsl-pdf');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login',    [LoginController::class, 'show'])->name('auth.login');
-    Route::post('/login',   [LoginController::class, 'store'])->name('auth.login.store')->middleware('detect.device');
+    Route::post('/login',   [LoginController::class, 'store'])->name('auth.login.store')->middleware(['detect.device', 'throttle:login']);
 
     Route::get('/register',  [RegisterController::class, 'show'])->name('auth.register');
-    Route::post('/register', [RegisterController::class, 'store'])->name('auth.register.store');
+    Route::post('/register', [RegisterController::class, 'store'])->name('auth.register.store')->middleware('throttle:register');
 
     Route::get('/forgot-password',   [ForgotPasswordController::class, 'show'])->name('auth.forgot-password');
-    Route::post('/forgot-password',  [ForgotPasswordController::class, 'store'])->name('auth.forgot-password.store');
+    Route::post('/forgot-password',  [ForgotPasswordController::class, 'store'])->name('auth.forgot-password.store')->middleware('throttle:forgot-password');
 
     Route::get('/reset-password',    [ResetPasswordController::class, 'show'])->name('auth.reset-password');
-    Route::post('/reset-password',   [ResetPasswordController::class, 'store'])->name('auth.reset-password.store');
+    Route::post('/reset-password',   [ResetPasswordController::class, 'store'])->name('auth.reset-password.store')->middleware('throttle:reset-password');
 });
 
 // ── Authenticated ─────────────────────────────────────────────────────────────

@@ -88,6 +88,7 @@ return [
     ],
 
     'auth' => [
+        'tooManyAttempts' => 'Zu viele Versuche. Bitte in :seconds Sekunden erneut versuchen.',
         'signIn'                 => 'Anmelden',
         'signInDescription'      => 'Greifen Sie auf Ihr Operator-Dashboard zu',
         'callsign'               => 'Rufzeichen',

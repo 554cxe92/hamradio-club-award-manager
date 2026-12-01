@@ -23,7 +23,11 @@
                        value="{{ is_string($v = old('callsign')) ? $v : '' }}"
                        placeholder="e.g. HB9VC"
                        class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm uppercase tracking-widest
-                              focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                              focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent
+                              @error('callsign') border-red-400 @enderror">
+                @error('callsign')
+                    <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                @enderror
             </div>
 
             <button type="submit"

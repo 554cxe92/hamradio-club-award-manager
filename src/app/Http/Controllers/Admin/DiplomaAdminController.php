@@ -287,47 +287,53 @@ class DiplomaAdminController extends Controller
      */
     public function uploadFont(Request $request): JsonResponse
     {
+        // Validation errors are answered by Laravel with a normal 422.
+        $request->validate([
+            'font' => ['required', 'file', 'max:5120'], // 5 MB
+        ]);
+
+        $file         = $request->file('font');
+        $originalName = $file->getClientOriginalName();
+        $ext          = strtolower($file->getClientOriginalExtension());
+
+        if (! in_array($ext, ['ttf', 'otf'], true)) {
+            return response()->json(['error' => 'Only TTF/OTF files are accepted.'], 422);
+        }
+
+        $slug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', pathinfo($originalName, PATHINFO_FILENAME)));
+        if ($slug === '') {
+            return response()->json(['error' => 'Invalid font filename.'], 422);
+        }
+
         ob_start();
+        $ttfPath = null;
 
         try {
-            $request->validate([
-                'font' => ['required', 'file', 'max:5120'], // 5 MB
-            ]);
-
-            $file         = $request->file('font');
-            $originalName = $file->getClientOriginalName();
-            $ext          = strtolower($file->getClientOriginalExtension());
-
-            if (! in_array($ext, ['ttf', 'otf'], true)) {
-                ob_end_clean();
-                return response()->json(['error' => 'Only TTF/OTF files are accepted.'], 422);
-            }
-
-            $slug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', pathinfo($originalName, PATHINFO_FILENAME)));
-            if ($slug === '') {
-                ob_end_clean();
-                return response()->json(['error' => 'Invalid font filename.'], 422);
-            }
-
             Storage::disk('uploads')->makeDirectory('fonts');
             $fontsDir = Storage::disk('uploads')->path('fonts/');
             $ttfPath  = $fontsDir . $slug . '.' . $ext;
             file_put_contents($ttfPath, file_get_contents($file->getRealPath()));
 
             $error = $this->convertFontInProcess($ttfPath, $fontsDir, $slug);
-
+        } catch (\Throwable $e) {
+            report($e);
+            $error = ['Font upload failed. See the application log.', 500];
+        } finally {
             ob_end_clean();
+        }
 
-            if ($error !== null) {
-                return response()->json(['error' => $error], 500);
+        if ($error !== null) {
+            // Don't keep a font file that could not be converted.
+            if ($ttfPath !== null && is_file($ttfPath)) {
+                @unlink($ttfPath);
             }
 
-            return response()->json(['slug' => $slug, 'label' => $slug]);
+            [$message, $status] = $error;
 
-        } catch (\Throwable $e) {
-            ob_end_clean();
-            return response()->json(['error' => $e->getMessage()], 500);
+            return response()->json(['error' => $message], $status);
         }
+
+        return response()->json(['slug' => $slug, 'label' => $slug]);
     }
 
     /**
@@ -343,9 +349,13 @@ class DiplomaAdminController extends Controller
      * We pre-check font embeddability via TTFParser to avoid the `exit()` inside
      * makefont's Error() function for non-embeddable fonts.
      *
-     * Returns null on success, or an error string on failure.
+     * Returns null on success, or [message, HTTP status] on failure: 422 when the
+     * file itself is the problem (not a font, embedding not allowed), 500 when the
+     * conversion fails. Library error details are logged, not returned.
+     *
+     * @return array{0: string, 1: int}|null
      */
-    private function convertFontInProcess(string $ttfPath, string $fontsDir, string $slug): ?string
+    private function convertFontInProcess(string $ttfPath, string $fontsDir, string $slug): ?array
     {
         $makefontDir = base_path('vendor/setasign/fpdf/makefont');
 
@@ -373,10 +383,12 @@ class DiplomaAdminController extends Controller
             $ttf = new \TTFParser($ttfPath);
             $ttf->Parse();
             if (! $ttf->embeddable) {
-                return 'Font license does not allow embedding.';
+                return ['Font license does not allow embedding.', 422];
             }
         } catch (\Throwable $e) {
-            return 'Font file could not be parsed: ' . $e->getMessage();
+            report($e);
+
+            return ['Font file could not be parsed. Is it a valid TTF/OTF font?', 422];
         }
 
         // MakeFont writes output files relative to CWD — chdir to fonts directory.
@@ -390,13 +402,15 @@ class DiplomaAdminController extends Controller
         } catch (\Throwable $e) {
             ob_end_clean();
             chdir($cwd);
-            return 'Font conversion failed: ' . $e->getMessage();
+            report($e);
+
+            return ['Font conversion failed. See the application log.', 500];
         } finally {
             chdir($cwd);
         }
 
         if (! file_exists($fontsDir . $slug . '.php')) {
-            return 'Font conversion produced no output. Check font file integrity.';
+            return ['Font conversion produced no output. Check font file integrity.', 500];
         }
 
         return null;

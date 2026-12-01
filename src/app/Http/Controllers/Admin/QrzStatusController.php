@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\UserFacingError;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Services\QrzService;
@@ -23,7 +24,7 @@ class QrzStatusController extends Controller
             $result = $this->qrz->submit($event);
             return response()->json($result);
         } catch (\RuntimeException $e) {
-            return response()->json(['message' => $e->getMessage()], 422);
+            return response()->json(['message' => UserFacingError::message($e, 'QRZ submission failed. See the application log.')], 422);
         }
     }
 }

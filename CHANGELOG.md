@@ -8,6 +8,14 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 
 ### Security
 
+- **No internal error details in responses** (found by an authenticated OWASP ZAP scan):
+  - 19 error responses in 11 controllers passed `$e->getMessage()` to the client. The new `App\Support\UserFacingError` helper only shows messages from the app's own plain `\RuntimeException`s, which are written for the user. Database errors (`QueryException`/`PDOException` are `RuntimeException` subclasses), HTTP client errors and library errors are logged with a stack trace and replaced by a generic text.
+  - Admin mail test: the mailer's message is still shown on purpose, since it is what the admin needs to fix the settings. It is now also logged.
+  - The AI propagation chat (operators) returns a generic 503 and logs the cause.
+  - Backup errors are now logged with the full exception, not only its message.
+- **Font upload:** a missing or oversized file and an unparseable font now give 422 instead of 500. A font that fails conversion is deleted instead of left in `uploads/fonts/`.
+- **nginx 1.25 → 1.30** (`nginx:1.30-alpine`, current stable line) in `docker-compose.yml` and `docker-compose-prod.yml`. 1.25 no longer gets security fixes. Plesk is not affected: it runs its own nginx.
+
 - **HTTP security headers:** New `SecurityHeaders` middleware sets the following:
   - On HTML pages: Content-Security-Policy, `X-Frame-Options: DENY`, and COOP/CORP `same-origin`.
   - On every response: `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` and HSTS (production).

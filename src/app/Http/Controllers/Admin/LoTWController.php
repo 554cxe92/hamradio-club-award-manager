@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\UserFacingError;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Services\LoTWService;
@@ -58,7 +59,7 @@ class LoTWController extends Controller
             $result = $this->lotw->submit($event);
             return response()->json($result);
         } catch (\RuntimeException $e) {
-            return response()->json(['message' => $e->getMessage()], 422);
+            return response()->json(['message' => UserFacingError::message($e, 'LoTW submission failed. See the application log.')], 422);
         }
     }
 }

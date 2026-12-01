@@ -229,6 +229,7 @@ return [
         'auditNone'           => 'Noch keine Sitzungen aufgezeichnet.',
         'errorAlreadyActive'  => 'Du hast bereits eine aktive Sitzung. Beende sie zuerst.',
         'errorBandModeBusy'   => ':band / :mode wird bereits von einem anderen Operator genutzt.',
+        'startFailed'         => 'Die Session konnte nicht gestartet werden. Bitte erneut versuchen.',
         'forceEnd'            => 'Erzwingen beenden',
         'forceEndConfirm'     => 'Diese Sitzung zwangsweise beenden?',
         'columnCallsign'      => 'Rufzeichen',

@@ -73,6 +73,11 @@ class SettingsController extends Controller
 
             return response()->json(['message' => 'Test email sent successfully.']);
         } catch (\Throwable $e) {
+            report($e);
+
+            // Admin-only diagnostic: the mailer's message (e.g. "Connection refused",
+            // "Failed to authenticate on SMTP server …") is what the admin needs to fix
+            // the mail settings, so it is shown deliberately.
             return response()->json(['message' => 'Failed to send: ' . $e->getMessage()], 422);
         }
     }

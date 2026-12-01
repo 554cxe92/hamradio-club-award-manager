@@ -51,7 +51,9 @@ class PropagationController extends Controller
         try {
             $reply = $this->ai->chat($context, $history);
         } catch (\Throwable $e) {
-            return response()->json(['error' => 'AI service unavailable: ' . $e->getMessage()], 503);
+            report($e);
+
+            return response()->json(['error' => 'AI service unavailable. Please try again later.'], 503);
         }
 
         return response()->json(['reply' => $reply]);

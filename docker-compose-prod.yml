@@ -48,7 +48,7 @@ services:
       - hb9vc_net
 
   nginx:
-    image: nginx:1.25-alpine
+    image: nginx:1.30-alpine
     container_name: hb9vc_prod_nginx
     restart: unless-stopped
     ports:

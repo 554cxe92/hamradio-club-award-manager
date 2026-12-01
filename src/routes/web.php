@@ -120,7 +120,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
         Route::get  ('/callbook/lookup',        [SessionController::class, 'callbookLookup'])->name('callbook.lookup');
 
         Route::get  ('/propagation',      [PropagationController::class, 'show'])->name('propagation');
-        Route::post ('/propagation/chat', [PropagationController::class, 'chat'])->name('propagation.chat');
+        Route::post ('/propagation/chat', [PropagationController::class, 'chat'])->name('propagation.chat')->middleware('throttle:ai-chat');
 
         Route::get   ('/profile', [App\Http\Controllers\Dashboard\ProfileController::class, 'show'])->name('profile');
         Route::patch('/profile', [App\Http\Controllers\Dashboard\ProfileController::class, 'update'])->name('profile.update');

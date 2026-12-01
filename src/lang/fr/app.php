@@ -88,6 +88,7 @@ return [
     ],
 
     'auth' => [
+        'tooManyAttempts' => 'Trop de tentatives. Veuillez réessayer dans :seconds secondes.',
         'signIn'                 => 'Se connecter',
         'signInDescription'      => 'Accédez à votre tableau de bord opérateur',
         'callsign'               => 'Indicatif',

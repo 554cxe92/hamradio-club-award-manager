@@ -35,6 +35,28 @@ class AppServiceProvider extends ServiceProvider
     {
         Schema::defaultStringLength(191);
 
+        // Guest auth forms (see also the per-callsign lockout in LoginController). Over the limit
+        // the user is sent back to the form with an error instead of a bare 429 page.
+        $tooMany = fn (string $field) => fn (Request $request, array $headers) => back()
+            ->withInput($request->except('password', 'password_confirmation', 'token'))
+            ->withErrors([$field => __('app.auth.tooManyAttempts', ['seconds' => $headers['Retry-After'] ?? 60])]);
+        $callsign = fn (Request $request) => strtoupper(trim(is_string($c = $request->input('callsign')) ? $c : ''));
+
+        // Login: per IP, against spraying many callsigns.
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(30)
+            ->by('login-ip:' . $request->ip())->response($tooMany('callsign')));
+        // Registration: per IP; generous enough for a club evening on one Wi-Fi.
+        RateLimiter::for('register', fn (Request $request) => Limit::perHour(10)
+            ->by('register-ip:' . $request->ip())->response($tooMany('callsign')));
+        // Password reset mail: per IP, and per callsign so nobody can flood a member's mailbox.
+        RateLimiter::for('forgot-password', fn (Request $request) => [
+            Limit::perMinute(5)->by('forgot-ip:' . $request->ip())->response($tooMany('callsign')),
+            Limit::perHour(3)->by('forgot-callsign:' . $callsign($request))->response($tooMany('callsign')),
+        ]);
+        // Setting a new password with a reset token: per IP, against token guessing.
+        RateLimiter::for('reset-password', fn (Request $request) => Limit::perMinute(10)
+            ->by('reset-ip:' . $request->ip())->response($tooMany('token')));
+
         // AI propagation chat: every message is a paid call to the AI API. Counted per user
         // (club members may share one IP); an authenticated ZAP scan sent 1,620 in one hour.
         RateLimiter::for('ai-chat', fn (Request $request) => Limit::perMinute(max(1, (int) config('services.ai.chat_per_minute', 20)))

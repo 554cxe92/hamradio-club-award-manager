@@ -88,6 +88,7 @@ return [
     ],
 
     'auth' => [
+        'tooManyAttempts' => 'Troppi tentativi. Riprova tra :seconds secondi.',
         'signIn'                 => 'Accedi',
         'signInDescription'      => 'Accedi alla tua dashboard operatore',
         'callsign'               => 'Nominativo',

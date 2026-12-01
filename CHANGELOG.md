@@ -8,6 +8,11 @@ All notable changes are documented here. Follows [Keep a Changelog](https://keep
 
 ### Security
 
+- **Rate limits on login, registration and password reset** (the app had none; found while reviewing an authenticated OWASP ZAP scan):
+  - **Login:** after 5 failed attempts for a callsign from one IP, that callsign is locked for that IP for 60 seconds, even for the correct password. A successful login resets the count. A member logging in from another IP is not affected. Each IP is also limited to 30 login attempts per minute across all callsigns.
+  - **Forgot password:** 5 requests per minute per IP, and at most 3 reset mails per callsign per hour, so nobody can flood a member's mailbox. The form now shows errors (it showed none before).
+  - **Register:** 10 per hour per IP (enough for a club evening on one Wi-Fi). **Reset password** (token form): 10 per minute per IP.
+  - Over a limit, the form shows "Too many attempts. Please try again in N seconds." (en/de/fr/it).
 - **AI propagation chat input checks** (found by an authenticated OWASP ZAP scan, which sent null bytes that the Venice API rejected, giving the user a 503):
   - A message with control characters (other than tab and line breaks), longer than 2000 characters or not a string gets a 422 with a clear error and is not sent to the AI API. The chat input has `maxlength="2000"`.
   - The chat history comes back from the browser, so it is cleaned instead of rejected: entries with a role other than user/assistant or non-string content are dropped, control characters are stripped and each entry is capped at 8000 characters.

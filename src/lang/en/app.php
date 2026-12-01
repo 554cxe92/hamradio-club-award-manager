@@ -89,6 +89,7 @@ return [
     ],
 
     'auth' => [
+        'tooManyAttempts' => 'Too many attempts. Please try again in :seconds seconds.',
         'signIn'                 => 'Sign in',
         'signInDescription'      => 'Access your operator dashboard',
         'callsign'               => 'Callsign',

@@ -45,6 +45,7 @@
 # COMPOSER
 #   make composer CMD="…"  Run any composer command
 #   make composer-install  Install all Composer dependencies
+#   make update           Bump Laravel to the latest minor/patch in the ^13.0 range
 #
 # TESTING
 #   make test-db           Create the test database (run once; also called automatically by the test targets below)
@@ -122,7 +123,7 @@
 
 .PHONY: init build rebuild up down restart cdn-pin cdn-check logs logs-app logs-nginx shell shell-root db-shell \
         artisan migrate migrate-fresh migrate-fresh-seed seed seed-large dev-reset adif tinker \
-        cache-clear route-list composer composer-install \
+        cache-clear route-list composer composer-install update \
         test-db sync-test-db test-db-backup test-db-restore test-db-schema cty-fetch test-dataset \
         test test-unit test-full test-filter clean-data font tag deploy deploy-t1 fresh help
 
@@ -234,6 +235,11 @@ composer: ## Run composer command: make composer CMD="require vendor/package"
 
 composer-install: ## Install all Composer dependencies
 	$(COMPOSE) exec app composer install
+
+update: ## Bump Laravel to the latest minor/patch version allowed by the ^13.0 constraint (stays on 13.x)
+	$(COMPOSE) exec app composer update laravel/framework --with-dependencies --no-interaction --no-ansi
+	@echo ""
+	@echo "Updated — review the new version in src/composer.lock and commit it before deploying."
 
 
 # ── Testing ───────────────────────────────────────────────────────────────────
@@ -410,6 +416,13 @@ deploy: ## Deploy current src/ to Plesk via FTP. Use TAG=v1.0.3 to set version, 
 		echo "Error: $(DEPLOY_ENV) not found. Copy deploy.env.example and fill in values."; \
 		exit 1; \
 	fi
+	@if [ -n "$$(git status --porcelain)" ]; then \
+		echo "Error: working tree is not clean:"; \
+		git status --short; \
+		echo "Commit or stash your changes first (including any composer.lock bump) so the deploy matches the git state."; \
+		exit 1; \
+	fi
+	@grep -m2 -A1 '"name": "laravel/framework"' src/composer.lock | grep version
 	@echo "--- Deploying via ephemeral container ---"
 	@source versions.env && \
 	docker run --rm \
@@ -423,7 +436,7 @@ deploy: ## Deploy current src/ to Plesk via FTP. Use TAG=v1.0.3 to set version, 
 		-w /deploy \
 		php:$${PHP_VERSION}-cli \
 		bash -c " \
-			apt-get update -qq && apt-get install -y -qq lftp curl > /dev/null 2>&1 && \
+			apt-get update -qq && apt-get install -y -qq lftp curl unzip > /dev/null 2>&1 && \
 			curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer > /dev/null 2>&1 && \
 			cp -a /deploy/src /tmp/src && \
 			cd /tmp/src && composer install --no-dev --optimize-autoloader --no-interaction --no-ansi --ignore-platform-reqs && \
@@ -436,6 +449,13 @@ deploy-t1: ## Deploy current src/ to T1 staging (t1-awards.hb9vc.ch) via FTP. Us
 		echo "Error: deploy-t1.env not found. Copy deploy-t1.env.example and fill in values."; \
 		exit 1; \
 	fi
+	@if [ -n "$$(git status --porcelain)" ]; then \
+		echo "Error: working tree is not clean:"; \
+		git status --short; \
+		echo "Commit or stash your changes first (including any composer.lock bump) so the deploy matches the git state."; \
+		exit 1; \
+	fi
+	@grep -m2 -A1 '"name": "laravel/framework"' src/composer.lock | grep version
 	@echo "--- Deploying to T1 staging via ephemeral container ---"
 	@source versions.env && \
 	docker run --rm \
@@ -450,7 +470,7 @@ deploy-t1: ## Deploy current src/ to T1 staging (t1-awards.hb9vc.ch) via FTP. Us
 		-w /deploy \
 		php:$${PHP_VERSION}-cli \
 		bash -c " \
-			apt-get update -qq && apt-get install -y -qq lftp curl > /dev/null 2>&1 && \
+			apt-get update -qq && apt-get install -y -qq lftp curl unzip > /dev/null 2>&1 && \
 			curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer > /dev/null 2>&1 && \
 			cp -a /deploy/src /tmp/src && \
 			cd /tmp/src && composer install --no-dev --optimize-autoloader --no-interaction --no-ansi --ignore-platform-reqs && \

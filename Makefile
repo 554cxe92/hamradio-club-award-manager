@@ -416,6 +416,13 @@ deploy: ## Deploy current src/ to Plesk via FTP. Use TAG=v1.0.3 to set version, 
 		echo "Error: $(DEPLOY_ENV) not found. Copy deploy.env.example and fill in values."; \
 		exit 1; \
 	fi
+	@if [ -n "$$(git status --porcelain)" ]; then \
+		echo "Error: working tree is not clean:"; \
+		git status --short; \
+		echo "Commit or stash your changes first (including any composer.lock bump) so the deploy matches the git state."; \
+		exit 1; \
+	fi
+	@grep -m2 -A1 '"name": "laravel/framework"' src/composer.lock | grep version
 	@echo "--- Deploying via ephemeral container ---"
 	@source versions.env && \
 	docker run --rm \
@@ -442,6 +449,13 @@ deploy-t1: ## Deploy current src/ to T1 staging (t1-awards.hb9vc.ch) via FTP. Us
 		echo "Error: deploy-t1.env not found. Copy deploy-t1.env.example and fill in values."; \
 		exit 1; \
 	fi
+	@if [ -n "$$(git status --porcelain)" ]; then \
+		echo "Error: working tree is not clean:"; \
+		git status --short; \
+		echo "Commit or stash your changes first (including any composer.lock bump) so the deploy matches the git state."; \
+		exit 1; \
+	fi
+	@grep -m2 -A1 '"name": "laravel/framework"' src/composer.lock | grep version
 	@echo "--- Deploying to T1 staging via ephemeral container ---"
 	@source versions.env && \
 	docker run --rm \

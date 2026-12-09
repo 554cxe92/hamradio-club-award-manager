@@ -11,8 +11,8 @@ AGENTS.md
 # Ignore global/local OpenCode runtime states and caches
 .opencode/*
 # But DO track your project-specific skills and tool definitions
-! .opencode/skills/
-! .opencode/config.json
+!.opencode/skills/
+!.opencode/config.json
 memory/
 
 # Environment

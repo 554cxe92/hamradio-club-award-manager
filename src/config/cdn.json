@@ -29,9 +29,9 @@
             "package": "chart.js",
             "range": "4",
             "file": "dist/chart.umd.min.js",
-            "version": "4.6.2",
-            "url": "https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js",
-            "integrity": "sha384-wFIO1nJgUOP2XDesMi2Xqyej8+jLnzOfBrJbdvz7Pp+UI88xOiL08fKFupi2KqR0"
+            "version": "4.6.3",
+            "url": "https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js",
+            "integrity": "sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE"
         },
         "htmx": {
             "package": "htmx.org",

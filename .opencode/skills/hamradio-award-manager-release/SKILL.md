@@ -42,17 +42,19 @@ make deploy-t1
 - It prints the pinned Laravel version (`grep` on `src/composer.lock`) and then deploys via FTP into `t1-awards.hb9vc.ch`.
 - After it completes, verify the footer on the T1 site: it should show the new commit hash (`develop@<sha>`) and a fresh UTC timestamp.
 
-## Stage 3 — Paced browser smoke tests on T1
+## Stage 3 — Smoke tests on T1
 
-Use an **agentic browser** (chromium/Playwright-style — e.g. the built-in browser / Claude-in-Chrome tools) against **staging** (`https://t1-awards.hb9vc.ch`), never production, during these tests.
+Run the ephemeral-container smoke test against **staging** (`https://t1-awards.hb9vc.ch`), never production, before any tag is created:
 
-- Pace yourself like a human: randomized 2–6 second pauses between page loads, clicks, and searches (e.g. sleep 2–6s between actions); occasionally scroll, pause, or re-read before the next step. Do not blast through the flow at machine speed — this avoids tripping rate/WAF-style blocking.
-- Focused functional flows to verify (in order):
-  1. Home page loads, events listed, footer shows the deploy commit.
-  2. Open an event detail page; confirm status/counts render.
-  3. Callsign search (via the search form/HTMX) — verify the expected callsign resolves.
-  4. Logbook/profile area (if a test account is available): confirm it renders without errors; log out afterwards.
-- On failure: **stop**. Do not proceed to the tag/prod stages. Report what failed and where, with the screenshot/URL as evidence.
+```bash
+make smoke-t1    # read-only Playwright run in an ephemeral node:22-slim container
+```
+
+- The script (`scripts/smoke-test.mjs`, launched by the make target) verifies: home page renders, footer shows the expected deploy marker (the current HEAD commit hash), an event detail page renders, and a callsign search resolves (default HB9VC).
+- It paces itself like a human (randomized 2–6 second pauses between actions) — do NOT bypass `make smoke-t1` with ad-hoc curl/grep checks.
+- The checks are read-only; nothing is submitted, uploaded, or mutated on the site.
+- A browser logbook/profile render check is NOT part of this step (no browser sign-in state is available to the container). If a test account is explicitly provided later, it can be done as a separate manual browser pass.
+- On failure: **stop**. Do not proceed to the tag/prod stages. Report what failed and where.
 - On success: continue.
 
 ## Stage 4 — Tag and deploy to production
@@ -74,12 +76,18 @@ make deploy TAG=vX.Y.Z   # deploys the current src/ tree, sets APP_VERSION to th
 - The deploy refuses to run on a dirty tree — that is the point; commit first.
 - Do NOT rely on the footer to pick the right APP_VERSION — the deploy injects the tag into the server `.env`.
 
-## Stage 5 — Production smoke tests
+## Stage 5 — Smoke tests on production
 
-Run the **same** paced browser smoke test against **production** (`https://awards.hb9vc.ch`): home page (footer should show `vX.Y.Z` and a fresh UTC timestamp), event page, search, basic profile render if applicable — same 2–6s randomized pauses, same focus.
+Run the **same** smoke test against **production** (`https://awards.hb9vc.ch`):
 
-- The production live site is the real app — read-only-ish verification only. Do not submit real forms, uploads, or any mutating actions in prod.
-- On failure: report the failure with the URL/screenshot and flag the prod deploy as not clean — the release should be reviewed before any re-deploy.
+```bash
+make smoke-prod    # read-only Playwright run in an ephemeral node:22-slim container
+```
+
+- The script verifies the same read-only flows: home page, event page, search, and that the footer shows the expected version marker (`APP_VERSION` from `versions.env`).
+- The production live site is the real app — read-only verification only. Do not submit real forms, uploads, or any mutating actions in prod.
+- A browser logbook/profile render check is NOT part of this step (no browser sign-in state is available to the container).
+- On failure: report the failure with the URL and flag the prod deploy as not clean — the release should be reviewed before any re-deploy.
 - On success: summarize — release version, T1 deploy commit, prod deploy version/timestamp, what was verified on both sites.
 
 ## Safety rules

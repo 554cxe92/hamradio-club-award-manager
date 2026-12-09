@@ -125,7 +125,7 @@
         artisan migrate migrate-fresh migrate-fresh-seed seed seed-large dev-reset adif tinker \
         cache-clear route-list composer composer-install update \
         test-db sync-test-db test-db-backup test-db-restore test-db-schema cty-fetch test-dataset \
-        test test-unit test-full test-filter clean-data font tag deploy deploy-t1 fresh help
+        test test-unit test-full test-filter clean-data font tag deploy deploy-t1 smoke-t1 smoke-prod fresh help
 
 # Load stack versions from versions.env
 include versions.env
@@ -478,13 +478,40 @@ deploy-t1: ## Deploy current src/ to T1 staging (t1-awards.hb9vc.ch) via FTP. Us
 		"
 	@echo "--- T1 deploy complete ---"
 
+
+# ── Smoke Tests ─────────────────────────────────────────────────────────────
+SMOKE_IMAGE ?= node:22-slim
+SMOKE_EXPECT ?=
+
+smoke-t1: ## Read-only Playwright smoke test against T1 staging (t1-awards.hb9vc.ch) in an ephemeral container. No login or mutation.
+	@echo "--- Smoke-testing T1 staging ---"
+	@docker run --rm \
+		-e BASE_URL=https://t1-awards.hb9vc.ch \
+		-e EXPECT_MARKER=$(or $(SMOKE_EXPECT),$(GIT_HASH)) \
+		-e SEARCH_CALLSIGN=HB9VC \
+		-v "$(PWD)/scripts:/smoke:ro" \
+		-w /smoke \
+		$(SMOKE_IMAGE) \
+		sh -c "mkdir -p /tmp/smoke-work && cp /smoke/smoke-test.mjs /tmp/smoke-work/ && cd /tmp/smoke-work && npm install --no-save playwright > /dev/null && npx playwright install --with-deps chromium && node smoke-test.mjs"
+
+smoke-prod: ## Read-only Playwright smoke test against production (awards.hb9vc.ch) in an ephemeral container. No login or mutation. Skip profile/logbook rendering.
+	@echo "--- Smoke-testing production ---"
+	@docker run --rm \
+		-e BASE_URL=https://awards.hb9vc.ch \
+		-e EXPECT_MARKER=$(or $(SMOKE_EXPECT),$(APP_VERSION)) \
+		-e SEARCH_CALLSIGN=HB9VC \
+		-v "$(PWD)/scripts:/smoke:ro" \
+		-w /smoke \
+		$(SMOKE_IMAGE) \
+		sh -c "mkdir -p /tmp/smoke-work && cp /smoke/smoke-test.mjs /tmp/smoke-work/ && cd /tmp/smoke-work && npm install --no-save playwright > /dev/null && npx playwright install --with-deps chromium && node smoke-test.mjs"
+
 # ── Nuke ──────────────────────────────────────────────────────────────────────
 fresh: ## Destroy all containers + volumes and start fresh
 	$(COMPOSE) down -v
 	$(COMPOSE) up -d
 
 help: ## Show this help
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' Makefile | \
+	@grep -E '^[a-zA-Z_0-9-]+:.*?## .*$$' Makefile | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
 .DEFAULT_GOAL := help

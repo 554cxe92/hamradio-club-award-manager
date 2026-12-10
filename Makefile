@@ -125,7 +125,7 @@
         artisan migrate migrate-fresh migrate-fresh-seed seed seed-large dev-reset adif tinker \
         cache-clear route-list composer composer-install update \
         test-db sync-test-db test-db-backup test-db-restore test-db-schema cty-fetch test-dataset \
-        test test-unit test-full test-filter clean-data font tag deploy deploy-t1 smoke-t1 smoke-prod fresh help
+        test test-unit test-full test-filter clean-data font precheck tag deploy deploy-t1 smoke-t1 smoke-prod fresh help
 
 # Load stack versions from versions.env
 include versions.env
@@ -381,6 +381,24 @@ font: ## Convert a TTF/OTF to FPDF format. Usage: make font NAME=myfont.ttf
 # ── Release & Deploy ─────────────────────────────────────────────────────────
 BUMP ?= patch
 
+precheck: ## Fetch origin, report branch/divergence state, abort if the local branch is behind origin/develop
+	@git fetch origin
+	@echo "Branch: $$(git rev-parse --abbrev-ref HEAD)"
+	@echo "Dirty files: $$(git status --porcelain | wc -l | tr -d ' ')"
+	@behind=$$(git rev-list --count HEAD..origin/develop); \
+	ahead=$$(git rev-list --count origin/develop..HEAD); \
+	echo "Behind origin/develop: $$behind commit(s)"; \
+	echo "Ahead of origin/develop: $$ahead commit(s)"; \
+	if [ "$$behind" -gt 0 ]; then \
+		echo ""; \
+		echo "FAIL: local branch is $$behind commit(s) behind origin/develop."; \
+		echo "Sync before releasing: git pull --rebase origin develop (or merge). See release skill Stage 0."; \
+		exit 1; \
+	fi
+	@echo ""
+	@echo "OK: branch is in sync"
+
+
 tag: ## Bump APP_VERSION, merge develop->main, create vX.Y.Z tag, push (triggers CI). Use BUMP=minor|major.
 	@echo "--- Switching to main and pulling latest ---"
 	git checkout main
@@ -422,6 +440,12 @@ deploy: ## Deploy current src/ to Plesk via FTP. Use TAG=v1.0.3 to set version, 
 		echo "Commit or stash your changes first (including any composer.lock bump) so the deploy matches the git state."; \
 		exit 1; \
 	fi
+	@git fetch origin
+	@behind=$$(git rev-list --count HEAD..origin/develop); \
+	if [ "$$behind" -gt 0 ]; then \
+		echo "Error: local branch is $$behind commit(s) behind origin/develop — sync before deploying"; \
+		exit 1; \
+	fi
 	@grep -m2 -A1 '"name": "laravel/framework"' src/composer.lock | grep version
 	@echo "--- Deploying via ephemeral container ---"
 	@source versions.env && \
@@ -453,6 +477,12 @@ deploy-t1: ## Deploy current src/ to T1 staging (t1-awards.hb9vc.ch) via FTP. Us
 		echo "Error: working tree is not clean:"; \
 		git status --short; \
 		echo "Commit or stash your changes first (including any composer.lock bump) so the deploy matches the git state."; \
+		exit 1; \
+	fi
+	@git fetch origin
+	@behind=$$(git rev-list --count HEAD..origin/develop); \
+	if [ "$$behind" -gt 0 ]; then \
+		echo "Error: local branch is $$behind commit(s) behind origin/develop — sync before deploying"; \
 		exit 1; \
 	fi
 	@grep -m2 -A1 '"name": "laravel/framework"' src/composer.lock | grep version

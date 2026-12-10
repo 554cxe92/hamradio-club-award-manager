@@ -17,6 +17,16 @@ All commands run from the repo root (`hamradio-club-award-manager/`).
 - Never trigger destructive production HTTP endpoints (`/run-fresh`, `/run-migrate`, `/run-schedule`, `/run-cleanup`, `/log-tail`) — they are deploy-token-protected deploy hooks, not test endpoints.
 - Do not print or commit FTP credentials (`deploy.env`, `deploy-t1.env`), tokens, or server `.env` contents.
 
+## Stage 0 — Sync and stale-branch guard (do this first)
+
+```bash
+make precheck    # fetches origin, reports branch/divergence state, aborts if behind origin/develop
+```
+
+- If the local branch is **behind** `origin/develop`, rebase/merge it first (`git pull --rebase origin develop`), or `git merge origin/develop --no-edit`, and re-commit/regenerate the smoke test marker expectations afterwards. Do NOT commit or push on a stale branch.
+- If the working tree is **dirty**, stop and commit or discard meaningful changes (e.g. a re-dirtied `cdn.json`) first.
+- If `src/composer.lock` already matches the version in `origin/develop` (e.g. a scheduled pipeline already released the bump), do NOT create a duplicate bump — skip Stage 1 entirely and continue to Stage 2 with the existing remote state.
+
 ## Stage 1 — Update Laravel
 
 ```bash
@@ -24,7 +34,7 @@ make up                  # ensure containers are running (starts app, or reuses 
 make update              # composer update laravel/framework --with-dependencies
 ```
 
-This bumps `src/composer.lock` to the latest in-range 13.x release (e.g. 13.45.0) and installs it into the running container. Review the diff (`git diff src/composer.lock`), then commit:
+This bumps `src/composer.lock` to the latest in-range 13.x release (e.g. 13.45.0) and installs it into the running container. Only do this if Stage 0 confirmed the bump is missing or not yet released. Review the diff (`git diff src/composer.lock`), then commit:
 
 ```bash
 git add src/composer.lock src/config/cdn.json   # cdn.json only if it was dirtied by make up

@@ -25,7 +25,8 @@ make precheck    # fetches origin, reports branch/divergence state, aborts if be
 
 - If the local branch is **behind** `origin/develop`, rebase/merge it first (`git pull --rebase origin develop`), or `git merge origin/develop --no-edit`, and re-commit/regenerate the smoke test marker expectations afterwards. Do NOT commit or push on a stale branch.
 - If the working tree is **dirty**, stop and commit or discard meaningful changes (e.g. a re-dirtied `cdn.json`) first.
-- If `src/composer.lock` already matches the version in `origin/develop` (e.g. a scheduled pipeline already released the bump), do NOT create a duplicate bump — skip Stage 1 entirely and continue to Stage 2 with the existing remote state.
+- **If there is no Laravel bump pending** (`bash scripts/pending-bump.sh` exits non-zero — the pinned Laravel version in `src/composer.lock` equals the version at the last release tag), **stop the pipeline here**. Do NOT deploy to T1, do NOT tag, do NOT deploy to production. Report that the current release already carries the same Laravel version — there is nothing to ship. Both `make deploy-t1` and `make deploy` also enforce this guard themselves and refuse to run in this case.
+- Only if a bump is pending should Stage 1 run.
 
 ## Stage 1 — Update Laravel
 
@@ -44,11 +45,13 @@ git push origin develop
 
 ## Stage 2 — Deploy to T1 staging
 
+**Only run this stage if Stage 0 confirmed a Laravel bump is pending.** Skip the rest of the pipeline entirely otherwise.
+
 ```bash
 make deploy-t1
 ```
 
-- The target refuses to run on a dirty working tree — commit or restore anything pending first.
+- The target refuses to run on a dirty working tree, when the local branch is behind origin, or when no Laravel bump is pending — commit or restore anything pending first.
 - It prints the pinned Laravel version (`grep` on `src/composer.lock`) and then deploys via FTP into `t1-awards.hb9vc.ch`.
 - After it completes, verify the footer on the T1 site: it should show the new commit hash (`develop@<sha>`) and a fresh UTC timestamp.
 

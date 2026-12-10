@@ -446,6 +446,10 @@ deploy: ## Deploy current src/ to Plesk via FTP. Use TAG=v1.0.3 to set version, 
 		echo "Error: local branch is $$behind commit(s) behind origin/develop — sync before deploying"; \
 		exit 1; \
 	fi
+	@if ! bash scripts/pending-bump.sh; then \
+		echo "Error: no Laravel bump pending since the last release — nothing to deploy."; \
+		exit 1; \
+	fi
 	@grep -m2 -A1 '"name": "laravel/framework"' src/composer.lock | grep version
 	@echo "--- Deploying via ephemeral container ---"
 	@source versions.env && \
@@ -483,6 +487,10 @@ deploy-t1: ## Deploy current src/ to T1 staging (t1-awards.hb9vc.ch) via FTP. Us
 	@behind=$$(git rev-list --count HEAD..origin/develop); \
 	if [ "$$behind" -gt 0 ]; then \
 		echo "Error: local branch is $$behind commit(s) behind origin/develop — sync before deploying"; \
+		exit 1; \
+	fi
+	@if ! bash scripts/pending-bump.sh; then \
+		echo "Error: no Laravel bump pending since the last release — nothing to deploy."; \
 		exit 1; \
 	fi
 	@grep -m2 -A1 '"name": "laravel/framework"' src/composer.lock | grep version

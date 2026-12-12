@@ -165,10 +165,15 @@ make tag               # Bump PATCH of APP_VERSION, merge develop→main,
 make tag BUMP=minor    # Bump MINOR version (e.g. 1.0.2 → 1.1.0)
 make tag BUMP=major    # Bump MAJOR version (e.g. 1.0.2 → 2.0.0)
 
+make precheck              # Fetch origin, report branch/divergence, abort if behind origin/develop
 make deploy                # FTP-deploy src/ to Plesk via ephemeral container
 make deploy TAG=v1.0.3     # Deploy and set APP_VERSION=v1.0.3 in server .env
 make deploy DEPLOY_ENV=staging.env  # Use alternate credentials file
+make smoke-t1              # Read-only Playwright smoke test on T1 staging (ephemeral container)
+make smoke-prod            # Read-only Playwright smoke test on production (ephemeral container)
 ```
+
+`make deploy` / `make deploy-t1` refuse to run on a dirty tree, when behind origin/develop, or when no Laravel bump is pending since the last release tag (`scripts/pending-bump.sh`). Run `make precheck` first; commit or sync before deploying.
 
 `make deploy` requires a `deploy.env` file (copy from `deploy.env.example`) with FTP credentials and a `DEPLOY_TOKEN`. It runs `composer install --no-dev` inside an ephemeral `php:cli` container and uploads via `lftp`, then calls `/run-migrate` on the server to run pending migrations and clear caches.
 

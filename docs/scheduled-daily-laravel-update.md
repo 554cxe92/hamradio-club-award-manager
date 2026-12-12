@@ -20,19 +20,17 @@ Steps:
    and compare it to the version pinned in src/composer.lock.
 2. If no newer 13.x release exists: report "No new Laravel release — nothing to do" and stop.
 3. If a newer release exists:
-   a. Run `make up` to ensure the containers are running.
-   b. Run `make update` (bumps Laravel within the ^13.0 constraint) and review the diff of src/composer.lock.
-   c. Commit the lock bump (plus src/config/cdn.json if it was dirtied by make up) to `develop` and push.
-   d. Deploy to T1 staging: `make deploy-t1` (it refuses to run on a dirty tree — commit first).
+   a. Run `make precheck` first (fetches origin, aborts if the branch is behind origin/develop).
+   b. Run `make up` to ensure the containers are running.
+   c. Run `make update` (bumps Laravel within the ^13.0 constraint) and review the diff of src/composer.lock.
+   d. Commit the lock bump (plus src/config/cdn.json if it was dirtied by make up) to `develop` and push.
+   e. Deploy to T1 staging: `make deploy-t1` (it refuses to run on a dirty tree, stale branch, or when no bump is pending — commit and sync first).
       Verify the footer on https://t1-awards.hb9vc.ch shows the new commit hash.
-   e. Run paced browser smoke tests against T1 (https://t1-awards.hb9vc.ch) with an agentic
-      browser (Playwright/chromium-style): randomized 2–6 second pauses between actions; verify:
-      home page loads with the footer showing the new commit, an event detail page renders,
-      the HTMX callsign search resolves, and a basic read-only profile/logbook render.
-      Do NOT mutate any data.
-   f. If smoke tests fail: STOP immediately. Do not tag or deploy anywhere.
+   f. Run `make smoke-t1` (read-only Playwright smoke test in an ephemeral container — no login or mutation).
+      Verify home page, footer marker, event detail page, and callsign search.
+   g. If smoke tests fail: STOP immediately. Do not tag or deploy anywhere.
       Report the failure with the URL and what failed.
-4. Do NOT run `make tag`, `make deploy`, `make deploy-t1` beyond step 3d, or anything else against
+4. Do NOT run `make tag`, `make deploy`, `make deploy-t1` beyond step 3e, or anything else against
    production (awards.hb9vc.ch). That is a human-only step.
 5. Report: Laravel version bumped to, T1 deploy commit, smoke-test result (pass/fail),
    and whether manual prod approval is still needed.
